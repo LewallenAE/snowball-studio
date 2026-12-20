@@ -4,7 +4,7 @@ import backend from "./backend";
 import python from "./python";
 import ai from "./ai";
 import platform from "./platform";
-import frontend from "./frontend";
+
 import type { Track, Chunk } from "../types";
 export const tracks: Track[] = [
   go,
@@ -13,17 +13,15 @@ export const tracks: Track[] = [
   python,
   ai,
   platform,
-  frontend,
 ].map((units, i) => ({
   id: i + 1,
   title: [
-    "Go core",
+    "Go Core & Concurrency",
     "PostgreSQL",
-    "Go backend",
+    "Go Backend",
     "Python & DSA",
-    "Applied AI",
-    "Go platform",
-    "React & TypeScript",
+    "Applied AI & Post-Training",
+    "Go Platform",
   ][i],
   units,
 }));
@@ -44,23 +42,19 @@ export function plan(ids: string[], catalog = chunks) {
   ids.forEach(visit);
   return [...ordered.values()];
 }
-export const express = plan([
-  "dirs",
-  "mod",
-  "clone",
-  "left",
-  "insert",
-  "close",
-]);
-export const finalBoss = {
-  title: "Recovery after a worker restart",
-  incident:
-    "A crashed evaluation worker reports the same result twice. Operators need a reliable status screen and a single recorded outcome.",
-  criteria: [
-    "Display run states in a typed React interface.",
-    "Accept and retrieve runs through Go endpoints.",
-    "Persist one outcome per run in PostgreSQL under concurrent retries.",
-    "Verify both oracle and no-op baselines in an isolated Python worker.",
-    "Demonstrate recovery after interrupting a worker and explain the evidence.",
-  ],
-};
+const seen = new Set<string>();
+export const milestones = backend.map((u) => {
+  const path = plan(u.chunks.map((c) => c.id)).filter((c) => !seen.has(c.id));
+  path.forEach((c) => seen.add(c.id));
+  return { ...u, chunks: path };
+});
+export const express = milestones.flatMap((u) => u.chunks);
+export const modules = [
+  { id: 0, title: "Raven Idle Express", units: milestones },
+  tracks[0],
+  tracks[1],
+  tracks[2],
+  tracks[4],
+  tracks[3],
+  tracks[5],
+];

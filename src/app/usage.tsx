@@ -39,7 +39,7 @@ export function useReceipts() {
         <strong>{total(entries.flatMap((e) => e.calls))}</strong>
       </p>
       <p>
-        Standard API rates in USD. Checking answers, loading models and reading
+        Standard API rates in USD. Local syntax checks, loading models and reading
         saved drills use no AI tokens. Hosting and database costs are excluded.
       </p>
       <div style={{ maxHeight: 280, overflow: "auto" }}>

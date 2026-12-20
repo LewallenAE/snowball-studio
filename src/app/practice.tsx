@@ -1,6 +1,6 @@
 "use client";
 import { useReceipts } from "./usage";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 type Drill = {
   id: string;
   prompt: string;
@@ -9,171 +9,268 @@ type Drill = {
   answer?: string;
 };
 import { client, Login } from "./login";
-export default function Practice({ chunk }: { chunk: string }) {
+type Props = {
+  chunk: string;
+  boss: boolean;
+  setLocked: (ids: string[]) => void;
+};
+type State = {
+  drills: Drill[];
+  progress?: {
+    locked_in: boolean;
+    reps_completed: number;
+    mistakes_count: number;
+    next_review_at: string;
+  };
+  deficiencies: { mistake_type: string; advice: string }[];
+  bossAssessment?: {
+    report: {
+      qualified: boolean;
+      summary: string;
+      criteria: { criterion: string; passed: boolean; note: string }[];
+    };
+  };
+};
+export default function Practice(props: Props) {
   const session = client.useSession();
-  if (session.isPending) return <article>Checking sign-in…</article>;
-  if (!session.data)
-    return (
-      <article>
-        <h2>Private practice</h2>
+  return (
+    <article>
+      <small>
+        {props.boss ? "STAGE 4 · BOSS REVIEW" : "STAGE 3 · PRIVATE AI SNOWBALL"}
+      </small>
+      {session.isPending ? (
+        <p>Checking sign-in…</p>
+      ) : session.data ? (
+        <Private {...props} />
+      ) : (
         <Login />
-      </article>
-    );
-  return <Private chunk={chunk} />;
+      )}
+    </article>
+  );
 }
-function Private({ chunk }: { chunk: string }) {
+function Private({ chunk, boss, setLocked }: Props) {
   const { record, view } = useReceipts();
-  const [drills, list] = useState<Drill[]>([]),
+  const [state, set] = useState<State>({ drills: [], deficiencies: [] }),
     [id, pick] = useState(""),
     [answer, write] = useState(""),
     [message, show] = useState(""),
-    [busy, wait] = useState(false);
-  const [models, setModels] = useState<string[]>([]);
-  const [model, choose] = useState("");
-  const active = drills.find((d) => d.id === id);
-  async function run(action: string) {
+    [busy, wait] = useState(true),
+    [code, edit] = useState(""),
+    [terminalOutput, output] = useState(""),
+    [explanation, explain] = useState(""),
+    [model, choose] = useState(""),
+    [models, setModels] = useState<string[]>([]);
+  const active = state.drills.find((d) => d.id === id),
+    queue = state.drills.filter((d) => d.passed == null && d.id !== id),
+    p = state.progress,
+    report = state.bossAssessment?.report;
+  function load(d?: Drill) {
+    pick(d?.id || "");
+    write(d?.answer || "");
+    show(d?.feedback?.advice || "");
+  }
+  async function run(action: string, signal?: AbortSignal) {
     wait(true);
     show("");
     try {
       const res = await fetch("/api/practice", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
+        signal,
         body: JSON.stringify({
           chunk,
           action,
-          model,
-          id,
-          answer: action === "submit" ? answer : undefined,
+          model: model || undefined,
+          ...(action === "submit"
+            ? { id, answer }
+            : action === "boss"
+              ? { code, terminalOutput }
+              : action === "explain"
+                ? { explanation }
+                : {}),
         }),
       });
-      const result = await res.json();
-      if (action === "generate" && result.calls?.length)
-        record(
-          !res.ok
-            ? "Failed drill"
-            : result.fallback
-              ? "Practice fallback"
-              : "Drill",
-          result.calls,
-        );
-      if (result.fallback)
-        show(
-          "The model supplied invalid values. A reviewed practice drill was loaded instead.",
-        );
+      const r = await res.json();
+      if (signal?.aborted) return;
+      if (r.calls?.length) record(action, r.calls);
       if (!res.ok) {
-        show(result.error);
+        show(r.error);
         return;
       }
-      if (action === "models") {
-        setModels(result.models);
-        choose(result.models[0] || "");
-        if (!result.models.length)
-          show("No models configured. Add a provider key and model in Vercel.");
-        return;
+      set(r);
+      setLocked(r.locked);
+      if (action === "state" || action === "generate_batch") {
+        load(r.drills.find((d: Drill) => d.passed == null) ?? r.drills[0]);
+        if (r.fallback)
+          show("No valid AI tickets survived. Loaded a curated rep.");
       }
-      if (action === "submit") {
-        show(result.advice);
-        list(
-          drills.map((d) =>
-            d.id === id
-              ? { ...d, passed: result.passed, answer, feedback: result }
-              : d,
-          ),
-        );
-        return;
+      if (r.advice) show((r.passed ? "Passed · " : "Retry · ") + r.advice);
+      if (action === "state" && !boss) {
+        const m = await fetch("/api/practice", {
+          method: "POST",
+          signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "models" }),
+        });
+        if (m.ok) setModels((await m.json()).models);
       }
-      list(result.drills);
-      pick(result.drills[0]?.id || "");
-      write("");
-      if (!result.drills.length)
-        show("No saved drills yet. Generate one for this concept.");
     } catch {
-      show("Request interrupted. Reload saved drills before retrying.");
+      if (!signal?.aborted)
+        show("Request interrupted. Reload to check saved work.");
     } finally {
-      wait(false);
+      if (!signal?.aborted) wait(false);
     }
   }
+  useEffect(() => {
+    const ctrl = new AbortController();
+    run("state", ctrl.signal);
+    return () => ctrl.abort();
+  }, [chunk]);
   return (
-    <article>
-      <small>PRIVATE PRACTICE · NEON</small>
-      <h2>AI drills</h2>
-      {view}
+    <>
       <button
         className="link"
         onClick={async () => {
           await client.signOut();
-          window.location.reload();
+          location.reload();
         }}
       >
         Sign out
       </button>
+      {view}
       <fieldset disabled={busy}>
-        {models.length > 0 && (
-          <label>
-            Drill model
-            <select
-              aria-label="Drill model"
-              value={model}
-              onChange={(e) => choose(e.target.value)}
-            >
-              {models.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
-          </label>
-        )}
-        <button onClick={() => run("history")}>Saved drills</button>{" "}
-        <button onClick={() => run("generate")}>Generate drill</button>{" "}
-        {active && (
+        {boss ? (
           <>
-            <select
-              value={id}
-              aria-label="Saved drills"
-              onChange={(e) => {
-                pick(e.target.value);
-                write("");
-                show("");
-              }}
+            <label>
+              Your IDE Code
+              <textarea
+                rows={10}
+                value={code}
+                onChange={(e) => edit(e.target.value)}
+              />
+            </label>
+            <label>
+              Terminal / Test Output
+              <textarea
+                rows={6}
+                value={terminalOutput}
+                onChange={(e) => output(e.target.value)}
+              />
+            </label>
+            <button
+              disabled={!code.trim() || !terminalOutput.trim()}
+              onClick={() => run("boss")}
             >
-              {drills.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.passed === null ? "New" : d.passed ? "Passed" : "Retry"} ·{" "}
-                  {d.prompt.slice(0, 65)}
-                </option>
-              ))}
-            </select>
-            <p style={{ whiteSpace: "pre-line" }}>{active.prompt}</p>
-            {active.answer && (
-              <details>
-                <summary>Last attempt</summary>
-                <pre>{active.answer}</pre>
-                {active.feedback?.advice}
-              </details>
+              Verify Boss Ticket
+            </button>
+            {report && (
+              <>
+                <h2>{report.qualified ? "Qualified" : "Needs work"}</h2>
+                <p>{report.summary}</p>
+                {report.criteria.map((c) => (
+                  <p key={c.criterion}>
+                    <strong>
+                      {c.passed ? "Pass" : "Fail"} · {c.criterion}
+                    </strong>{" "}
+                    {c.note}
+                  </p>
+                ))}
+              </>
             )}
-            <textarea
-              aria-label="AI drill answer"
-              maxLength={5000}
-              value={answer}
-              onChange={(e) => write(e.target.value)}
-              spellCheck={false}
-            />
-            <button disabled={!answer.trim()} onClick={() => run("submit")}>
-              Check and save
+          </>
+        ) : (
+          <>
+            <p>
+              {p?.locked_in ? "✓ Locked in" : "In practice"} ·{" "}
+              {p?.reps_completed ?? 0} reps · {p?.mistakes_count ?? 0} misses
+              {p?.next_review_at &&
+                " · Review " + new Date(p.next_review_at).toLocaleString()}
+            </p>
+            {state.deficiencies.map((d) => (
+              <p key={d.mistake_type}>
+                {d.mistake_type} · {d.advice}
+              </p>
+            ))}
+            {models.length > 0 && (
+              <select
+                aria-label="Practice model"
+                value={model}
+                onChange={(e) => choose(e.target.value)}
+              >
+                <option value="">Default fast model</option>
+                {models.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            )}
+            <button onClick={() => run("generate_batch")}>
+              Generate Batch (5)
+            </button>{" "}
+            <button
+              className="link"
+              disabled={!queue.length}
+              onClick={() => load(queue[0])}
+            >
+              Next Queued Drill →
+            </button>
+            {active && (
+              <>
+                <p>{active.prompt}</p>
+                <textarea
+                  aria-label="Snowball answer"
+                  value={answer}
+                  onChange={(e) => write(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      !busy &&
+                      answer.trim() &&
+                      e.key === "Enter" &&
+                      (e.ctrlKey || e.metaKey)
+                    ) {
+                      e.preventDefault();
+                      run("submit");
+                    }
+                  }}
+                />
+                <button disabled={!answer.trim()} onClick={() => run("submit")}>
+                  Submit answer
+                </button>
+              </>
+            )}
+            <button
+              className="link"
+              onClick={() => run("lock_in")}
+              disabled={p?.locked_in}
+            >
+              Lock In Concept
+            </button>
+            <details>
+              <summary>Saved drills ({state.drills.length})</summary>
+              {state.drills.map((d) => (
+                <button className="link" key={d.id} onClick={() => load(d)}>
+                  {d.passed == null ? "Queued" : d.passed ? "Passed" : "Retry"}{" "}
+                  · {d.prompt}
+                </button>
+              ))}
+            </details>
+            <label>
+              Explain It Out Loud
+              <textarea
+                value={explanation}
+                onChange={(e) => explain(e.target.value)}
+                placeholder="Explain the behavior and production risk in one or two sentences."
+              />
+            </label>
+            <button
+              disabled={!explanation.trim()}
+              onClick={() => run("explain")}
+            >
+              Check explanation
             </button>
           </>
         )}
-        <button
-          type="button"
-          className="link"
-
-          onClick={() => run("models")}
-        >
-          Load models
-        </button>
       </fieldset>
       <output aria-live="polite">{busy ? "Working…" : message}</output>
-    </article>
+    </>
   );
 }

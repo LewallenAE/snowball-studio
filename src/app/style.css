@@ -214,3 +214,93 @@ fieldset + output {
 fieldset button {
   margin-bottom: 5px;
 }
+header {
+  flex-wrap: wrap;
+}
+header small {
+  max-width: none;
+  letter-spacing: 1px;
+}
+nav {
+  margin-top: 26px;
+}
+nav summary {
+  font-weight: 600;
+  color: #dbe3ee;
+}
+nav button {
+  font-size: 13px;
+  padding: 6px 10px;
+  margin: 1px 0;
+}
+nav details {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.risk {
+  border-left: 3px solid #e8af73;
+  padding-left: 14px;
+  color: #ffd69e;
+  margin-bottom: 20px;
+}
+strong + p {
+  margin-top: 5px;
+}
+label {
+  display: block;
+  margin: 20px 0 4px;
+}
+fieldset select {
+  margin-bottom: 14px;
+}
+article,
+fieldset,
+aside,
+header {
+  overflow-wrap: anywhere;
+}
+pre {
+  white-space: pre;
+  tab-size: 4;
+}
+td,
+th {
+  vertical-align: top;
+}
+@media (max-width: 760px) {
+  aside {
+    display: block;
+    overflow: visible;
+  }
+  aside > button {
+    white-space: normal;
+    width: auto;
+    font-size: 12px;
+    padding: 6px;
+  }
+  nav {
+    max-height: 220px;
+    overflow: auto;
+    margin: 12px 0 0;
+  }
+  nav button {
+    white-space: normal;
+    width: auto;
+  }
+  nav summary {
+    margin-top: 6px;
+  }
+  header {
+    padding: 12px 4%;
+    gap: 5px;
+  }
+  header small {
+    font-size: 9px;
+  }
+  table {
+    table-layout: fixed;
+  }
+  th:last-child {
+    width: 44%;
+  }
+}

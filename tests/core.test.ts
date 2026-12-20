@@ -19,10 +19,18 @@ test("all prerequisites exist and precede their consumers", () => {
           path.slice(0, i).some((p) => p.id === d),
           c.id + " needs " + d,
         );
-      assert.deepEqual(
-        c.tokens.map((t) => t.token),
-        lex(c.syntax),
+      assert(
+        c.tokens.length >= 2 && c.interview.trim() && c.failureMode.trim(),
+        c.id,
       );
+      for (const t of c.tokens)
+        assert(
+          /\w/.test(t.token) &&
+            t.why.trim() &&
+            t.role.trim() &&
+            !/^(Symbol|Name or keyword)$/.test(t.role),
+        );
+      assert.equal(new Set(c.reps.map((r) => r.answer)).size, 2);
       assert.equal(c.reps.length, 2);
       for (const r of c.reps) {
         assert(!r.prompt.includes("@"));

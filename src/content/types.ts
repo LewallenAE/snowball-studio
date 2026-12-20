@@ -1,6 +1,6 @@
 export interface TokenBreakdown {
   token: string;
-  kind: string;
+  role: string;
   why: string;
 }
 export interface IsolatedTemplate {
@@ -15,6 +15,7 @@ export interface Chunk {
   syntax: string;
   tokens: TokenBreakdown[];
   interview: string;
+  failureMode: string;
   reps: IsolatedTemplate[];
   allowed: string[];
 }
