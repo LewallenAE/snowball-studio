@@ -1,4 +1,5 @@
 "use client";
+import Practice from "./practice";
 import { useState } from "react";
 import { chunks, tracks, express, finalBoss, plan } from "../content/tracks";
 import { grade } from "../lib/leak-validator";
@@ -43,6 +44,7 @@ const titles = [
   "Final Boss",
 ];
 export default function Review() {
+  const [password, setPassword] = useState("");
   const [moduleId, select] = useState(8),
     [id, open] = useState("dirs");
   const units =
@@ -104,7 +106,7 @@ export default function Review() {
           <p>
             {chunks.length} concepts · {chunks.length * 2} drills
           </p>
-          <p>Preview only. Attempts are temporary.</p>
+          <p>Isolated drills are temporary. Private AI drills save to Neon.</p>
         </aside>
         <section>
           <small>
@@ -184,6 +186,12 @@ export default function Review() {
               {active.reps.map((rep, i) => (
                 <Drill key={id + i} rep={rep} n={i + 1} />
               ))}
+              <Practice
+                key={active.id}
+                chunk={active.id}
+                password={password}
+                setPassword={setPassword}
+              />
               {next && (
                 <button onClick={() => navigate(moduleId, next)}>
                   Next · {next.name} →

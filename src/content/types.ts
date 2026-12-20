@@ -8,6 +8,7 @@ export interface IsolatedTemplate {
   answer: string;
 }
 export interface Chunk {
+  pattern: { cases: string[][]; task: string; syntax: string };
   id: string;
   name: string;
   requires: string[];

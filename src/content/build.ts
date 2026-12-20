@@ -71,6 +71,7 @@ export function lesson(
   }));
   return {
     id,
+    pattern: { cases: cases.split("|").map((v) => v.split(",")), task, syntax },
     name,
     requires,
     syntax: code,

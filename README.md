@@ -1,12 +1,20 @@
 # Snowball Studio
 
-Standalone Next.js curriculum review build. No account, database or provider credentials are needed for this checkpoint. The page includes answer keys and keeps attempts in memory only. Never use real credentials in practice submissions.
+Next.js training site with public curriculum review and private, single-owner AI drills. Public exercises are temporary. Private drills, attempts, error counts and recommendations persist in PostgreSQL.
+
+## Production setup
+
+1. In the existing Neon database, run db/001.sql only if the studio schema is absent. Run db/002.sql as migration owner for generated drills. For a restricted role grant USAGE on studio, SELECT and INSERT on all six existing tables and studio.drills, and UPDATE on studio.progress and studio.deficiencies. Use a dedicated application role without BYPASSRLS.
+2. Import LewallenAE/snowball-studio into Vercel as Next.js, root directory, production branch main. If already imported, use the existing project. Set server environment variables in Production, then deploy the latest commit.
+3. Set DATABASE_URL to the pooled Neon connection string. Set STUDIO_ACCESS_TOKEN to a unique random password of at least 32 ASCII characters, e.g. the output of `openssl rand -hex 32`. This grants full access to one shared learner profile. Never prefix secrets with NEXT_PUBLIC_.
+4. For OpenAI set OPENAI_API_KEY. Defaults are LLM_PROVIDER=openai and LLM_MODEL=gpt-4.1-mini. For gemini or anthropic set LLM_PROVIDER and LLM_MODEL explicitly with GEMINI_API_KEY or ANTHROPIC_API_KEY. Never paste provider keys or database credentials into drills.
+5. Visit /api/health/db and check connected, schemaReady and drillsReady. In AI drills, enter the studio password, choose Saved drills to check database access without provider cost, then Generate drill. Submit an answer and reopen Saved drills to confirm persistence. Lock clears the password from React state.
+
+The provider generates a scenario and template substitutions. The server constructs the solution and compares tokens. Answers are not sent to the model. Feedback and remediation suggestions are rule-based. Live tutoring, AI grading, cross-concept simulations and multi-user sign-in remain future work.
 
 ## Review locally
 
 Use Node 22 or 24. Run `npm ci`, then `npm run dev`. Open http://localhost:3000. For a production check run `npm run check`, `npm run build`, then `npm start -- -H 127.0.0.1`. With Playwright Chromium installed run `node tests/browser.mjs` against that server. Alternatively set CHROME_BIN to a Chromium executable.
-
-Vercel can import this GitHub repository with the Next.js preset, repository root, and default build command. No secrets are required for review. Hosting, Cloudflare configuration and a live Neon connection are outside this checkpoint.
 
 ## Audit
 
@@ -16,8 +24,3 @@ Edit src/content/tracks. Each lesson supplies a stable ID, concept, prerequisite
 
 Tests check graph order, token coverage, selected leak cases and PostgreSQL behavior. Lexical checks cannot establish semantic prerequisite closure. Review prompt wording, assumed scaffolding and coverage manually before enabling generated tickets. Root concepts need isolated practice until a prior concept is available.
 
-## Database design
-
-db/001.sql targets an empty PostgreSQL schema. Test it with npm test using embedded PostgreSQL. For later Neon setup use a migration owner and a separate non-owner application role without BYPASSRLS. Grant schema usage and table SELECT and INSERT, plus UPDATE on progress and deficiencies. Keep DATABASE_URL server-only. Pass only a verified login subject into withStudent. Never run student code or SQL on the application database.
-
-Attempts hold evidence. Recommendations link errors to attempts. Continuing or deferring adds an event and preserves history. Assessments store rubric reports. Authentication, live writes, LLM provider routes, scheduling, remediation sessions, full simulation runner and expanded curricula follow the prerequisite review.

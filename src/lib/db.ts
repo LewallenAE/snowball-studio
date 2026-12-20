@@ -5,7 +5,11 @@ function databasePool() {
   if (!connectionString) throw Error("Missing database");
   const url = new URL(connectionString);
   url.searchParams.set("sslmode", "verify-full");
-  pool ??= new Pool({ connectionString: url.toString(), max: 3 });
+  pool ??= new Pool({
+    connectionString: url.toString(),
+    max: 3,
+    connectionTimeoutMillis: 7000,
+  });
   return pool;
 }
 // Call only with a server-verified session subject. Never expose raw SQL to students.
@@ -33,9 +37,13 @@ export async function databaseHealth() {
   const { rows } = await databasePool().query<{
     connected: number;
     progress_table: string | null;
-  }>("SELECT 1 AS connected, to_regclass('studio.progress')::text AS progress_table");
+    drills_ready: boolean;
+  }>(
+    "SELECT 1 AS connected, to_regclass('studio.progress')::text AS progress_table, to_regclass('studio.drills') IS NOT NULL AS drills_ready",
+  );
   return {
     connected: rows[0]?.connected === 1,
     schemaReady: rows[0]?.progress_table === "studio.progress",
+    drillsReady: rows[0]?.drills_ready === true,
   };
 }

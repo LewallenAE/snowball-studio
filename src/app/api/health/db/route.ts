@@ -9,6 +9,9 @@ export async function GET() {
     const status = health.connected && health.schemaReady ? 200 : 503;
     return Response.json(health, { status });
   } catch {
-    return Response.json({ connected: false, schemaReady: false }, { status: 503 });
+    return Response.json(
+      { connected: false, schemaReady: false },
+      { status: 503 },
+    );
   }
 }
