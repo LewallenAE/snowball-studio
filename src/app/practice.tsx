@@ -21,6 +21,8 @@ export default function Practice({
     [answer, write] = useState(""),
     [message, show] = useState(""),
     [busy, wait] = useState(false);
+  const [models, setModels] = useState<string[]>([]);
+  const [model, choose] = useState("");
   const active = drills.find((d) => d.id === id);
   async function run(action: string) {
     wait(true);
@@ -35,6 +37,7 @@ export default function Practice({
         body: JSON.stringify({
           chunk,
           action,
+          model,
           id,
           answer: action === "submit" ? answer : undefined,
         }),
@@ -42,6 +45,13 @@ export default function Practice({
       const result = await res.json();
       if (!res.ok) {
         show(result.error);
+        return;
+      }
+      if (action === "models") {
+        setModels(result.models);
+        choose(result.models[0] || "");
+        if (!result.models.length)
+          show("No models configured. Add a provider key and model in Vercel.");
         return;
       }
       if (action === "submit") {
@@ -75,6 +85,20 @@ export default function Practice({
         for this concept.
       </p>
       <fieldset disabled={busy}>
+        {models.length > 0 && (
+          <label>
+            Drill model
+            <select
+              aria-label="Drill model"
+              value={model}
+              onChange={(e) => choose(e.target.value)}
+            >
+              {models.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <input
           type="password"
           placeholder="Studio password"
@@ -82,6 +106,8 @@ export default function Practice({
           autoComplete="off"
           value={password}
           onChange={(e) => {
+            setModels([]);
+            choose("");
             setPassword(e.target.value);
             list([]);
             pick("");
@@ -99,6 +125,8 @@ export default function Practice({
           <button
             className="link"
             onClick={() => {
+              setModels([]);
+              choose("");
               setPassword("");
               list([]);
               pick("");
@@ -147,6 +175,14 @@ export default function Practice({
             </button>
           </>
         )}
+        <button
+          type="button"
+          className="link"
+          disabled={!password}
+          onClick={() => run("models")}
+        >
+          Load models
+        </button>
       </fieldset>
       <output aria-live="polite">{busy ? "Working…" : message}</output>
     </article>

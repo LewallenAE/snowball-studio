@@ -24,3 +24,11 @@ Edit src/content/tracks. Each lesson supplies a stable ID, concept, prerequisite
 
 Tests check graph order, token coverage, selected leak cases and PostgreSQL behavior. Lexical checks cannot establish semantic prerequisite closure. Review prompt wording, assumed scaffolding and coverage manually before enabling generated tickets. Root concepts need isolated practice until a prior concept is available.
 
+
+## Switching models
+
+Set production variables in Vercel and redeploy once per configuration change. In AI drills enter the studio password, click **Load models**, and select a configured model. Generation defaults to the first available model. Each saved drill records its provider and model.
+
+For a Chat Completions compatible service set LLM_PROVIDER to compatible, LLM_BASE_URL to the trusted API root (e.g. https://provider.example/v1), LLM_API_KEY to that endpoint's bearer key and LLM_MODELS to comma-separated model IDs. The server appends /chat/completions. The model must return text containing JSON. Local development also accepts a loopback server without credentials. Vercel needs a reachable HTTPS endpoint.
+
+Native providers use OPENAI_API_KEY, GEMINI_API_KEY and ANTHROPIC_API_KEY with OPENAI_MODELS, GEMINI_MODELS and ANTHROPIC_MODELS respectively. LLM_MODEL remains a fallback for the default provider. Use separate keys for each service. Never put model keys in the studio password field.

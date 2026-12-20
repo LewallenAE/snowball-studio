@@ -1,3 +1,4 @@
+import { profiles } from "../../../lib/providers";
 import { timingSafeEqual } from "node:crypto";
 import { chunks } from "../../../content/tracks";
 import { withStudent } from "../../../lib/db";
@@ -26,6 +27,8 @@ export async function POST(req: Request) {
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual))
     return reply({ error: "Incorrect studio password." }, 401);
   const body = await req.json().catch(() => null);
+  if (body?.action === "models")
+    return reply({ models: profiles().map((p) => p.id) });
   const chunk = chunks.find((c) => c.id === body?.chunk);
   if (!chunk || !["history", "generate", "submit"].includes(body.action))
     return reply({ error: "Invalid request." }, 400);
@@ -46,7 +49,7 @@ export async function POST(req: Request) {
       );
     const prior = await withStudent(owner, (db) => history(db, chunk.id));
     if (body.action === "history") return reply({ drills: prior });
-    const drill = await generate(chunk);
+    const drill = await generate(chunk, body.model);
     return reply({
       drills: await withStudent(owner, async (db) => {
         await save(db, chunk.id, drill);

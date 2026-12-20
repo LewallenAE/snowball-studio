@@ -1,21 +1,10 @@
 import type { Chunk } from "../content/types";
 import { lex } from "./leak-validator";
 
-export class PracticeError extends Error {}
-export async function ask(instruction: string) {
-  const provider = process.env.LLM_PROVIDER?.trim().toLowerCase() || "openai";
-  const model =
-    process.env.LLM_MODEL?.trim() ||
-    (provider === "openai" ? "gpt-4.1-mini" : "");
-  const key = (
-    {
-      openai: process.env.OPENAI_API_KEY,
-      anthropic: process.env.ANTHROPIC_API_KEY,
-      gemini: process.env.GEMINI_API_KEY,
-    } as Record<string, string | undefined>
-  )[provider];
-  if (!key || typeof key !== "string" || !model)
-    throw new PracticeError("Configure the provider key and model on Vercel.");
+import { profile, PracticeError } from "./providers";
+export { PracticeError };
+export async function ask(instruction: string, id?: string) {
+  const { provider, model, key, url: custom } = profile(id);
   const messages = [{ role: "user", content: instruction }];
   const [url, headers, body]: [string, Record<string, string>, object] =
     provider === "anthropic"
@@ -36,9 +25,11 @@ export async function ask(instruction: string) {
             },
           ]
         : [
-            "https://api.openai.com/v1/chat/completions",
-            { Authorization: "Bearer " + key },
-            { model, messages, response_format: { type: "json_object" } },
+            custom || "https://api.openai.com/v1/chat/completions",
+            key ? { Authorization: "Bearer " + key } : {},
+            custom
+              ? { model, messages }
+              : { model, messages, response_format: { type: "json_object" } },
           ];
   const response = await fetch(url, {
     method: "POST",
@@ -60,7 +51,15 @@ export async function ask(instruction: string) {
     data.content?.[0]?.text ??
     data.candidates?.[0]?.content?.parts?.[0]?.text;
   try {
-    return { data: JSON.parse(raw), model: provider + "/" + model };
+    return {
+      data: JSON.parse(
+        raw
+          .trim()
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/, ""),
+      ),
+      model: provider + "/" + model,
+    };
   } catch {
     throw new PracticeError("The model returned incomplete JSON. Retry.");
   }
@@ -139,7 +138,7 @@ function canRename(c: Chunk, i: number) {
     c.pattern.cases.every((row) => /^[a-z][A-Za-z0-9_]*$/.test(row[i]))
   );
 }
-export async function generate(c: Chunk) {
+export async function generate(c: Chunk, id?: string) {
   const choices = c.pattern.cases[0].map((_, i) =>
     canRename(c, i)
       ? "fresh descriptive lowerCamelCase name"
@@ -150,6 +149,7 @@ export async function generate(c: Chunk) {
       c.pattern.task +
       ". Each @number is a zero based slot. For each slot choose from the corresponding list or supply a fresh name as instructed. Keep names distinct. " +
       JSON.stringify(choices),
+    id,
   );
   return { ...mutation(c, data), model };
 }
