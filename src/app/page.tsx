@@ -44,7 +44,6 @@ const titles = [
   "Final Boss",
 ];
 export default function Review() {
-  const [password, setPassword] = useState("");
   const [moduleId, select] = useState(8),
     [id, open] = useState("dirs");
   const units =
@@ -186,12 +185,7 @@ export default function Review() {
               {active.reps.map((rep, i) => (
                 <Drill key={id + i} rep={rep} n={i + 1} />
               ))}
-              <Practice
-                key={active.id}
-                chunk={active.id}
-                password={password}
-                setPassword={setPassword}
-              />
+              <Practice key={active.id} chunk={active.id} />
               {next && (
                 <button onClick={() => navigate(moduleId, next)}>
                   Next · {next.name} →

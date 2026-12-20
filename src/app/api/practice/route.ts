@@ -1,5 +1,5 @@
 import { profiles } from "../../../lib/providers";
-import { timingSafeEqual } from "node:crypto";
+import { auth, allowed } from "../../../lib/auth";
 import { chunks } from "../../../content/tracks";
 import { withStudent } from "../../../lib/db";
 import { generate, PracticeError } from "../../../lib/instructor";
@@ -13,19 +13,13 @@ function reply(body: object, status = 200) {
   });
 }
 export async function POST(req: Request) {
-  const token = process.env.STUDIO_ACCESS_TOKEN;
-  if (!token || token.length < 32)
-    return reply(
-      {
-        error:
-          "Private practice needs a 32+ character STUDIO_ACCESS_TOKEN on Vercel.",
-      },
-      503,
-    );
-  const expected = Buffer.from("Bearer " + token),
-    actual = Buffer.from(req.headers.get("authorization") || "");
-  if (expected.length !== actual.length || !timingSafeEqual(expected, actual))
-    return reply({ error: "Incorrect studio password." }, 401);
+  if (!req.headers.get("cookie"))
+    return reply({ error: "Sign in first." }, 401);
+  if (req.headers.get("origin") !== new URL(req.url).origin)
+    return reply({ error: "Invalid origin." }, 403);
+  const session = await auth().getSession();
+  if (!session.data?.user.emailVerified || !allowed(session.data.user.email))
+    return reply({ error: "Sign in with your verified owner email." }, 401);
   const body = await req.json().catch(() => null);
   if (body?.action === "models")
     return reply({ models: profiles().map((p) => p.id) });

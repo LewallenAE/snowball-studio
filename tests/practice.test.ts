@@ -8,10 +8,10 @@ import { history, submit, save } from "../src/lib/practice";
 import { mutation, generate } from "../src/lib/instructor";
 import { POST } from "../src/app/api/practice/route";
 test("owner-only access fails closed", async () => {
-  delete process.env.STUDIO_ACCESS_TOKEN;
-  assert.equal((await POST(new Request("https://example.org"))).status, 503);
-  process.env.STUDIO_ACCESS_TOKEN = "x".repeat(32);
-  assert.equal((await POST(new Request("https://example.org"))).status, 401);
+  const req = new Request("https://example.org", {
+    headers: { authorization: "Bearer " + "x".repeat(32) },
+  });
+  assert.equal((await POST(req)).status, 401);
 });
 test("model output cannot introduce executable syntax", () => {
   for (const c of chunks) {

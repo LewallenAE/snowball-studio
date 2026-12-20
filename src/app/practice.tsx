@@ -7,15 +7,20 @@ type Drill = {
   feedback?: { advice: string };
   answer?: string;
 };
-export default function Practice({
-  chunk,
-  password,
-  setPassword,
-}: {
-  chunk: string;
-  password: string;
-  setPassword: (v: string) => void;
-}) {
+import { client, Login } from "./login";
+export default function Practice({ chunk }: { chunk: string }) {
+  const session = client.useSession();
+  if (session.isPending) return <article>Checking sign-in…</article>;
+  if (!session.data)
+    return (
+      <article>
+        <h2>Private practice</h2>
+        <Login />
+      </article>
+    );
+  return <Private chunk={chunk} />;
+}
+function Private({ chunk }: { chunk: string }) {
   const [drills, list] = useState<Drill[]>([]),
     [id, pick] = useState(""),
     [answer, write] = useState(""),
@@ -31,7 +36,6 @@ export default function Practice({
       const res = await fetch("/api/practice", {
         method: "POST",
         headers: {
-          Authorization: "Bearer " + password,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -80,10 +84,15 @@ export default function Practice({
     <article>
       <small>PRIVATE PRACTICE · NEON</small>
       <h2>AI drills</h2>
-      <p>
-        Use your studio password here. Generated drills and attempts are saved
-        for this concept.
-      </p>
+      <button
+        className="link"
+        onClick={async () => {
+          await client.signOut();
+          window.location.reload();
+        }}
+      >
+        Sign out
+      </button>
       <fieldset disabled={busy}>
         {models.length > 0 && (
           <label>
@@ -99,44 +108,8 @@ export default function Practice({
             </select>
           </label>
         )}
-        <input
-          type="password"
-          placeholder="Studio password"
-          aria-label="Studio password"
-          autoComplete="off"
-          value={password}
-          onChange={(e) => {
-            setModels([]);
-            choose("");
-            setPassword(e.target.value);
-            list([]);
-            pick("");
-            write("");
-            show("");
-          }}
-        />
-        <button disabled={!password} onClick={() => run("history")}>
-          Saved drills
-        </button>{" "}
-        <button disabled={!password} onClick={() => run("generate")}>
-          Generate drill
-        </button>{" "}
-        {password && (
-          <button
-            className="link"
-            onClick={() => {
-              setModels([]);
-              choose("");
-              setPassword("");
-              list([]);
-              pick("");
-              write("");
-              show("");
-            }}
-          >
-            Lock
-          </button>
-        )}
+        <button onClick={() => run("history")}>Saved drills</button>{" "}
+        <button onClick={() => run("generate")}>Generate drill</button>{" "}
         {active && (
           <>
             <select
@@ -178,7 +151,7 @@ export default function Practice({
         <button
           type="button"
           className="link"
-          disabled={!password}
+
           onClick={() => run("models")}
         >
           Load models

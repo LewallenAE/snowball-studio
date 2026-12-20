@@ -4,16 +4,17 @@
   "version": "0.1.0",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "test": "node --import tsx --test tests/*.test.ts",
     "check": "tsc --noEmit && npm test"
   },
   "dependencies": {
+    "@neon/auth": "^0.9.0",
     "@neon/config": "^1.18.1",
     "@neon/env": "^2.1.30",
     "@tailwindcss/postcss": "^4.3.5",
-    "next": "^15.5.31",
+    "next": "^16.5.3",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
