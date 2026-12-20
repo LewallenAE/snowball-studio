@@ -1,4 +1,4 @@
-import type { Chunk } from "../content/types";
+import type { Chunk } from "../content/legacy";
 export function lex(source: string): string[] {
   return (
     source.match(

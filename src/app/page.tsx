@@ -3,7 +3,7 @@ import Practice from "./practice";
 import { useState } from "react";
 import { chunks, tracks, express, finalBoss, plan } from "../content/tracks";
 import { grade } from "../lib/leak-validator";
-import type { Chunk, IsolatedTemplate } from "../content/types";
+import type { Chunk, IsolatedTemplate } from "../content/legacy";
 function Drill({ rep, n }: { rep: IsolatedTemplate; n: number }) {
   const [answer, set] = useState(""),
     [msg, show] = useState("");

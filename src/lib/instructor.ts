@@ -1,5 +1,5 @@
 import { meter, type Call } from "./cost";
-import type { Chunk } from "../content/types";
+import type { Chunk } from "../content/legacy";
 import { lex } from "./leak-validator";
 
 import { profile, PracticeError } from "./providers";

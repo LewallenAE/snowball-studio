@@ -1,4 +1,4 @@
-import type { Chunk, Unit } from "./types";
+import type { Chunk, Unit } from "./legacy";
 import { lex } from "../lib/leak-validator";
 const signs: Record<string, string> = {
   ":=": "Declare and infer a local variable from its initial value",

@@ -1,34 +1,57 @@
-export interface TokenBreakdown {
-  token: string;
-  kind: string;
-  why: string;
+export type TrackName =
+  | "Go Core & Concurrency"
+  | "Go Backend & PostgreSQL (idle-engine)"
+  | "Python DSA Mechanics"
+  | "Applied AI Research (caisson)"
+  | "Go Platform & Distributed Infra";
+
+export interface SemanticClause {
+  clause: string;
+  construct: string;
+  consequence: string;
 }
-export interface IsolatedTemplate {
-  prompt: string;
-  answer: string;
-}
-export interface Chunk {
-  pattern: { cases: string[][]; task: string; syntax: string };
+export interface Concept {
   id: string;
-  name: string;
+  concept_name: string;
   requires: string[];
-  syntax: string;
-  tokens: TokenBreakdown[];
+  example: string;
+  clauses: [SemanticClause, ...SemanticClause[]];
+  failure: string;
   interview: string;
-  reps: IsolatedTemplate[];
-  allowed: string[];
+  explain: string;
+  rubric: [string, string];
+}
+export interface Ticket {
+  incident: string;
+  supplied: string;
+  concepts: string[];
+  task: string;
+  reference: string;
+}
+export type Queue = [Ticket, Ticket, Ticket, Ticket, Ticket];
+export interface Criterion {
+  check: string;
+  evidence: string;
+  coveredBy: string[];
 }
 export interface BossTicket {
   incident: string;
-  criteria: string[];
+  files: string[];
+  criteria: Criterion[];
 }
 export interface Unit {
+  id: string;
   title: string;
-  chunks: Chunk[];
+  baseline: string;
+  concepts: Concept[];
+  queue: Queue;
   boss: BossTicket;
 }
 export interface Track {
-  id: number;
-  title: string;
+  id: 1 | 2 | 3 | 4 | 5;
+  title: TrackName;
   units: Unit[];
 }
+export type Submission =
+  | { mode: "explain"; concept: string; answer: string }
+  | { mode: "boss"; code: string; output: string };

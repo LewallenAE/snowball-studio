@@ -214,3 +214,66 @@ fieldset + output {
 fieldset button {
   margin-bottom: 5px;
 }
+header {
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 8px 14px;
+}
+header > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+header small {
+  max-width: 100%;
+  line-height: 1.45;
+}
+.review td {
+  vertical-align: top;
+}
+.review pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.review table {
+  table-layout: fixed;
+}
+.review th:nth-child(1) {
+  width: 25%;
+}
+.review th:nth-child(2) {
+  width: 27%;
+}
+@media (max-width: 600px) {
+  .review table,
+  .review tbody,
+  .review td,
+  .review tr {
+    display: block;
+    width: 100%;
+  }
+  .review thead {
+    display: none;
+  }
+  .review td {
+    border: 0;
+  }
+  .review tr {
+    border-bottom: 1px solid var(--line);
+    padding: 12px 0;
+  }
+  .review td:before {
+    display: block;
+    color: #92a5ba;
+    font-size: 12px;
+  }
+  .review td:first-child:before {
+    content: "Token / Clause";
+  }
+  .review td:nth-child(2):before {
+    content: "Exact Type / Construct";
+  }
+  .review td:last-child:before {
+    content: "Engineering Purpose & What Breaks Without It";
+  }
+}

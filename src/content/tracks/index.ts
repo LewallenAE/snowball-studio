@@ -5,7 +5,7 @@ import python from "./python";
 import ai from "./ai";
 import platform from "./platform";
 import frontend from "./frontend";
-import type { Track, Chunk } from "../types";
+import type { Track, Chunk } from "../legacy";
 export const tracks: Track[] = [
   go,
   postgres,
