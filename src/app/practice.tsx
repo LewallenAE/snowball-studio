@@ -1,4 +1,5 @@
 "use client";
+import { useReceipts } from "./usage";
 import { useState } from "react";
 type Drill = {
   id: string;
@@ -21,6 +22,7 @@ export default function Practice({ chunk }: { chunk: string }) {
   return <Private chunk={chunk} />;
 }
 function Private({ chunk }: { chunk: string }) {
+  const { record, view } = useReceipts();
   const [drills, list] = useState<Drill[]>([]),
     [id, pick] = useState(""),
     [answer, write] = useState(""),
@@ -47,6 +49,19 @@ function Private({ chunk }: { chunk: string }) {
         }),
       });
       const result = await res.json();
+      if (action === "generate" && result.calls?.length)
+        record(
+          !res.ok
+            ? "Failed drill"
+            : result.fallback
+              ? "Practice fallback"
+              : "Drill",
+          result.calls,
+        );
+      if (result.fallback)
+        show(
+          "The model supplied invalid values. A reviewed practice drill was loaded instead.",
+        );
       if (!res.ok) {
         show(result.error);
         return;
@@ -84,6 +99,7 @@ function Private({ chunk }: { chunk: string }) {
     <article>
       <small>PRIVATE PRACTICE · NEON</small>
       <h2>AI drills</h2>
+      {view}
       <button
         className="link"
         onClick={async () => {

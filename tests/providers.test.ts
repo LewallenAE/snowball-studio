@@ -88,3 +88,60 @@ test("Claude reads split text after thinking and retries truncation once", async
     global.fetch = old;
   }
 });
+test("scope checks keep validated slots even with overlapping prose and reject injected code", async () => {
+  const { generate, mutation } = await import("../src/lib/instructor");
+  const { chunks } = await import("../src/content/tracks");
+  const c = chunks.find((c) => c.id === "dirs")!;
+  const drill = mutation(c, {
+    scenario: "The internal store needs a folder.",
+    values: ["ledger"],
+  });
+  assert.equal(drill.solution, "mkdir -p internal/ledger");
+  assert(!drill.prompt.includes("internal store"));
+  const old = global.fetch;
+  process.env.ANTHROPIC_API_KEY = "test";
+  process.env.ANTHROPIC_MODELS = "claude-haiku-5-5";
+  const calls: import("../src/lib/cost").Call[] = [];
+  try {
+    global.fetch = async () =>
+      Response.json({
+        usage: { input_tokens: 100, output_tokens: 30 },
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              scenario: "Unsafe value",
+              values: ["bad; rm"],
+            }),
+          },
+        ],
+      });
+    const d = await generate(c, "anthropic/claude-haiku-5-5", calls);
+    assert(d.fallback);
+    assert(c.reps.some((r) => r.answer === d.solution));
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].usd, 0.000025);
+  } finally {
+    global.fetch = old;
+  }
+});
+test("cost reports price known usage and leave unknown rates unpriced", async () => {
+  const { meter } = await import("../src/lib/cost");
+  const call: import("../src/lib/cost").Call = {
+    model: "anthropic/claude-sonnet-5-5",
+    input: null,
+    output: null,
+    status: 200,
+    usd: null,
+  };
+  meter(call, {
+    input_tokens: 1000,
+    output_tokens: 200,
+    cache_read_input_tokens: 100,
+  });
+  assert.equal(call.usd, 0.00401);
+  const custom = { ...call, model: "compatible/custom", usd: null };
+  meter(custom, { prompt_tokens: 123, completion_tokens: 32 });
+  assert.equal(custom.usd, null);
+  assert.equal(custom.input, 123);
+});

@@ -1,3 +1,4 @@
+import type { Call } from "../../../lib/cost";
 import { profiles } from "../../../lib/providers";
 import { auth, allowed } from "../../../lib/auth";
 import { chunks } from "../../../content/tracks";
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
       body.answer.length > 5000)
   )
     return reply({ error: "Check your submission." }, 400);
+  const calls: Call[] = [];
   try {
     if (body.action === "submit")
       return reply(
@@ -43,18 +45,22 @@ export async function POST(req: Request) {
       );
     const prior = await withStudent(owner, (db) => history(db, chunk.id));
     if (body.action === "history") return reply({ drills: prior });
-    const drill = await generate(chunk, body.model);
+    const drill = await generate(chunk, body.model, calls);
     return reply({
+      calls,
+      fallback: drill.fallback,
       drills: await withStudent(owner, async (db) => {
         await save(db, chunk.id, drill);
         return history(db, chunk.id);
       }),
     });
   } catch (e) {
-    if (e instanceof PracticeError) return reply({ error: e.message }, 422);
+    if (e instanceof PracticeError)
+      return reply({ calls, error: e.message }, 422);
     const code = (e as { code?: string }).code;
     return reply(
       {
+        calls,
         error:
           code === "42P01"
             ? "Apply db/001.sql if needed, then db/002.sql in Neon."

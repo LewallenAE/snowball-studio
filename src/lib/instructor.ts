@@ -1,3 +1,4 @@
+import { meter, type Call } from "./cost";
 import type { Chunk } from "../content/types";
 import { lex } from "./leak-validator";
 
@@ -16,7 +17,12 @@ const format = {
     additionalProperties: false,
   },
 };
-export async function ask(instruction: string, id?: string, retry = false) {
+export async function ask(
+  instruction: string,
+  id?: string,
+  retry = false,
+  calls: Call[] = [],
+) {
   const { provider, model, key, url: custom } = profile(id);
   const messages = [{ role: "user", content: instruction }];
   const [url, headers, body]: [string, Record<string, string>, object] =
@@ -49,8 +55,16 @@ export async function ask(instruction: string, id?: string, retry = false) {
               ? { model, messages }
               : { model, messages, response_format: { type: "json_object" } },
           ];
-  const send = (payload: object) =>
-    fetch(url, {
+  const send = async (payload: object) => {
+    const entry: Call = {
+      model: provider + "/" + model,
+      input: null,
+      output: null,
+      usd: null,
+      status: null,
+    };
+    calls.push(entry);
+    const result = await fetch(url, {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -58,6 +72,9 @@ export async function ask(instruction: string, id?: string, retry = false) {
       redirect: "error",
       cache: "no-store",
     });
+    entry.status = result.status;
+    return result;
+  };
   let response = await send(body);
   if (
     provider === "anthropic" &&
@@ -73,6 +90,7 @@ export async function ask(instruction: string, id?: string, retry = false) {
         ". Check credentials, model and quota.",
     );
   const data = await response.json().catch(() => null);
+  meter(calls.at(-1)!, data?.usage ?? data?.usageMetadata);
   if (!data) throw new Retryable("Provider returned an unreadable response.");
   if (data.stop_reason === "refusal")
     throw new PracticeError(
@@ -123,15 +141,14 @@ export function mutation(c: Chunk, raw: unknown) {
   const invalid = () => {
     throw new Retryable("Generated drill exceeded the lesson scope. Retry.");
   };
-  if (
-    typeof scenario !== "string" ||
-    !/^[- A-Za-z0-9,.]{8,180}$/.test(scenario) ||
-    !Array.isArray(values) ||
-    values.length !== example.length
-  )
-    invalid();
-  if (lex(scenario).some((t) => c.allowed.includes(t) && /^[A-Za-z]/.test(t)))
-    invalid();
+  if (!Array.isArray(values) || values.length !== example.length) invalid();
+  // Discard incidental prose instead of rejecting an otherwise valid exercise.
+  const context =
+    typeof scenario === "string" &&
+    /^[- A-Za-z0-9,.’'!?]{8,180}$/.test(scenario.trim()) &&
+    !lex(scenario).some((t) => c.allowed.includes(t) && /^[A-Za-z]/.test(t))
+      ? scenario.trim() + "\n"
+      : "";
   const args = example.map((v, i) => {
     const next = values[i];
     if (typeof next !== "string") invalid();
@@ -149,7 +166,7 @@ export function mutation(c: Chunk, raw: unknown) {
   if (new Set(args).size < new Set(example).size) invalid();
   const fill = (s: string) => s.replace(/@(\d)/g, (_, i) => args[Number(i)]);
   return {
-    prompt: scenario + "\n" + c.name + " · " + fill(task),
+    prompt: context + c.name + " · " + fill(task),
     solution: fill(syntax),
   };
 }
@@ -183,7 +200,7 @@ function canRename(c: Chunk, i: number) {
     c.pattern.cases.every((row) => /^[a-z][A-Za-z0-9_]*$/.test(row[i]))
   );
 }
-export async function generate(c: Chunk, id?: string) {
+export async function generate(c: Chunk, id?: string, calls: Call[] = []) {
   const choices = c.pattern.cases[0].map((_, i) =>
     canRename(c, i)
       ? "fresh descriptive lowerCamelCase name"
@@ -195,9 +212,24 @@ export async function generate(c: Chunk, id?: string) {
     ". Each @number is a zero based slot. For each slot choose from the corresponding list or supply a fresh name as instructed. Keep names distinct. " +
     JSON.stringify(choices);
   const selected = profile(id).id;
+  function assemble(data: unknown, model: string) {
+    try {
+      return { ...mutation(c, data), model, fallback: false };
+    } catch (error) {
+      if (!(error instanceof Retryable)) throw error;
+      // Invalid substitutions never reach the solution. Reuse a complete curated case.
+      const rep = c.reps[Math.floor(Math.random() * c.reps.length)];
+      return {
+        prompt: rep.prompt,
+        solution: rep.answer,
+        model,
+        fallback: true,
+      };
+    }
+  }
   try {
-    const { data, model } = await ask(instruction, selected);
-    return { ...mutation(c, data), model };
+    const { data, model } = await ask(instruction, selected, false, calls);
+    return assemble(data, model);
   } catch (error) {
     if (!(error instanceof Retryable)) throw error;
     const { data, model } = await ask(
@@ -207,7 +239,8 @@ export async function generate(c: Chunk, id?: string) {
         " strings for values. Do not explain or repeat syntax. Keep the scenario short.",
       selected,
       true,
+      calls,
     );
-    return { ...mutation(c, data), model };
+    return assemble(data, model);
   }
 }
