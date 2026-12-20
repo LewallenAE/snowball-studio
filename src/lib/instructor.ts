@@ -3,7 +3,20 @@ import { lex } from "./leak-validator";
 
 import { profile, PracticeError } from "./providers";
 export { PracticeError };
-export async function ask(instruction: string, id?: string) {
+class Retryable extends PracticeError {}
+const format = {
+  type: "json_schema",
+  schema: {
+    type: "object",
+    properties: {
+      scenario: { type: "string" },
+      values: { type: "array", items: { type: "string" } },
+    },
+    required: ["scenario", "values"],
+    additionalProperties: false,
+  },
+};
+export async function ask(instruction: string, id?: string, retry = false) {
   const { provider, model, key, url: custom } = profile(id);
   const messages = [{ role: "user", content: instruction }];
   const [url, headers, body]: [string, Record<string, string>, object] =
@@ -11,7 +24,12 @@ export async function ask(instruction: string, id?: string) {
       ? [
           "https://api.anthropic.com/v1/messages",
           { "x-api-key": key, "anthropic-version": "2023-06-01" },
-          { model, messages, max_tokens: 500 },
+          {
+            model,
+            messages,
+            max_tokens: retry ? 4096 : 2048,
+            output_config: { format },
+          },
         ]
       : provider === "gemini"
         ? [
@@ -31,38 +49,67 @@ export async function ask(instruction: string, id?: string) {
               ? { model, messages }
               : { model, messages, response_format: { type: "json_object" } },
           ];
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(18000),
-    redirect: "error",
-    cache: "no-store",
-  });
+  const send = (payload: object) =>
+    fetch(url, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(16500),
+      redirect: "error",
+      cache: "no-store",
+    });
+  let response = await send(body);
+  if (
+    provider === "anthropic" &&
+    response.status === 400 &&
+    /output_config|json_schema|structured output/i.test(await response.text())
+  ) {
+    response = await send({ model, messages, max_tokens: retry ? 4096 : 2048 });
+  }
   if (!response.ok)
     throw new PracticeError(
       "Provider returned HTTP " +
         response.status +
         ". Check credentials, model and quota.",
     );
-  const data = await response.json();
+  const data = await response.json().catch(() => null);
+  if (!data) throw new Retryable("Provider returned an unreadable response.");
+  if (data.stop_reason === "refusal")
+    throw new PracticeError(
+      "The model declined this drill. Try another model.",
+    );
+  if (
+    data.stop_reason === "max_tokens" ||
+    data.choices?.[0]?.finish_reason === "length"
+  )
+    throw new Retryable(
+      "The model reached its output limit. Try a different model.",
+    );
   const raw =
     data.choices?.[0]?.message?.content ??
-    data.content?.[0]?.text ??
-    data.candidates?.[0]?.content?.parts?.[0]?.text;
-  try {
-    return {
-      data: JSON.parse(
-        raw
-          .trim()
-          .replace(/^```(?:json)?\s*/i, "")
-          .replace(/\s*```$/, ""),
-      ),
-      model: provider + "/" + model,
-    };
-  } catch {
-    throw new PracticeError("The model returned incomplete JSON. Retry.");
+    data.content
+      ?.filter((b: { type?: string }) => b.type === "text")
+      .map((b: { text: string }) => b.text)
+      .join("") ??
+    data.candidates?.[0]?.content?.parts
+      ?.filter((b: { thought?: boolean }) => !b.thought)
+      .map((b: { text: string }) => b.text)
+      .join("");
+  if (typeof raw !== "string" || !raw.trim())
+    throw new Retryable("Provider returned no answer text. Try another model.");
+  const start = raw.indexOf("{"),
+    end = raw.lastIndexOf("}");
+  if (start >= 0 && end > start) {
+    try {
+      return {
+        data: JSON.parse(raw.slice(start, end + 1)),
+        model: provider + "/" + model,
+      };
+    } catch {}
   }
+  throw new Retryable(
+    "The provider failed to produce a JSON object. Try another model.",
+  );
 }
 
 // Keep the code pattern under curriculum control. Only substitute validated data.
@@ -74,9 +121,7 @@ export function mutation(c: Chunk, raw: unknown) {
   const { cases, task, syntax } = c.pattern;
   const example = cases[0];
   const invalid = () => {
-    throw new PracticeError(
-      "Generated drill exceeded the lesson scope. Retry.",
-    );
+    throw new Retryable("Generated drill exceeded the lesson scope. Retry.");
   };
   if (
     typeof scenario !== "string" ||
@@ -144,12 +189,25 @@ export async function generate(c: Chunk, id?: string) {
       ? "fresh descriptive lowerCamelCase name"
       : c.pattern.cases.map((row) => row[i]),
   );
-  const { data, model } = await ask(
+  const instruction =
     "Write one realistic software drill as JSON only with scenario (one sentence of context, no code or requirements, 8-180 letters spaces commas periods only, no syntax names) and values (array of strings). Task template " +
-      c.pattern.task +
-      ". Each @number is a zero based slot. For each slot choose from the corresponding list or supply a fresh name as instructed. Keep names distinct. " +
-      JSON.stringify(choices),
-    id,
-  );
-  return { ...mutation(c, data), model };
+    c.pattern.task +
+    ". Each @number is a zero based slot. For each slot choose from the corresponding list or supply a fresh name as instructed. Keep names distinct. " +
+    JSON.stringify(choices);
+  const selected = profile(id).id;
+  try {
+    const { data, model } = await ask(instruction, selected);
+    return { ...mutation(c, data), model };
+  } catch (error) {
+    if (!(error instanceof Retryable)) throw error;
+    const { data, model } = await ask(
+      instruction +
+        " Return only one JSON object. Use exactly " +
+        choices.length +
+        " strings for values. Do not explain or repeat syntax. Keep the scenario short.",
+      selected,
+      true,
+    );
+    return { ...mutation(c, data), model };
+  }
 }

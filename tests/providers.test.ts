@@ -38,3 +38,53 @@ test("model selection keeps endpoint credentials separate", async () => {
     global.fetch = old;
   }
 });
+test("Claude reads split text after thinking and retries truncation once", async () => {
+  const { generate } = await import("../src/lib/instructor");
+  const { chunks } = await import("../src/content/tracks");
+  const old = global.fetch;
+  process.env.ANTHROPIC_API_KEY = "test";
+  process.env.ANTHROPIC_MODELS = "sample";
+  let calls = 0;
+  try {
+    global.fetch = async (_, init) => {
+      const payload = JSON.parse(String(init?.body));
+      assert.equal(payload.output_config.format.type, "json_schema");
+      if (++calls === 1)
+        return Response.json({
+          stop_reason: "max_tokens",
+          content: [{ type: "thinking" }],
+        });
+      assert.equal(payload.max_tokens, 4096);
+      return Response.json({
+        stop_reason: "end_turn",
+        content: [
+          { type: "thinking", thinking: "ignore" },
+          {
+            type: "text",
+            text: 'Here is the drill.\n{"scenario":"A game tracks silver.",',
+          },
+          { type: "text", text: '"values":["silver","7"]}' },
+        ],
+      });
+    };
+    assert.equal(
+      (await generate(chunks[0], "anthropic/sample")).solution,
+      "silver := 7",
+    );
+    assert.equal(calls, 2);
+    calls = 0;
+    global.fetch = async () => {
+      calls++;
+      return Response.json({
+        content: [{ type: "text", text: '{"scenario":' }],
+      });
+    };
+    await assert.rejects(
+      generate(chunks[0], "anthropic/sample"),
+      /JSON object/,
+    );
+    assert.equal(calls, 2);
+  } finally {
+    global.fetch = old;
+  }
+});
