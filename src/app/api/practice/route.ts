@@ -1,10 +1,28 @@
 import type { Call } from "../../../lib/cost";
 import { profiles } from "../../../lib/providers";
 import { auth, allowed } from "../../../lib/auth";
-import { chunks } from "../../../content/tracks";
+import { chunks, plan, tracks } from "../../../content/tracks";
 import { withStudent } from "../../../lib/db";
-import { generate, PracticeError } from "../../../lib/instructor";
-import { history, save, submit, owner } from "../../../lib/practice";
+import {
+  generate,
+  generateSnowballBatch,
+  gradeSnowball,
+  gradeExplanation,
+  verifyBoss,
+  PracticeError,
+} from "../../../lib/instructor";
+import {
+  history,
+  saveBatch,
+  submitGraded,
+  chunkState,
+  weakPrereqs,
+  lockIn,
+  recordExplanation,
+  recordBoss,
+  getDrill,
+  owner,
+} from "../../../lib/practice";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 function reply(body: object, status = 200) {
@@ -25,34 +43,108 @@ export async function POST(req: Request) {
   if (body?.action === "models")
     return reply({ models: profiles().map((p) => p.id) });
   const chunk = chunks.find((c) => c.id === body?.chunk);
-  if (!chunk || !["history", "generate", "submit"].includes(body.action))
-    return reply({ error: "Invalid request." }, 400);
+  const unit = tracks
+    .flatMap((t) => t.units)
+    .find((u) => chunk && u.chunks.includes(chunk));
   if (
-    body.action === "submit" &&
-    (!/^[0-9a-f-]{36}$/.test(body.id) ||
-      typeof body.answer !== "string" ||
-      !body.answer.trim() ||
-      body.answer.length > 5000)
+    !chunk ||
+    !unit ||
+    ![
+      "history",
+      "state",
+      "generate",
+      "generate_batch",
+      "lock_in",
+      "submit",
+      "explain",
+      "boss",
+    ].includes(body?.action)
+  )
+    return reply({ error: "Invalid request." }, 400);
+  const { action, id, model, answer, code, terminalOutput, explanation } = body;
+  const valid = (v: unknown, n: number) =>
+    typeof v === "string" && v.trim() && v.length <= n;
+  if (
+    (model != null && !valid(model, 150)) ||
+    (action === "submit" &&
+      (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id) ||
+        !valid(answer, 12000))) ||
+    (action === "boss" &&
+      (!valid(code, 60000) || !valid(terminalOutput, 30000))) ||
+    (action === "explain" && !valid(explanation, 2000))
   )
     return reply({ error: "Check your submission." }, 400);
   const calls: Call[] = [];
+  const cid = chunk.id;
+  const prereqs = plan([cid]).slice(0, -1);
   try {
-    if (body.action === "submit")
-      return reply(
-        await withStudent(owner, (db) =>
-          submit(db, chunk.id, body.id, body.answer),
-        ),
+    if (action === "history")
+      return reply({
+        drills: await withStudent(owner, (db) => history(db, cid)),
+      });
+    let result = {};
+    let fallback = false;
+    if (action === "generate_batch" || action === "generate") {
+      const drills =
+        action === "generate"
+          ? [await generate(chunk, model, calls)]
+          : await generateSnowballBatch(
+              chunk,
+              prereqs,
+              await withStudent(owner, (db) =>
+                weakPrereqs(
+                  db,
+                  prereqs.map((c) => c.id),
+                ),
+              ),
+              model,
+              calls,
+            );
+      fallback = drills.some((d) => d.fallback);
+      await withStudent(owner, (db) => saveBatch(db, cid, drills));
+    } else if (action === "submit") {
+      const d = await withStudent(owner, (db) => getDrill(db, cid, id));
+      const scope = [
+        chunk,
+        ...prereqs.filter((c) => d.prompt.includes(c.name)),
+      ];
+      const g = await gradeSnowball(
+        scope,
+        d.prompt,
+        d.solution,
+        answer,
+        model,
+        calls,
       );
-    const prior = await withStudent(owner, (db) => history(db, chunk.id));
-    if (body.action === "history") return reply({ drills: prior });
-    const drill = await generate(chunk, body.model, calls);
+      result = await withStudent(owner, (db) =>
+        submitGraded(db, cid, id, answer, g),
+      );
+    } else if (action === "lock_in")
+      await withStudent(owner, (db) => lockIn(db, cid));
+    else if (action === "explain") {
+      const g = await gradeExplanation(chunk, explanation, model, calls);
+      result = await withStudent(owner, (db) =>
+        recordExplanation(db, cid, explanation, g),
+      );
+    } else if (action === "boss") {
+      const report = await verifyBoss(
+        unit.title,
+        unit.boss,
+        plan(unit.chunks.map((c) => c.id)),
+        code,
+        terminalOutput,
+        model,
+        calls,
+      );
+      await withStudent(owner, (db) =>
+        recordBoss(db, cid, unit.title, code, terminalOutput, report),
+      );
+    }
     return reply({
       calls,
-      fallback: drill.fallback,
-      drills: await withStudent(owner, async (db) => {
-        await save(db, chunk.id, drill);
-        return history(db, chunk.id);
-      }),
+      fallback,
+      ...result,
+      ...(await withStudent(owner, (db) => chunkState(db, cid, unit.title))),
     });
   } catch (e) {
     if (e instanceof PracticeError)

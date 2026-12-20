@@ -43,10 +43,20 @@ export function profiles(): Profile[] {
         continue;
       }
     } else if (!key) continue;
-    const models =
+    const defaults =
       env[prefix + "_MODELS"] ||
       (primary ? env.LLM_MODEL : undefined) ||
       (provider === "openai" ? "gpt-4.1-mini" : "");
+    const tiers = [env.LLM_FAST_MODEL, env.LLM_REVIEW_MODEL]
+      .map((v) => v?.trim())
+      .map((v) =>
+        v?.startsWith(provider + "/")
+          ? v.slice(provider.length + 1)
+          : primary && !v?.includes("/")
+            ? v
+            : "",
+      );
+    const models = [...tiers, defaults].join(",");
     for (const model of new Set(
       models
         .split(",")
@@ -68,13 +78,24 @@ export function profiles(): Profile[] {
 }
 export function profile(id?: string) {
   const available = profiles();
+  const fast = process.env.LLM_FAST_MODEL?.trim();
   const chosen =
     id === undefined || id === ""
-      ? available[0]
+      ? fast
+        ? available.find((p) => p.id === fast || p.model === fast)
+        : available[0]
       : available.find((p) => p.id === id);
   if (!chosen)
     throw new PracticeError(
       "No matching model. Check your server model list, API key and base URL.",
     );
   return chosen;
+}
+
+export function reviewProfile(preferredId?: string) {
+  const review = process.env.LLM_REVIEW_MODEL?.trim();
+  if (!review) return profile(preferredId);
+  return profile(
+    profiles().find((p) => p.id === review || p.model === review)?.id ?? review,
+  );
 }

@@ -54,7 +54,7 @@ test("Claude reads split text after thinking and retries truncation once", async
           stop_reason: "max_tokens",
           content: [{ type: "thinking" }],
         });
-      assert.equal(payload.max_tokens, 4096);
+      assert.equal(payload.max_tokens, 500);
       return Response.json({
         stop_reason: "end_turn",
         content: [
@@ -79,10 +79,7 @@ test("Claude reads split text after thinking and retries truncation once", async
         content: [{ type: "text", text: '{"scenario":' }],
       });
     };
-    await assert.rejects(
-      generate(chunks[0], "anthropic/sample"),
-      /JSON object/,
-    );
+    assert((await generate(chunks[0], "anthropic/sample")).fallback);
     assert.equal(calls, 2);
   } finally {
     global.fetch = old;
@@ -119,7 +116,7 @@ test("scope checks keep validated slots even with overlapping prose and reject i
     const d = await generate(c, "anthropic/claude-haiku-5-5", calls);
     assert(d.fallback);
     assert(c.reps.some((r) => r.answer === d.solution));
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     assert.equal(calls[0].usd, 0.000025);
   } finally {
     global.fetch = old;

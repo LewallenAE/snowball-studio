@@ -22,56 +22,175 @@ export async function save(
     [owner, chunk, d.prompt, d.solution, d.model],
   );
 }
+type Grade = { passed: boolean; advice: string; mistake_type?: string | null };
+export async function getDrill(db: PoolClient, chunk: string, id: string) {
+  const {
+    rows: [d],
+  } = await db.query(
+    "select prompt,solution from studio.drills where user_id=$1 and chunk_id=$2 and id=$3",
+    [owner, chunk, id],
+  );
+  if (!d) throw new PracticeError("Drill unavailable.");
+  return d as { prompt: string; solution: string };
+}
 export async function submit(
   db: PoolClient,
   chunk: string,
   id: string,
   answer: string,
 ) {
-  const {
-    rows: [drill],
-  } = await db.query(
-    "select prompt,solution from studio.drills where user_id=$1 and chunk_id=$2 and id=$3",
-    [owner, chunk, id],
-  );
-  if (!drill) throw new PracticeError("Drill unavailable.");
+  const drill = await getDrill(db, chunk, id);
   const g = grade(answer, drill.solution);
+  return submitGraded(db, chunk, id, answer, {
+    passed: g.passed,
+    advice: g.hint || "Matches the reference.",
+  });
+}
+export async function submitGraded(
+  db: PoolClient,
+  chunk: string,
+  id: string,
+  answer: string,
+  g: Grade,
+) {
+  const d = await getDrill(db, chunk, id);
+  return record(db, chunk, "generated", d.prompt, answer, g, id);
+}
+async function record(
+  db: PoolClient,
+  chunk: string,
+  mode: string,
+  prompt: string,
+  answer: string,
+  g: Grade,
+  id?: string,
+) {
   const {
     rows: [stats],
   } = await db.query(
-    `insert into studio.progress as p(user_id,chunk_id,reps_completed,mistakes_count,last_practiced_at)
- values($1,$2,1,$3,now()) on conflict(user_id,chunk_id) do update set reps_completed=p.reps_completed+1,mistakes_count=p.mistakes_count+$3,last_practiced_at=now() returning reps_completed,mistakes_count`,
+    `insert into studio.progress as p(user_id,chunk_id,reps_completed,mistakes_count,competency,last_practiced_at,next_review_at)
+ values($1,$2,1,$3::int,1-$3::int,now(),now()+case when $3::int=1 then interval '10 minutes' else interval '1 day' end)
+ on conflict(user_id,chunk_id) do update set reps_completed=p.reps_completed+1,mistakes_count=p.mistakes_count+$3::int,
+ competency=greatest(0,least(6,p.competency+1-2*$3::int)),last_practiced_at=now(),
+ next_review_at=now()+case when $3::int=1 then interval '10 minutes' else interval '1 day' * power(2,least(5,p.competency)) end returning *`,
     [owner, chunk, g.passed ? 0 : 1],
   );
-  const advice = g.passed
-    ? "Matches the reference."
-    : g.hint +
-      ". " +
-      stats.mistakes_count +
-      " misses in " +
-      stats.reps_completed +
-      " attempts. Review the token table and retry.";
+  const mistake = g.passed ? null : g.mistake_type || "reference mismatch";
   const {
-    rows: [attempt],
+    rows: [a],
   } = await db.query(
-    `insert into studio.attempts(user_id,chunk_id,mode,prompt,answer,passed,feedback)
- values($1,$2,'generated',$3,$4,$5,$6) returning id`,
+    "insert into studio.attempts(user_id,chunk_id,mode,prompt,answer,passed,feedback) values($1,$2,$3,$4,$5,$6,$7) returning id",
     [
       owner,
       chunk,
-      drill.prompt,
+      mode,
+      prompt,
       answer,
       g.passed,
-      JSON.stringify({ drill: id, advice }),
+      JSON.stringify({ ...g, drill: id, mistake_type: mistake }),
     ],
   );
-  if (!g.passed) {
+  if (g.passed)
     await db.query(
-      `with d as (insert into studio.deficiencies as old(user_id,chunk_id,mistake_type,severity) values($1,$2,'reference mismatch','moderate')
- on conflict(user_id,chunk_id,mistake_type) do update set last_seen=now(),status=case when old.status='resolved' then 'reopened' else old.status end returning id)
- insert into studio.recommendations(user_id,deficiency_id,attempt_id,advice,evidence) select $1,id,$3,$4,$5 from d`,
-      [owner, chunk, attempt.id, advice, JSON.stringify(stats)],
+      "update studio.deficiencies set status='resolved' where user_id=$1 and chunk_id=$2 and status<>'resolved'",
+      [owner, chunk],
     );
-  }
-  return { passed: g.passed, advice };
+  else
+    await db.query(
+      `with d as (insert into studio.deficiencies as old(user_id,chunk_id,mistake_type,severity) values($1,$2,$3,'moderate') on conflict(user_id,chunk_id,mistake_type) do update set last_seen=now(),status=case when old.status='resolved' then 'reopened' else old.status end returning id)
+ insert into studio.recommendations(user_id,deficiency_id,attempt_id,advice,evidence) select $1,id,$4,$5,$6 from d`,
+      [owner, chunk, mistake, a.id, g.advice, JSON.stringify(stats)],
+    );
+  return g;
+}
+export function recordExplanation(
+  db: PoolClient,
+  chunk: string,
+  answer: string,
+  g: Grade,
+) {
+  return record(db, chunk, "explain", "Explain " + chunk, answer, {
+    ...g,
+    mistake_type: "explanation",
+  });
+}
+export async function recordBoss(
+  db: PoolClient,
+  chunk: string,
+  title: string,
+  code: string,
+  output: string,
+  report: { qualified: boolean; summary: string; criteria: unknown[] },
+) {
+  await db.query(
+    `with a as (insert into studio.attempts(user_id,chunk_id,mode,prompt,answer,terminal_output,passed,feedback) values($1,$2,'boss',$3,$4,$5,$6,$7) returning id) insert into studio.assessments(user_id,kind,subject,attempt_id,report,qualified) select $1,'boss',$3,id,$7,$6 from a`,
+    [
+      owner,
+      chunk,
+      title,
+      code,
+      output,
+      report.qualified,
+      JSON.stringify(report),
+    ],
+  );
+}
+export async function lockIn(db: PoolClient, chunk: string) {
+  await db.query(
+    "insert into studio.progress(user_id,chunk_id,locked_in,next_review_at) values($1,$2,true,now()+interval '1 day') on conflict(user_id,chunk_id) do update set locked_in=true",
+    [owner, chunk],
+  );
+}
+export async function weakPrereqs(db: PoolClient, ids: string[]) {
+  return (
+    await db.query(
+      `select chunk_id from studio.deficiencies where user_id=$1 and chunk_id=any($2::text[]) and status<>'resolved' union select chunk_id from studio.progress where user_id=$1 and chunk_id=any($2::text[]) and mistakes_count>0`,
+      [owner, ids],
+    )
+  ).rows.map((r) => r.chunk_id as string);
+}
+export async function saveBatch(
+  db: PoolClient,
+  chunk: string,
+  drills: Parameters<typeof save>[2][],
+) {
+  await db.query(
+    `insert into studio.drills(user_id,chunk_id,prompt,solution,model) select $1,$2,prompt,solution,model from jsonb_to_recordset($3::jsonb) as d(prompt text,solution text,model text)`,
+    [owner, chunk, JSON.stringify(drills)],
+  );
+}
+export async function chunkState(
+  db: PoolClient,
+  chunk: string,
+  title?: string,
+) {
+  const drills = await history(db, chunk);
+  const progress =
+    (
+      await db.query(
+        "select * from studio.progress where user_id=$1 and chunk_id=$2",
+        [owner, chunk],
+      )
+    ).rows[0] ?? null;
+  const locked = (
+    await db.query(
+      "select chunk_id from studio.progress where user_id=$1 and locked_in",
+      [owner],
+    )
+  ).rows.map((r) => r.chunk_id);
+  const deficiencies = (
+    await db.query(
+      `select d.mistake_type,d.status,(select advice from studio.recommendations r where r.user_id=d.user_id and r.deficiency_id=d.id order by created_at desc limit 1) advice from studio.deficiencies d where user_id=$1 and chunk_id=$2 and status<>'resolved'`,
+      [owner, chunk],
+    )
+  ).rows;
+  const bossAssessment = title
+    ? ((
+        await db.query(
+          "select report,qualified,created_at from studio.assessments where user_id=$1 and kind='boss' and subject=$2 order by created_at desc limit 1",
+          [owner, title],
+        )
+      ).rows[0] ?? null)
+    : null;
+  return { drills, progress, locked, deficiencies, bossAssessment };
 }
