@@ -10,6 +10,8 @@
     "check": "tsc --noEmit && npm test"
   },
   "dependencies": {
+    "@neon/config": "^1.18.1",
+    "@neon/env": "^2.1.30",
     "@tailwindcss/postcss": "^4.3.5",
     "next": "^15.5.31",
     "pg": "^8.23.1",
