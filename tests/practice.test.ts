@@ -79,3 +79,99 @@ test("generate with stub provider, save, retry and retain evidence", async () =>
     await pg.close();
   }
 });
+test("owner progress, remediation, review scheduling and assessment evidence survive reload under RLS", async () => {
+  const {
+    saveBatch,
+    chunkState,
+    weakPrereqs,
+    lockIn,
+    submitGraded,
+    recordBoss,
+    recordExplanation,
+  } = await import("../src/lib/practice");
+  const pg = new PGlite();
+  const db = pg as unknown as PoolClient;
+  try {
+    for (const n of ["001", "002"])
+      await pg.exec(readFileSync("db/" + n + ".sql", "utf8"));
+    await pg.exec(
+      "create role pupil; grant usage on schema studio to pupil; grant select,insert on all tables in schema studio to pupil;grant update on studio.progress,studio.deficiencies to pupil;set role pupil;set studio.uid='studio-owner'",
+    );
+    await saveBatch(db, "local", [
+      { prompt: "start", solution: "x := 1", model: "fake" },
+      { prompt: "init", solution: "y := 2", model: "fake" },
+    ]);
+    const state = () => chunkState(db, "local", "Values");
+    const { drills } = await state();
+    assert.equal(drills.length, 2);
+    await submitGraded(db, "local", drills[0].id, "x=1", {
+      passed: false,
+      advice: "Declare first",
+      mistake_type: "binding",
+    });
+    const miss = await state();
+    assert.equal(miss.progress.competency, 0);
+    assert.equal(miss.progress.mistakes_count, 1);
+    assert.equal(miss.deficiencies[0].advice, "Declare first");
+    assert.deepEqual(await weakPrereqs(db, ["local", "update"]), ["local"]);
+    await lockIn(db, "local");
+    for (let i = 0; i < 7; i++)
+      await submitGraded(db, "local", drills[0].id, "x := 1", {
+        passed: true,
+        advice: "OK",
+      });
+    await recordExplanation(db, "local", "I infer an integer.", {
+      passed: true,
+      advice: "Correct",
+    });
+    const report = {
+      qualified: true,
+      summary: "good",
+      criteria: [{ criterion: "works", passed: true, note: "ok" }],
+    };
+    await recordBoss(db, "local", "Values", "code", "terminal", report);
+    const pass = await state();
+    assert.equal(pass.progress.reps_completed, 9);
+    assert.equal(pass.progress.mistakes_count, 1);
+    assert.equal(pass.progress.competency, 6);
+    assert(pass.progress.locked_in);
+    assert(pass.progress.next_review_at > miss.progress.next_review_at);
+    assert.equal(pass.deficiencies.length, 0);
+    assert.deepEqual(pass.bossAssessment.report, report);
+    assert.equal(
+      (
+        await pg.query(
+          "select terminal_output from studio.attempts where mode='boss'",
+        )
+      ).rows.length,
+      1,
+    );
+    assert.equal(
+      (
+        await pg.query<{ terminal_output: string }>(
+          "select terminal_output from studio.attempts where mode='boss'",
+        )
+      ).rows[0].terminal_output,
+      "terminal",
+    );
+    assert.equal(
+      (await pg.query("select * from studio.attempts where mode='explain'"))
+        .rows.length,
+      1,
+    );
+    await pg.exec("set studio.uid='other'");
+    assert.equal((await state()).bossAssessment, null);
+    assert.equal((await state()).progress, null);
+    assert.deepEqual(await weakPrereqs(db, ["local"]), []);
+    await assert.rejects(lockIn(db, "update"), /row-level security/);
+  } finally {
+    await pg.close();
+  }
+});
+test("requests with a cookie from another origin fail before session access", async () => {
+  const req = new Request("https://example.org/api/practice", {
+    method: "POST",
+    headers: { cookie: "a=b", origin: "https://other.example" },
+  });
+  assert.equal((await POST(req)).status, 403);
+});

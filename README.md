@@ -1,34 +1,26 @@
 # Snowball Studio
 
-Next.js training site with public curriculum review and private, single-owner AI drills. Public exercises are temporary. Private drills, attempts, error counts and recommendations persist in PostgreSQL.
+Raven Idle Express is the default path. Its seven milestones share concept IDs and progress with Go Core, PostgreSQL and Go Backend. Applied AI, Python and Go Platform have separate units. Click a prerequisite to revisit it. Each unit ends in a review of an incident against explicit criteria.
 
-## Production setup
+## Practice and data
 
-1. In the existing Neon database, run db/001.sql only if the studio schema is absent. Run db/002.sql as migration owner for generated drills. For a restricted role grant USAGE on studio, SELECT and INSERT on all six existing tables and studio.drills, and UPDATE on studio.progress and studio.deficiencies. Use a dedicated application role without BYPASSRLS.
-2. Import LewallenAE/snowball-studio into Vercel as Next.js, root directory, production branch main. If already imported, use the existing project. Set server environment variables in Production, then deploy the latest commit.
-3. Set DATABASE_URL to the pooled Neon connection string. Set NEON_AUTH_BASE_URL, NEON_AUTH_COOKIE_SECRET (random 32+ byte server secret) and STUDIO_OWNER_EMAIL. Trust the production origin in Neon Auth. Never prefix secrets with NEXT_PUBLIC_.
-4. For OpenAI set OPENAI_API_KEY. Defaults are LLM_PROVIDER=openai and LLM_MODEL=gpt-4.1-mini. For gemini or anthropic set LLM_PROVIDER and LLM_MODEL explicitly with GEMINI_API_KEY or ANTHROPIC_API_KEY. Never paste provider keys or database credentials into drills.
-5. Visit /api/health/db and check connected, schemaReady and drillsReady. In AI drills, sign in with your email code, choose Saved drills to check database access without provider cost, then Generate drill. Submit an answer and reopen Saved drills to confirm persistence. Sign out to end your session.
+1. Read the example, its failure mode and the construct table. Treat snippets as fragments in the stated context. Package imports, surrounding functions, fixtures and existing inputs may be supplied.
+2. Try both isolated prompts. Cmd/Ctrl + Enter checks tokens and indentation locally. These checks do not compile or execute code.
+3. Sign in with the verified owner email. Generate Batch requests five tickets. The server filters out leaks and duplicates, retries small sets twice, and uses a curated example if no valid ticket survives. Next Queued Drill works from local state. Grading sends the submitted answer and a server-held reference to the practice provider. Explanations count as attempts. A miss schedules review in ten minutes. Success increases the interval from one day up to 32 days. Lock-in is a manual marker.
+4. Paste code and test output for a unit boss. The review provider assesses the submitted evidence without executing code. Remove secrets and sensitive data first. The database stores the code, terminal output, per-criterion report and verdict. Reopen the boss to see the latest saved review.
 
-The provider generates a scenario and template substitutions. The server constructs the solution and compares tokens. Answers are not sent to the model. Feedback and remediation suggestions are rule-based. Live tutoring, AI grading, cross-concept simulations and multi-user sign-in remain future work.
+## Vercel configuration
 
-## Review locally
+Use the existing Next.js project and server-only environment variables. Retain DATABASE_URL (pooled Neon URL), NEON_AUTH_BASE_URL, NEON_AUTH_COOKIE_SECRET and STUDIO_OWNER_EMAIL. Keep the existing trusted origin, owner check and dedicated RLS application role. No migration or grant changes are needed on the configured installation.
 
-Use Node 22 or 24. Run `npm ci`, then `npm run dev`. Open http://localhost:3000. For a production check run `npm run check`, `npm run build`, then `npm start -- -H 127.0.0.1`. With Playwright Chromium installed run `node tests/browser.mjs` against that server. Alternatively set CHROME_BIN to a Chromium executable.
+Set LLM_PROVIDER to anthropic, openai, gemini or compatible. Set the corresponding ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY or LLM_API_KEY. For compatible providers also set LLM_BASE_URL to the trusted HTTPS API root before /chat/completions.
 
-## Audit
+LLM_FAST_MODEL selects generation, code grading and explanations. LLM_REVIEW_MODEL selects the boss reviewer independently. Use a bare model name for the primary provider or provider/model to route across providers. Configure keys for both providers when mixing. Choose model IDs available to the account. Optional comma-separated lists ANTHROPIC_MODELS, OPENAI_MODELS, GEMINI_MODELS and LLM_MODELS populate additional choices. LLM_MODEL remains a legacy fallback. Without a review tier the selected practice model handles reviews. Rates in src/lib/cost.ts are estimates. Unknown rates remain unpriced.
 
-Start with Raven Idle Express. The selector follows prerequisite order without calendar gates. Compare the database probe with the error, context and pool lessons. In Python choose Nested list retrieval and try both drills. The checker compares tokens and indentation against one expected spelling. It does not compile code. Unit bosses are review briefs. Final Boss is an example of the intended later assessment.
+## Run and test
 
-Edit src/content/tracks. Each lesson supplies a stable ID, concept, prerequisite IDs, example pattern, ticket pattern, three sets of substitutions (example and two drills), an interview explanation and a token glossary. Numbered slots start at @0. The Express list references the same IDs. The starter sequence covers startup and data basics only. The actual job listing is needed to validate job coverage.
+Use Node 22 or 24 and npm ci. Run npm run dev for development. Run npm run check and npm run build for verification. Start the production build with npm start -- -H 127.0.0.1 and run node tests/browser.mjs in another terminal with Playwright Chromium installed or CHROME_BIN set. Browser tests stub sessions and practice responses. Unit tests use PGlite and provider fixtures. For a live smoke test check /api/health/db, sign in, generate a batch, submit, reload and review a boss with sanitized evidence.
 
-Tests check graph order, token coverage, selected leak cases and PostgreSQL behavior. Lexical checks cannot establish semantic prerequisite closure. Review prompt wording, assumed scaffolding and coverage manually before enabling generated tickets. Root concepts need isolated practice until a prior concept is available.
+## Authoring
 
-
-## Switching models
-
-Set production variables in Vercel and redeploy once per configuration change. In AI drills sign in with your email code, click **Load models**, and select a configured model. Generation defaults to the first available model. Each saved drill records its provider and model.
-
-For a Chat Completions compatible service set LLM_PROVIDER to compatible, LLM_BASE_URL to the trusted API root (e.g. https://provider.example/v1), LLM_API_KEY to that endpoint's bearer key and LLM_MODELS to comma-separated model IDs. The server appends /chat/completions. The model must return text containing JSON. Local development also accepts a loopback server without credentials. Vercel needs a reachable HTTPS endpoint.
-
-Native providers use OPENAI_API_KEY, GEMINI_API_KEY and ANTHROPIC_API_KEY with OPENAI_MODELS, GEMINI_MODELS and ANTHROPIC_MODELS respectively. LLM_MODEL remains a fallback for the default provider. Use separate keys for each service. Never put model keys in the sign-in form.
+Edit src/content/tracks. Each lesson supplies a stable ID, name, earlier prerequisites, example and prompt templates, three substitution sets, an interview line, hand-authored construct~role~consequence triples and a production failure. The first substitution set drives the worked example. The next two drive the isolated reps. Express derives its ordered milestones through plan(). Tests check graph closure, card structure, selected SQL behavior, RLS, model routing, retries and pricing. Lexical scope checks are a filter. Review lesson sequencing and generated feedback for semantic correctness.

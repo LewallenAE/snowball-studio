@@ -29,7 +29,8 @@ export function leaks(code: string, scope: Chunk[], names: string[] = []) {
       names.includes(t) &&
       /^[a-zA-Z_]\w*$/.test(t) &&
       !reserved.test(t) &&
-      tokens[i + 1] !== "." &&
+      (tokens[i + 1] !== "." ||
+        scope.some((c) => c.syntax.includes("." + tokens[i + 2]))) &&
       tokens[i + 1] !== "("
     );
   });
@@ -39,7 +40,7 @@ export type Ticket = {
   concepts_tested: string[];
   reference_solution: string;
 };
-export function violations(scope: Chunk[], names: string[], r: Ticket) {
+function violations(scope: Chunk[], names: string[], r: Ticket) {
   if (
     typeof r?.ticket_prompt !== "string" ||
     typeof r.reference_solution !== "string" ||
@@ -47,6 +48,28 @@ export function violations(scope: Chunk[], names: string[], r: Ticket) {
   )
     return ["Malformed ticket"];
   const errors = leaks(r.reference_solution, scope, names);
+  if (
+    Object.keys(r).some(
+      (k) =>
+        !["reference_solution", "ticket_prompt", "concepts_tested"].includes(k),
+    )
+  )
+    errors.push("Unexpected ticket field");
+  const solution = new Set(lex(r.reference_solution));
+  for (const c of scope) {
+    const distinct = c.allowed.filter(
+      (t) => !scope.some((other) => other !== c && other.allowed.includes(t)),
+    );
+    const markers = distinct.filter(
+      (t) =>
+        /^(?:===?|:=|!=|<-|defer|import|func|for|while|if|return|go|class|def|await|try|except|finally|select|case|chan|map|var|type|struct|interface|range|SELECT|FROM|JOIN|LEFT|WHERE|LIMIT|UPDATE|INSERT|CREATE|DELETE|ORDER|RETURNING|ROLLBACK|COMMIT)$/.test(
+          t,
+        ) || c.syntax.includes("." + t + "("),
+    );
+    const missing = markers.filter((t) => !solution.has(t));
+    if (missing.length)
+      errors.push("Missing " + c.name + " syntax: " + missing.join(", "));
+  }
   if (
     !r.reference_solution.trim() ||
     !r.ticket_prompt.trim() ||
@@ -58,12 +81,13 @@ export function violations(scope: Chunk[], names: string[], r: Ticket) {
     )
   )
     errors.push("Use every selected concept by name");
-  const prose = scope.reduce(
-    (p, c) => p.replaceAll(c.name, ""),
-    r.ticket_prompt,
-  );
+  const prose = [...scope]
+    .sort((a, b) => b.name.length - a.name.length)
+    .reduce((p, c) => p.replaceAll(c.name, ""), r.ticket_prompt);
   if (
-    /[{}()\[\]`=]|\w\.\w/.test(prose) ||
+    /[{}()\[\]`=]|\w\.\w|<-|\b(?:defer|func|fmt|import|asyncio|heapq|pgxpool|Errorf)\b/.test(
+      prose,
+    ) ||
     scope.some((c) =>
       c.allowed.some(
         (t) =>
@@ -76,22 +100,37 @@ export function violations(scope: Chunk[], names: string[], r: Ticket) {
     errors.push("Remove syntax from ticket");
   return errors;
 }
-export async function validateGeneration(
+type Producer = (errors: string[]) => Promise<Ticket>;
+export function validateGeneration(
   scope: Chunk[],
   names: string[],
-  generate: (errors: string[]) => Promise<{
-    reference_solution: string;
-    ticket_prompt: string;
-    concepts_tested: string[];
-  }>,
+  ticket: Ticket,
+): string[];
+export function validateGeneration(
+  scope: Chunk[],
+  names: string[],
+  generate: Producer,
+): Promise<Ticket>;
+export function validateGeneration(
+  scope: Chunk[],
+  names: string[],
+  input: Ticket | Producer,
+) {
+  if (typeof input !== "function") return violations(scope, names, input);
+  return retryTicket(scope, names, input);
+}
+async function retryTicket(
+  scope: Chunk[],
+  names: string[],
+  generate: Producer,
 ) {
   let errors: string[] = [];
   for (let i = 0; i < 3; i++) {
-    const r = await generate(errors);
-    errors = violations(scope, names, r);
-    if (!errors.length) return r;
+    const ticket = await generate(errors);
+    errors = violations(scope, names, ticket);
+    if (!errors.length) return ticket;
   }
-  throw Error("No valid ticket after three attempts");
+  throw Error("No valid ticket after three attempts: " + errors.join(", "));
 }
 export function grade(answer: string, expected: string) {
   const a = lex(answer),

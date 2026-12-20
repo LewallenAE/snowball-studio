@@ -142,3 +142,198 @@ test("cost reports price known usage and leave unknown rates unpriced", async ()
   assert.equal(custom.usd, null);
   assert.equal(custom.input, 123);
 });
+test("cache writes use 125% of input rate and OpenAI cached tokens are a subset", async () => {
+  const { meter } = await import("../src/lib/cost");
+  const call: import("../src/lib/cost").Call = {
+    model: "anthropic/claude-sonnet-5-5",
+    input: null,
+    output: null,
+    usd: null,
+    status: 200,
+  };
+  meter(call, {
+    input_tokens: 100,
+    output_tokens: 20,
+    cache_creation_input_tokens: 100,
+    cache_read_input_tokens: 50,
+  });
+  assert.equal(call.input, 250);
+  assert.equal(call.usd, 655 / 1e6);
+  call.model = "openai/gpt-6-luna";
+  meter(call, {
+    prompt_tokens: 100,
+    completion_tokens: 10,
+    prompt_tokens_details: { cached_tokens: 50 },
+  } as any);
+  assert.equal(call.usd, 10.5 / 1e6);
+});
+test("batch includes weak prerequisites, rejects syntax leaks, retries with reasons and keeps partial sets", async (t) => {
+  const { generateSnowballBatch } = await import("../src/lib/instructor");
+  const { chunks, plan } = await import("../src/content/tracks");
+  const old = global.fetch;
+  t.after(() => {
+    global.fetch = old;
+  });
+  Object.assign(process.env, {
+    ANTHROPIC_API_KEY: "fake",
+    ANTHROPIC_MODELS: "demo",
+  });
+  const c = chunks.find((x) => x.id === "update")!,
+    scope = [c.name, chunks[0].name];
+  const drill = (name: string) => ({
+    ticket_prompt:
+      scope.join(" and ") + " for " + name + " starting at 3 then reset to 9",
+    concepts_tested: scope,
+    reference_solution: name + " := 3\n" + name + " = 9",
+  });
+  let n = 0;
+  const response = (drills: unknown[]) =>
+    Response.json({
+      content: [{ type: "text", text: JSON.stringify({ drills }) }],
+    });
+  global.fetch = async (_, init) => {
+    const b = JSON.parse(String(init?.body));
+    assert.equal(b.max_tokens, 1600);
+    assert.equal(b.system[0].cache_control.type, "ephemeral");
+    assert(b.system[0].text.includes(scope[1]));
+    if (++n === 1)
+      return response([
+        { ...drill("ore"), reference_solution: "defer cancel()" },
+        { ...drill("iron"), ticket_prompt: scope.join(" ") + " fmt.Errorf()" },
+      ]);
+    assert.match(b.messages[0].content, /defer/);
+    assert.match(b.messages[0].content, /Remove syntax/);
+    return response(["metal", "stone", "coal", "fish", "salt"].map(drill));
+  };
+  const batch = await generateSnowballBatch(
+    c,
+    [chunks[0]],
+    ["local"],
+    "anthropic/demo",
+  );
+  assert.equal(n, 2);
+  assert.equal(batch.length, 5);
+  assert(batch.every((d) => !d.fallback));
+  n = 0;
+  global.fetch = async () => {
+    n++;
+    return response([drill("metal")]);
+  };
+  assert.equal(
+    (await generateSnowballBatch(c, [], [], "anthropic/demo")).length,
+    1,
+  );
+  assert.equal(n, 3);
+  n = 0;
+  global.fetch = async (_, init) => {
+    n++;
+    const b = JSON.parse(String(init?.body));
+    assert(b.system[0].text.includes(chunks[0].name));
+    return response([]);
+  };
+  const fallback = await generateSnowballBatch(
+    chunks.find((c) => c.id === "clone")!,
+    plan(["clone"]),
+    ["local"],
+    "anthropic/demo",
+  );
+  assert.equal(n, 3);
+  assert(fallback[0].fallback);
+});
+test("fast explanations and grading, independent review model and strict evidence", async (t) => {
+  const { verifyBoss, gradeExplanation, gradeSnowball } =
+    await import("../src/lib/instructor");
+  const { chunks } = await import("../src/content/tracks");
+  const old = global.fetch,
+    env = { ...process.env };
+  t.after(() => {
+    global.fetch = old;
+    process.env = env;
+  });
+  Object.assign(process.env, {
+    LLM_PROVIDER: "anthropic",
+    LLM_FAST_MODEL: "fast",
+    LLM_REVIEW_MODEL: "review",
+    ANTHROPIC_API_KEY: "fake",
+  });
+  const criterion = "Check balance";
+  const seen: string[] = [];
+  global.fetch = async (_, init) => {
+    const b = JSON.parse(String(init?.body));
+    seen.push(b.model + "/" + b.max_tokens);
+    const data =
+      b.model === "review"
+        ? {
+            qualified: true,
+            summary: "Partial",
+            criteria: [{ criterion, passed: false, note: "Missing output" }],
+          }
+        : {
+            passed: false,
+            advice: "Check assignment",
+            mistake_type: "binding",
+          };
+    return Response.json({
+      content: [{ type: "text", text: JSON.stringify(data) }],
+    });
+  };
+  assert.equal(
+    (await gradeSnowball([chunks[0]], "task", "n := 1", "n = 1")).mistake_type,
+    "binding",
+  );
+  assert(!(await gradeExplanation(chunks[0], "An assignment.")).passed);
+  const boss = { incident: "test", criteria: [criterion] };
+  assert(
+    !(
+      await verifyBoss(
+        "Go",
+        boss,
+        [chunks[0]],
+        "code",
+        "output",
+        "anthropic/fast",
+      )
+    ).qualified,
+  );
+  assert.deepEqual(seen, ["fast/500", "fast/400", "review/1800"]);
+  await assert.rejects(
+    verifyBoss("Go", { ...boss, criteria: ["different"] }, [], "code", "out"),
+    /Incomplete/,
+  );
+});
+test("SQL-only identifier exclusions and successful second attempt", async (t) => {
+  const { chunks } = await import("../src/content/tracks");
+  const { mutation, generate } = await import("../src/lib/instructor");
+  const sql = chunks.find((c) => c.id === "table")!,
+    py = chunks.find((c) => c.id === "list")!;
+  for (const name of ["user", "group", "order", "table", "default", "select"]) {
+    assert.throws(() => mutation(sql, { values: [name, "id"] }));
+    assert.equal(
+      mutation(py, { values: [name, "10", "20"] }).solution,
+      name + " = [10, 20]",
+    );
+  }
+  const old = global.fetch;
+  t.after(() => {
+    global.fetch = old;
+  });
+  process.env.OPENAI_API_KEY = "test";
+  let n = 0;
+  global.fetch = async () =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              scenario: "A fresh receipt.",
+              values: [++n === 1 ? "bad;" : "user", "7"],
+            }),
+          },
+        },
+      ],
+    });
+  const result = await generate(chunks[0], "openai/gpt-4.1-mini");
+  assert.equal(n, 2);
+  assert(!result.fallback);
+  assert.equal(result.solution, "user := 7");
+});

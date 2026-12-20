@@ -16,7 +16,7 @@ export function lesson(
   const requires = deps.split(" ").filter(Boolean);
   const [demo, ...drills] = cases.split("|");
   function fill(s: string, values: string) {
-    return s.replace(/@(\d)/g, (_, i) => values.split(",")[Number(i)]);
+    return s.replace(/@(\d)(?!\d)/g, (_, i) => values.split(",")[Number(i)]);
   }
   const code = fill(syntax, demo);
   const tokens = gloss.split("|").map((entry) => {

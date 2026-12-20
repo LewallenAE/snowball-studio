@@ -3,7 +3,7 @@ import type { Chunk } from "../content/types";
 import { plan } from "../content/tracks";
 import type { BossTicket } from "../content/types";
 import { reviewProfile } from "./providers";
-import { lex, violations } from "./leak-validator";
+import { lex, validateGeneration, type Ticket } from "./leak-validator";
 
 import { profile, PracticeError } from "./providers";
 export { PracticeError };
@@ -209,7 +209,8 @@ export function mutation(c: Chunk, raw: unknown) {
     return next;
   });
   if (new Set(args).size < new Set(example).size) invalid();
-  const fill = (s: string) => s.replace(/@(\d)/g, (_, i) => args[Number(i)]);
+  const fill = (s: string) =>
+    s.replace(/@(\d)(?!\d)/g, (_, i) => args[Number(i)]);
   return {
     prompt: context + c.name + " · " + fill(task),
     solution: fill(syntax),
@@ -222,6 +223,10 @@ function canRename(c: Chunk, i: number) {
       "imp",
       "collections",
       "modelImport",
+      "fieldImport",
+      "heapImport",
+      "factory",
+      "driver",
       "tool",
       "sync",
       "uv",
@@ -249,6 +254,11 @@ export async function generate(c: Chunk, id?: string, calls: Call[] = []) {
         selected,
         !!attempt,
         calls,
+        {
+          system:
+            "Return a JSON drill for the target pattern. Use only these unlocked patterns as context. " +
+            JSON.stringify(examples(plan([c.id]).slice(-4))),
+        },
       );
       return { ...mutation(c, data), model, fallback: false };
     } catch (e) {
@@ -310,7 +320,7 @@ export async function generateSnowballBatch(
     try {
       const { data } = await ask(
         "Generate five JSON drills. Correct these violations: " +
-          JSON.stringify(errors.slice(0, 30)),
+          JSON.stringify(errors),
         model,
         !!i,
         calls,
@@ -332,7 +342,7 @@ export async function generateSnowballBatch(
               t,
             ),
         );
-        const bad = violations(scope, names, r);
+        const bad = validateGeneration(scope, names, r as Ticket);
         if (bad.length) {
           errors.push(...bad);
           continue;
@@ -418,7 +428,7 @@ export async function gradeExplanation(
         JSON.stringify({
           syntax: chunk.syntax,
           interview: chunk.interview,
-          failureMode: "failureMode" in chunk ? chunk.failureMode : undefined,
+          failureMode: chunk.failureMode,
         }),
       maxTokens: 400,
       schema: obj({ passed: bool, advice: str }),

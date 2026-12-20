@@ -102,3 +102,67 @@ test("real PostgreSQL joins, schema and per-student history", async () => {
     await db.close();
   }
 });
+test("all seven modules have reachable incident tickets and Express includes the entire backend", async () => {
+  const { modules, milestones } = await import("../src/content/tracks");
+  assert.equal(modules.length, 7);
+  assert.equal(milestones.length, 7);
+  assert.deepEqual(
+    new Set(express),
+    new Set(
+      tracks.slice(0, 3).flatMap((t) => t.units.flatMap((u) => u.chunks)),
+    ),
+  );
+  for (const u of modules.flatMap((m) => m.units)) {
+    assert(
+      u.chunks.length && u.boss.incident && u.boss.criteria.length >= 2,
+      u.title,
+    );
+    for (const c of u.chunks) {
+      assert.equal(c.pattern.cases.length, 3);
+      for (const token of c.tokens)
+        assert(c.syntax.includes(token.token), c.id);
+      assert.equal(
+        new Set([c.syntax, ...c.reps.map((r) => r.answer)]).size,
+        3,
+        c.id,
+      );
+      assert(!/undefined|@\d(?!\d)/.test(c.syntax), c.id);
+    }
+  }
+});
+test("execute bound PostgreSQL locks, duplicate suppression, lease claim and keyset pages", async () => {
+  const pg = new PGlite();
+  const sql = (id: string) => chunks.find((c) => c.id === id)!.syntax;
+  try {
+    await pg.exec(sql("identitySQL") + sql("required") + sql("check"));
+    await pg.query(sql("returning"), [7]);
+    await assert.rejects(pg.query(sql("returning"), [-1]));
+    await pg.exec(
+      "create table ledger (request_key text not null);" +
+        sql("foreign") +
+        sql("unique") +
+        "begin;",
+    );
+    assert.equal((await pg.query(sql("rowlock"), [1])).rows.length, 1);
+    await pg.query(sql("ignore"), [1, "claim"]);
+    await pg.query(sql("ignore"), [1, "claim"]);
+    await pg.exec(
+      "commit;create table jobs(id bigint primary key,locked_until timestamptz); insert into jobs values(1,null);begin;",
+    );
+    assert.equal((await pg.query("select * from ledger")).rows.length, 1);
+    assert.equal((await pg.query(sql("skip"))).rows.length, 1);
+    await pg.query(sql("renew"), [1]);
+    assert.equal((await pg.query(sql("skip"))).rows.length, 0);
+    await pg.exec(
+      "commit;create table events(id int primary key,created_at int not null);insert into events values(1,5),(2,5),(3,5);" +
+        sql("indexSQL"),
+    );
+    assert.deepEqual((await pg.query(sql("cursor"), [5, 3])).rows, [
+      { created_at: 5, id: 2 },
+      { created_at: 5, id: 1 },
+    ]);
+    assert((await pg.query(sql("explain"))).rows.length);
+  } finally {
+    await pg.close();
+  }
+});

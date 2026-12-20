@@ -61,7 +61,11 @@ function Private({ chunk, boss, setLocked }: Props) {
     [model, choose] = useState(""),
     [models, setModels] = useState<string[]>([]);
   const active = state.drills.find((d) => d.id === id),
-    queue = state.drills.filter((d) => d.passed == null && d.id !== id),
+    index = state.drills.findIndex((d) => d.id === id),
+    queue = [
+      ...state.drills.slice(index + 1),
+      ...state.drills.slice(0, index),
+    ].filter((d) => d.passed == null),
     p = state.progress,
     report = state.bossAssessment?.report;
   function load(d?: Drill) {
@@ -141,6 +145,10 @@ function Private({ chunk, boss, setLocked }: Props) {
       <fieldset disabled={busy}>
         {boss ? (
           <>
+            <p>
+              Remove secrets before submitting. The reviewer reads your pasted
+              code and output without running them.
+            </p>
             <label>
               Your IDE Code
               <textarea
@@ -258,6 +266,7 @@ function Private({ chunk, boss, setLocked }: Props) {
               <textarea
                 value={explanation}
                 onChange={(e) => explain(e.target.value)}
+                maxLength={2000}
                 placeholder="Explain the behavior and production risk in one or two sentences."
               />
             </label>
