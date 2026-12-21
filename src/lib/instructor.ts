@@ -375,10 +375,81 @@ export async function generateSnowballBatch(
   }
   return completeBatch([...good.values()], scope);
 }
-function verdict(data: any) {
-  if (typeof data?.passed !== "boolean" || !validText(data.advice))
-    throw new PracticeError("Incomplete grade. Retry.");
-  return { passed: data.passed as boolean, advice: data.advice };
+// Some providers fall back to plain JSON without enforcing the response schema.
+// Keep the contract in the instructions too, and never infer a verdict from prose.
+async function askGrade(
+  kind: "drill" | "explanation",
+  input: object,
+  instructions: string,
+  modelId: string | undefined,
+  calls: Call[],
+) {
+  const drill = kind === "drill";
+  const schema = obj({
+    passed: bool,
+    advice: str,
+    ...(drill ? { mistake_type: { type: ["string", "null"] } } : {}),
+  });
+  const system =
+    secure +
+    instructions +
+    " Return one JSON object with passed (boolean) and advice (a nonempty sentence, including on success)." +
+    (drill
+      ? " Include mistake_type (null on success, a short string on failure)."
+      : "");
+  const inputText = JSON.stringify(input);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { data, model } = await ask(
+        inputText,
+        modelId,
+        attempt > 0,
+        calls,
+        {
+          system:
+            system +
+            (attempt
+              ? " The previous response was incomplete. Return only valid JSON with all required fields."
+              : ""),
+          maxTokens: drill ? 500 : 400,
+          schema,
+        },
+      );
+      const advice: string = validText(data?.advice) ? data.advice.trim() : "";
+      const category: string | null = validText(data?.mistake_type)
+        ? data.mistake_type.trim()
+        : null;
+      if (drill && category === "ungradable_ticket")
+        throw new PracticeError(
+          "The AI grader could not resolve this ticket. No attempt or miss was recorded." +
+            (advice ? " " + advice : ""),
+        );
+      if (typeof data?.passed !== "boolean") continue;
+      const passed: boolean = data.passed;
+      if (
+        drill &&
+        passed &&
+        data.mistake_type != null &&
+        data.mistake_type !== ""
+      )
+        continue;
+      if (drill && !passed && !category) continue;
+      if (!passed && !advice) continue;
+      return {
+        passed,
+        advice:
+          advice ||
+          "The AI grader accepted your " + (drill ? "answer." : "explanation."),
+        graded_by: model,
+        mistake_type: passed ? null : (category?.slice(0, 120) ?? null),
+      };
+    } catch (error) {
+      if (!(error instanceof Retryable)) throw error;
+    }
+  }
+  throw new PracticeError(
+    "The AI grader returned an incomplete result twice. No attempt or miss was recorded. Resubmit or select another model.",
+  );
 }
 export async function gradeSnowball(
   scope: Chunk[],
@@ -390,48 +461,25 @@ export async function gradeSnowball(
 ) {
   // A worked example is a different task. Its concrete names and values
   // must never become extra requirements for this saved ticket.
-  const { data, model } = await ask(
-    JSON.stringify({
+  return askGrade(
+    "drill",
+    {
       prompt,
       referenceSolution,
       userAnswer,
       concepts: scope.map((c) => c.name),
-    }),
-    modelId,
-    false,
-    calls,
-    {
-      system:
-        secure +
-        [
-          "You are the sole grader of a programming drill. The saved prompt is authoritative for requirements, names, values, order and constraints.",
-          "Use referenceSolution as one possible implementation. If it conflicts with the prompt, follow the prompt. Concept names describe skills and add no requirements.",
-          "Grade userAnswer for valid syntax and semantic correctness against every requested part. Accept equivalent solutions, harmless whitespace and renaming of unspecified identifiers. Enforce explicitly requested names and values.",
-          "Judge independent snippets separately in their stated contexts. Do not require extra commands, setup, explanations, or code absent from the ticket.",
-          "Pass a correct answer even if the reference uses different names. On pass set mistake_type to null. On failure identify the actual error in userAnswer, give actionable advice without revealing the solution and supply a short mistake_type.",
-          "If the prompt itself is contradictory or lacks enough information to judge, set passed to false and mistake_type to ungradable_ticket. Never penalize the learner for a defective ticket.",
-        ].join(" "),
-      maxTokens: 500,
-      schema: obj({
-        passed: bool,
-        advice: str,
-        mistake_type: { type: ["string", "null"] },
-      }),
     },
+    [
+      "You are the sole grader of a programming drill. The saved prompt is authoritative for requirements, names, values, order and constraints.",
+      "Use referenceSolution as one possible implementation. If it conflicts with the prompt, follow the prompt. Concept names describe skills and add no requirements.",
+      "Grade userAnswer for valid syntax and semantic correctness against every requested part. Accept equivalent solutions, harmless whitespace and renaming of unspecified identifiers. Enforce explicitly requested names and values.",
+      "Judge independent snippets separately in their stated contexts. Do not require extra commands, setup, explanations, or code absent from the ticket.",
+      "Pass a correct answer even if the reference uses different names. On pass set mistake_type to null. On failure identify the actual error in userAnswer, give actionable advice without revealing the solution and supply a short mistake_type.",
+      "If the prompt itself is contradictory or lacks enough information to judge, set passed to false and mistake_type to ungradable_ticket. Never penalize the learner for a defective ticket.",
+    ].join(" "),
+    modelId,
+    calls,
   );
-  const g = verdict(data);
-  if (data.mistake_type === "ungradable_ticket")
-    throw new PracticeError(
-      "The AI grader could not resolve this ticket. No attempt or miss was recorded. " +
-        g.advice,
-    );
-  if (!g.passed && !validText(data.mistake_type))
-    throw new PracticeError("Missing mistake category.");
-  return {
-    ...g,
-    graded_by: model,
-    mistake_type: g.passed ? null : String(data.mistake_type).slice(0, 120),
-  };
 }
 export async function gradeExplanation(
   chunk: Chunk,
@@ -439,25 +487,18 @@ export async function gradeExplanation(
   modelId?: string,
   calls: Call[] = [],
 ) {
-  const { data } = await ask(
-    JSON.stringify({ explanation }),
+  return askGrade(
+    "explanation",
+    { explanation },
+    "Assess a one or two sentence explanation of behavior and production risk. Accept accurate paraphrases. " +
+      JSON.stringify({
+        syntax: chunk.syntax,
+        interview: chunk.interview,
+        failureMode: chunk.failureMode,
+      }),
     modelId,
-    false,
     calls,
-    {
-      system:
-        secure +
-        "Assess a one or two sentence explanation of behavior and production risk. Accept accurate paraphrases. " +
-        JSON.stringify({
-          syntax: chunk.syntax,
-          interview: chunk.interview,
-          failureMode: chunk.failureMode,
-        }),
-      maxTokens: 400,
-      schema: obj({ passed: bool, advice: str }),
-    },
   );
-  return verdict(data);
 }
 export async function verifyBoss(
   unitTitle: string,

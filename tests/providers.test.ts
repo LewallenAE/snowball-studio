@@ -499,3 +499,110 @@ test("the AI grades the saved forge-service ticket without the lesson's idle-eng
   );
   assert.equal(inputs.length, 4);
 });
+
+test("STORE_PASSWORD keeps an explicit LLM pass even with empty advice and retries incomplete grades once", async (t) => {
+  const { chunks } = await import("../src/content/tracks");
+  const { gradeSnowball } = await import("../src/lib/instructor");
+  const old = global.fetch,
+    env = { ...process.env };
+  t.after(() => {
+    global.fetch = old;
+    process.env = env;
+  });
+  process.env.ANTHROPIC_API_KEY = "fake";
+  process.env.ANTHROPIC_MODELS = "grader";
+  const c = chunks.find((c) => c.id === "password")!;
+  const rep = c.reps.find((r) => r.prompt.includes("STORE_PASSWORD"))!;
+  const answer =
+    "environment:\n  POSTGRES_PASSWORD: ${STORE_PASSWORD:?required}";
+  assert.equal(rep.answer, answer);
+  const calls: import("../src/lib/cost").Call[] = [];
+  const submit = () =>
+    gradeSnowball(
+      [c],
+      rep.prompt,
+      rep.answer,
+      answer,
+      "anthropic/grader",
+      calls,
+    );
+  const responses: unknown[] = [];
+  global.fetch = async (_, init) => {
+    const b = JSON.parse(String(init?.body));
+    assert.equal(b.model, "grader");
+    assert.equal(JSON.parse(b.messages[0].content).userAnswer, answer);
+    assert.match(b.system[0].text, /passed \(boolean\).*advice.*mistake_type/);
+    if (calls.length === 2)
+      assert.match(b.system[0].text, /previous response was incomplete/);
+    const reply = responses.shift();
+    if (reply instanceof Response) return reply;
+    return Response.json({
+      content: [
+        {
+          type: "text",
+          text: typeof reply === "string" ? reply : JSON.stringify(reply),
+        },
+      ],
+    });
+  };
+  responses.push({ passed: true, advice: "  ", mistake_type: null });
+  const result = await submit();
+  assert(
+    result.passed && result.advice && result.graded_by === "anthropic/grader",
+  );
+  assert.equal(calls.length, 1);
+  for (const incomplete of [
+    { passed: "false", advice: "Wrong" },
+    { passed: false, advice: "", mistake_type: "syntax" },
+    { passed: false, advice: "Check" },
+    { passed: true, mistake_type: "syntax" },
+    "broken JSON",
+  ]) {
+    calls.length = 0;
+    responses.push(incomplete, {
+      passed: true,
+      advice: "Valid interpolation.",
+      mistake_type: null,
+    });
+    assert.equal((await submit()).advice, "Valid interpolation.");
+    assert.equal(calls.length, 2);
+  }
+  calls.length = 0;
+  responses.push({}, { advice: "Looks good" });
+  await assert.rejects(submit(), /No attempt or miss was recorded/);
+  assert.equal(calls.length, 2);
+  calls.length = 0;
+  responses.push(new Response(null, { status: 429 }));
+  await assert.rejects(submit(), /HTTP 429/);
+  assert.equal(calls.length, 1);
+});
+
+test("an incomplete explanation grade retries without replacing an explicit fail", async (t) => {
+  const { chunks } = await import("../src/content/tracks");
+  const { gradeExplanation } = await import("../src/lib/instructor");
+  const old = global.fetch,
+    env = { ...process.env };
+  t.after(() => {
+    global.fetch = old;
+    process.env = env;
+  });
+  process.env.OPENAI_API_KEY = "fake";
+  process.env.OPENAI_MODELS = "grader";
+  let n = 0;
+  global.fetch = async () =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify(
+              ++n === 1 ? {} : { passed: false, advice: "Explain the risk." },
+            ),
+          },
+        },
+      ],
+    });
+  const grade = await gradeExplanation(chunks[0], "It works.", "openai/grader");
+  assert.equal(n, 2);
+  assert.equal(grade.passed, false);
+  assert.equal(grade.advice, "Explain the risk.");
+});

@@ -56,6 +56,7 @@ function Private({ chunk, boss, setLocked }: Props) {
     [id, pick] = useState(""),
     [answer, write] = useState(""),
     [message, show] = useState(""),
+    [grading, setGrading] = useState(false),
     [busy, wait] = useState(true),
     [code, edit] = useState(""),
     [terminalOutput, output] = useState(""),
@@ -77,9 +78,11 @@ function Private({ chunk, boss, setLocked }: Props) {
     pick(d?.id || "");
     write(d ? (drafts[d.id] ?? d.answer ?? "") : "");
     show("");
+    setGrading(false);
   }
   async function run(action: string, signal?: AbortSignal) {
     wait(true);
+    setGrading(action === "submit");
     show("");
     try {
       const res = await fetch("/api/practice", {
@@ -266,7 +269,13 @@ function Private({ chunk, boss, setLocked }: Props) {
                 <textarea
                   aria-label="Snowball answer"
                   value={answer}
-                  onChange={(e) => write(e.target.value)}
+                  onChange={(e) => {
+                    write(e.target.value);
+                    if (grading) {
+                      setGrading(false);
+                      show("");
+                    }
+                  }}
                   onKeyDown={(e) => {
                     if (
                       !busy &&
@@ -282,16 +291,23 @@ function Private({ chunk, boss, setLocked }: Props) {
                 <button disabled={!answer.trim()} onClick={() => run("submit")}>
                   Submit for AI grading
                 </button>
-                {active.feedback && active.answer === answer && (
-                  <output
-                    aria-live="polite"
-                    style={{ display: "block", marginTop: 8 }}
-                  >
-                    <strong>{active.passed ? "Passed" : "Retry"}</strong>
-                    {active.feedback.graded_by &&
-                      " · Graded by " + active.feedback.graded_by}
-                    <p>{active.feedback.advice}</p>
-                  </output>
+                {grading && (busy || message) ? (
+                  <p role={busy ? "status" : "alert"}>
+                    {busy ? "Grading your answer…" : message}
+                  </p>
+                ) : (
+                  active.feedback &&
+                  active.answer === answer && (
+                    <output
+                      aria-live="polite"
+                      style={{ display: "block", marginTop: 8 }}
+                    >
+                      <strong>{active.passed ? "Passed" : "Retry"}</strong>
+                      {active.feedback.graded_by &&
+                        " · Graded by " + active.feedback.graded_by}
+                      <p>{active.feedback.advice}</p>
+                    </output>
+                  )
                 )}
               </>
             )}
@@ -329,7 +345,9 @@ function Private({ chunk, boss, setLocked }: Props) {
           </>
         )}
       </fieldset>
-      <output aria-live="polite">{busy ? "Working…" : message}</output>
+      {!grading && (
+        <output aria-live="polite">{busy ? "Working…" : message}</output>
+      )}
     </>
   );
 }

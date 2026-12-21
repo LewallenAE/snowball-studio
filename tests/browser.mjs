@@ -44,6 +44,11 @@ try {
         oldDrill,
       ];
     if (action === "submit") {
+      if (answer === "draft")
+        return r.fulfill({
+          status: 422,
+          json: { error: "No attempt or miss was recorded." },
+        });
       const drill = drills.find((d) => d.id === id);
       Object.assign(drill, {
         passed: true,
@@ -114,6 +119,13 @@ try {
     await page.getByRole("button", { name: "Open drill 1" }).click();
     assert.equal(await editor.inputValue(), "draft");
     assert.equal(requests, before);
+    await page.getByRole("button", { name: "Submit for AI grading" }).click();
+    const failure = page.locator("fieldset").getByRole("alert");
+    await failure.waitFor();
+    assert.match(await failure.innerText(), /No attempt or miss/);
+    assert.equal(await editor.inputValue(), "draft");
+    await editor.fill("corrected draft");
+    await failure.waitFor({ state: "hidden" });
     for (const [i, name] of ["a", "b", "c", "d", "e"].entries()) {
       await page.getByText("Ticket " + name, { exact: true }).waitFor();
       await page.getByText(new RegExp("Drill " + (i + 1) + " of 5")).waitFor();
