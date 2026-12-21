@@ -388,16 +388,29 @@ export async function gradeSnowball(
   modelId?: string,
   calls: Call[] = [],
 ) {
-  const { data } = await ask(
-    JSON.stringify({ prompt, referenceSolution, userAnswer }),
+  // A worked example is a different task. Its concrete names and values
+  // must never become extra requirements for this saved ticket.
+  const { data, model } = await ask(
+    JSON.stringify({
+      prompt,
+      referenceSolution,
+      userAnswer,
+      concepts: scope.map((c) => c.name),
+    }),
     modelId,
     false,
     calls,
     {
       system:
         secure +
-        "Grade semantic equivalence, syntax, required names and every scoped pattern. Allow harmless formatting and consistent renaming of unspecified identifiers. Give actionable advice without the answer. Use null mistake_type on pass and a short category on failure. " +
-        JSON.stringify(examples(scope)),
+        [
+          "You are the sole grader of a programming drill. The saved prompt is authoritative for requirements, names, values, order and constraints.",
+          "Use referenceSolution as one possible implementation. If it conflicts with the prompt, follow the prompt. Concept names describe skills and add no requirements.",
+          "Grade userAnswer for valid syntax and semantic correctness against every requested part. Accept equivalent solutions, harmless whitespace and renaming of unspecified identifiers. Enforce explicitly requested names and values.",
+          "Judge independent snippets separately in their stated contexts. Do not require extra commands, setup, explanations, or code absent from the ticket.",
+          "Pass a correct answer even if the reference uses different names. On pass set mistake_type to null. On failure identify the actual error in userAnswer, give actionable advice without revealing the solution and supply a short mistake_type.",
+          "If the prompt itself is contradictory or lacks enough information to judge, set passed to false and mistake_type to ungradable_ticket. Never penalize the learner for a defective ticket.",
+        ].join(" "),
       maxTokens: 500,
       schema: obj({
         passed: bool,
@@ -407,10 +420,16 @@ export async function gradeSnowball(
     },
   );
   const g = verdict(data);
+  if (data.mistake_type === "ungradable_ticket")
+    throw new PracticeError(
+      "The AI grader could not resolve this ticket. No attempt or miss was recorded. " +
+        g.advice,
+    );
   if (!g.passed && !validText(data.mistake_type))
     throw new PracticeError("Missing mistake category.");
   return {
     ...g,
+    graded_by: model,
     mistake_type: g.passed ? null : String(data.mistake_type).slice(0, 120),
   };
 }

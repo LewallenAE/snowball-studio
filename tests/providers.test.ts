@@ -406,3 +406,96 @@ test("each lesson can fill an empty batch with five distinct scoped exercises", 
     }
   }
 });
+
+test("the AI grades the saved forge-service ticket without the lesson's idle-engine example", async (t) => {
+  const { gradeSnowball } = await import("../src/lib/instructor");
+  const { chunks } = await import("../src/content/tracks");
+  const old = global.fetch,
+    env = { ...process.env };
+  t.after(() => {
+    global.fetch = old;
+    process.env = env;
+  });
+  process.env.ANTHROPIC_API_KEY = "fake";
+  process.env.ANTHROPIC_MODELS = "scorer";
+  const mod = chunks.find((c) => c.id === "mod")!;
+  const tree = chunks.find((c) => c.id === "tree")!;
+  const rep = mod.reps.find((r) => r.answer === "go mod init forge-service")!;
+  const model = "anthropic/scorer";
+  const inputs: unknown[] = [];
+  let mistake: string | null = null;
+  global.fetch = async (_, init) => {
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.model, "scorer");
+    const system = body.system[0].text;
+    assert.match(system, /saved prompt is authoritative/i);
+    assert.doesNotMatch(
+      system,
+      /idle-engine|raven-engine|go mod init|mkdir -p/,
+    );
+    inputs.push(JSON.parse(body.messages[0].content));
+    const verdict = {
+      passed: !mistake,
+      mistake_type: mistake,
+      advice: mistake ? "Check the module name" : "Correct",
+    };
+    return Response.json({
+      content: [{ type: "text", text: JSON.stringify(verdict) }],
+    });
+  };
+  const grade = await gradeSnowball(
+    [mod],
+    rep.prompt,
+    rep.answer,
+    rep.answer,
+    model,
+  );
+  assert.equal(grade.graded_by, model);
+  assert(grade.passed);
+  assert.deepEqual(inputs[0], {
+    prompt: rep.prompt,
+    referenceSolution: rep.answer,
+    userAnswer: rep.answer,
+    concepts: [mod.name],
+  });
+  const paired =
+    "Write two independent snippets in order, separated by a blank line. 1. " +
+    tree.reps[0].prompt +
+    " 2. " +
+    rep.prompt;
+  const ref = tree.reps[0].answer + "\n\n" + rep.answer;
+  const equivalent = tree.reps[0].answer + '\n\ngo mod init "forge-service"';
+  assert(
+    (await gradeSnowball([tree, mod], paired, ref, equivalent, model)).passed,
+  );
+  assert.deepEqual(inputs[1], {
+    prompt: paired,
+    referenceSolution: ref,
+    userAnswer: equivalent,
+    concepts: [tree.name, mod.name],
+  });
+  mistake = "wrong_name";
+  assert(
+    !(
+      await gradeSnowball(
+        [mod],
+        rep.prompt,
+        rep.answer,
+        "go mod init idle-engine",
+        model,
+      )
+    ).passed,
+  );
+  mistake = "ungradable_ticket";
+  await assert.rejects(
+    gradeSnowball(
+      [mod],
+      rep.prompt + " Use only the name other.",
+      rep.answer,
+      rep.answer,
+      model,
+    ),
+    /No attempt or miss was recorded/,
+  );
+  assert.equal(inputs.length, 4);
+});

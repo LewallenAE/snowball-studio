@@ -1,5 +1,4 @@
 import type { PoolClient } from "pg";
-import { grade } from "./leak-validator";
 import { PracticeError } from "./instructor";
 export const owner = "studio-owner";
 export async function history(db: PoolClient, chunk: string) {
@@ -23,7 +22,12 @@ export async function save(
     [owner, chunk, d.prompt, d.solution, d.model],
   );
 }
-type Grade = { passed: boolean; advice: string; mistake_type?: string | null };
+type Grade = {
+  graded_by?: string;
+  passed: boolean;
+  advice: string;
+  mistake_type?: string | null;
+};
 export async function getDrill(db: PoolClient, chunk: string, id: string) {
   const {
     rows: [d],
@@ -33,19 +37,6 @@ export async function getDrill(db: PoolClient, chunk: string, id: string) {
   );
   if (!d) throw new PracticeError("Drill unavailable.");
   return d as { prompt: string; solution: string };
-}
-export async function submit(
-  db: PoolClient,
-  chunk: string,
-  id: string,
-  answer: string,
-) {
-  const drill = await getDrill(db, chunk, id);
-  const g = grade(answer, drill.solution);
-  return submitGraded(db, chunk, id, answer, {
-    passed: g.passed,
-    advice: g.hint || "Matches the reference.",
-  });
 }
 export async function submitGraded(
   db: PoolClient,

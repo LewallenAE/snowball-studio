@@ -7,7 +7,7 @@ type Drill = {
   batch_key: string;
   curated: boolean;
   passed: boolean | null;
-  feedback?: { advice: string };
+  feedback?: { advice: string; graded_by?: string };
   answer?: string;
 };
 import { client, Login } from "./login";
@@ -76,7 +76,7 @@ function Private({ chunk, boss, setLocked }: Props) {
     if (id) saveDrafts((old) => ({ ...old, [id]: answer }));
     pick(d?.id || "");
     write(d ? (drafts[d.id] ?? d.answer ?? "") : "");
-    show(d?.feedback?.advice || "");
+    show("");
   }
   async function run(action: string, signal?: AbortSignal) {
     wait(true);
@@ -111,7 +111,8 @@ function Private({ chunk, boss, setLocked }: Props) {
       if (action === "state" || action === "generate_batch") {
         load(r.drills.find((d: Drill) => d.passed == null) ?? r.drills[0]);
       }
-      if (r.advice) show((r.passed ? "Passed · " : "Retry · ") + r.advice);
+      if (action === "explain" && r.advice)
+        show((r.passed ? "Passed · " : "Retry · ") + r.advice);
       if (action === "state" && !boss) {
         const m = await fetch("/api/practice", {
           method: "POST",
@@ -279,8 +280,19 @@ function Private({ chunk, boss, setLocked }: Props) {
                   }}
                 />
                 <button disabled={!answer.trim()} onClick={() => run("submit")}>
-                  Submit answer
+                  Submit for AI grading
                 </button>
+                {active.feedback && active.answer === answer && (
+                  <output
+                    aria-live="polite"
+                    style={{ display: "block", marginTop: 8 }}
+                  >
+                    <strong>{active.passed ? "Passed" : "Retry"}</strong>
+                    {active.feedback.graded_by &&
+                      " · Graded by " + active.feedback.graded_by}
+                    <p>{active.feedback.advice}</p>
+                  </output>
+                )}
               </>
             )}
             <button

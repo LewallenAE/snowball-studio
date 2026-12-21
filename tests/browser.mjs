@@ -48,7 +48,7 @@ try {
       Object.assign(drill, {
         passed: true,
         answer,
-        feedback: { advice: "Correct" },
+        feedback: { advice: "Correct", graded_by: "test/scorer" },
       });
     }
     return r.fulfill({
@@ -122,6 +122,7 @@ try {
       await page
         .getByRole("button", { name: "Open drill " + (i + 1) + ", passed" })
         .waitFor();
+      await page.getByText(/Graded by test\/scorer/).waitFor();
       if (i === 0) {
         await page.reload({ waitUntil: "networkidle" });
         await openTree();

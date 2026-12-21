@@ -4,8 +4,8 @@ import { PGlite } from "@electric-sql/pglite";
 import type { PoolClient } from "pg";
 import { readFileSync } from "node:fs";
 import { chunks } from "../src/content/tracks";
-import { history, submit, save } from "../src/lib/practice";
-import { mutation, generate } from "../src/lib/instructor";
+import { history, submitGraded, save, getDrill } from "../src/lib/practice";
+import { mutation, generate, gradeSnowball } from "../src/lib/instructor";
 import { POST } from "../src/app/api/practice/route";
 test("owner-only access fails closed", async () => {
   const req = new Request("https://example.org", {
@@ -59,13 +59,39 @@ test("generate with stub provider, save, retry and retain evidence", async () =>
     await save(db, "local", drill);
     const [item] = await history(db, "local");
     assert(!("solution" in item));
+    const saved = await getDrill(db, "local", item.id);
+    let scored = 0;
+    global.fetch = async (_, init) => {
+      scored++;
+      const body = JSON.parse(String(init?.body));
+      const { userAnswer, referenceSolution } = JSON.parse(
+        body.messages.at(-1).content,
+      );
+      assert.equal(referenceSolution, "silver := 7");
+      const passed = userAnswer === "silver := 7";
+      const result = {
+        passed,
+        advice: passed ? "Correct" : "Declare the binding",
+        mistake_type: passed ? null : "binding",
+      };
+      return Response.json({
+        choices: [{ message: { content: JSON.stringify(result) } }],
+      });
+    };
+    for (const answer of ["silver = 7", "silver := 7"]) {
+      const grade = await gradeSnowball(
+        [chunks[0]],
+        saved.prompt,
+        saved.solution,
+        answer,
+      );
+      const recorded = await submitGraded(db, "local", item.id, answer, grade);
+      assert.equal(recorded.passed, answer === "silver := 7");
+    }
+    assert.equal(scored, 2);
     assert.equal(
-      (await submit(db, "local", item.id, "silver = 7")).passed,
-      false,
-    );
-    assert.equal(
-      (await submit(db, "local", item.id, "silver := 7")).passed,
-      true,
+      (await history(db, "local"))[0].feedback.graded_by,
+      drill.model,
     );
     assert.equal((await history(db, "local"))[0].passed, true);
     assert.equal(
