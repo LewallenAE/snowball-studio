@@ -304,3 +304,28 @@ th {
     width: 44%;
   }
 }
+.batch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 8px;
+}
+.batch-row button {
+  padding: 8px 5px;
+  min-width: 37px;
+  border: 1px solid #354357;
+  background: #1c2939;
+  color: #b9d8f6;
+}
+.batch-row button[aria-pressed="true"] {
+  border-color: var(--mint);
+  background: #173333;
+  color: var(--mint);
+}
+.batch-count {
+  color: #a7bbd4;
+  font-size: 14px;
+}
+.ticket {
+  white-space: pre-wrap;
+}

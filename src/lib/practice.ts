@@ -4,10 +4,11 @@ import { PracticeError } from "./instructor";
 export const owner = "studio-owner";
 export async function history(db: PoolClient, chunk: string) {
   const { rows } = await db.query(
-    `select d.id,d.prompt,d.created_at,a.passed,a.feedback,a.answer
+    `select d.id,d.prompt,d.created_at,d.created_at::text as batch_key,
+ d.model='curriculum' as curated,a.passed,a.feedback,a.answer
  from studio.drills d left join lateral (select passed,feedback,answer from studio.attempts
  where user_id=d.user_id and chunk_id=d.chunk_id and feedback->>'drill'=d.id::text order by created_at desc limit 1) a on true
- where d.user_id=$1 and d.chunk_id=$2 order by d.created_at desc limit 50`,
+ where d.user_id=$1 and d.chunk_id=$2 order by d.created_at desc,d.id limit 50`,
     [owner, chunk],
   );
   return rows;
@@ -149,6 +150,8 @@ export async function weakPrereqs(db: PoolClient, ids: string[]) {
     )
   ).rows.map((r) => r.chunk_id as string);
 }
+// One insert per transaction. Postgres now() gives all rows the same exact
+// timestamp, which history uses to restore the group without a new column.
 export async function saveBatch(
   db: PoolClient,
   chunk: string,

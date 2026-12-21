@@ -219,10 +219,11 @@ test("batch includes weak prerequisites, rejects syntax leaks, retries with reas
     n++;
     return response([drill("metal")]);
   };
-  assert.equal(
-    (await generateSnowballBatch(c, [], [], "anthropic/demo")).length,
-    1,
-  );
+  const mixed = await generateSnowballBatch(c, [], [], "anthropic/demo");
+  assert.equal(mixed.length, 5);
+  assert.equal(mixed.filter((d) => !d.fallback).length, 1);
+  assert.equal(mixed[0].solution, drill("metal").reference_solution);
+  assert.equal(new Set(mixed.map((d) => d.solution)).size, 5);
   assert.equal(n, 3);
   n = 0;
   global.fetch = async (_, init) => {
@@ -238,7 +239,8 @@ test("batch includes weak prerequisites, rejects syntax leaks, retries with reas
     "anthropic/demo",
   );
   assert.equal(n, 3);
-  assert(fallback[0].fallback);
+  assert.equal(fallback.length, 5);
+  assert(fallback.every((d) => d.fallback));
 });
 test("fast explanations and grading, independent review model and strict evidence", async (t) => {
   const { verifyBoss, gradeExplanation, gradeSnowball } =
@@ -336,4 +338,71 @@ test("SQL-only identifier exclusions and successful second attempt", async (t) =
   assert.equal(n, 2);
   assert(!result.fallback);
   assert.equal(result.solution, "user := 7");
+});
+
+test("Package tree permits literal directory names but rejects command leaks and backfills incomplete batches", async (t) => {
+  const { chunks, plan } = await import("../src/content/tracks");
+  const { generateSnowballBatch } = await import("../src/lib/instructor");
+  const old = global.fetch,
+    env = { ...process.env };
+  t.after(() => {
+    global.fetch = old;
+    process.env = env;
+  });
+  process.env.ANTHROPIC_API_KEY = "fake";
+  process.env.ANTHROPIC_MODELS = "demo";
+  const path = plan(["tree"]),
+    tree = path.at(-1)!;
+  const ticket = (folder: string) => ({
+    ticket_prompt:
+      "Package tree and Nested directory creation. Create db, http and " +
+      folder +
+      " under internal including missing parents.",
+    concepts_tested: path.map((c) => c.name),
+    reference_solution: "mkdir -p internal/{db,http," + folder + "}",
+  });
+  let valid = 5;
+  let calls = 0;
+  global.fetch = async () => {
+    calls++;
+    const drills = ["awards", "rankings", "trading", "payouts", "mail"]
+      .slice(0, valid)
+      .map(ticket);
+    if (valid < 5)
+      drills.push({
+        ...ticket("bad"),
+        ticket_prompt: ticket("bad").ticket_prompt + " Run mkdir -p.",
+      });
+    return Response.json({
+      content: [{ type: "text", text: JSON.stringify({ drills }) }],
+    });
+  };
+  for (valid of [5, 4, 3, 2, 1, 0]) {
+    calls = 0;
+    const batch = await generateSnowballBatch(tree, path, [], "anthropic/demo");
+    assert.equal(batch.length, 5);
+    assert.equal(batch.filter((d) => !d.fallback).length, valid);
+    assert.equal(calls, valid < 3 ? 3 : 1);
+    assert.equal(new Set(batch.map((d) => d.prompt)).size, 5);
+    assert.equal(new Set(batch.map((d) => d.solution)).size, 5);
+    for (const drill of batch) {
+      assert(!drill.prompt.includes("mkdir"));
+      assert.match(drill.solution, /^mkdir -p internal\/\{db,http,[a-z]+\}$/);
+    }
+  }
+});
+test("each lesson can fill an empty batch with five distinct scoped exercises", async () => {
+  const { completeBatch } = await import("../src/lib/batch");
+  const { chunks, plan } = await import("../src/content/tracks");
+  for (const c of chunks) {
+    const scope = [c, ...plan([c.id]).slice(0, -1).reverse().slice(0, 3)];
+    const batch = completeBatch([], scope);
+    assert.equal(new Set(batch.map((d) => d.prompt)).size, 5, c.id);
+    assert.equal(new Set(batch.map((d) => d.solution)).size, 5, c.id);
+    for (const d of batch) {
+      assert(d.prompt.includes(c.name), c.id);
+      assert(!d.solution.includes("undefined"));
+      assert(d.fallback);
+    }
+  }
 });

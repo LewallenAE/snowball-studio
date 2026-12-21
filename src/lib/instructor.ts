@@ -1,3 +1,4 @@
+import { completeBatch, batchSize } from "./batch";
 import { meter, type Call } from "./cost";
 import type { Chunk } from "../content/types";
 import { plan } from "../content/tracks";
@@ -311,6 +312,9 @@ export async function generateSnowballBatch(
   ];
   const system =
     "Create five distinct concise engineering tickets as JSON {drills:[{ticket_prompt,concepts_tested,reference_solution}]}. Include every exact pattern name in each prompt and concepts_tested. Outside names, describe goals in prose only. No code, syntax, keywords or function names. Specify fresh variable, service and environment names in prose. Combine only these taught examples. No new imports, wrappers, defer, fmt.Errorf or other idioms unless present. Supply existing inputs in prose. " +
+    (chunk.id === "tree"
+      ? "For Bash, name the literal parent internal and directory names in plain prose. Keep the root internal and use a single brace expansion for the three siblings. Never show the command or braces in the prompt. "
+      : "") +
     JSON.stringify(examples(scope));
   const model = profile(modelId).id;
   const good = new Map<string, ReturnType<typeof curated>>();
@@ -329,7 +333,7 @@ export async function generateSnowballBatch(
       errors = [];
       if (!Array.isArray(data?.drills))
         throw new Retryable("Missing drills array");
-      for (const r of data.drills.slice(0, 5)) {
+      for (const r of data.drills.slice(0, batchSize)) {
         const prose = scope.reduce(
           (s, c) => s.replaceAll(c.name, " "),
           String(r?.ticket_prompt),
@@ -360,7 +364,7 @@ export async function generateSnowballBatch(
           model,
           fallback: false,
         });
-        if (good.size === 5) break;
+        if (good.size === batchSize) break;
       }
       if (good.size >= 3) break;
       errors.push("Fewer than three distinct valid tickets");
@@ -369,7 +373,7 @@ export async function generateSnowballBatch(
       errors.push(e.message);
     }
   }
-  return good.size ? [...good.values()] : [curated(chunk, model)];
+  return completeBatch([...good.values()], scope);
 }
 function verdict(data: any) {
   if (typeof data?.passed !== "boolean" || !validText(data.advice))

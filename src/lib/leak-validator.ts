@@ -84,7 +84,19 @@ function violations(scope: Chunk[], names: string[], r: Ticket) {
   const prose = [...scope]
     .sort((a, b) => b.name.length - a.name.length)
     .reduce((p, c) => p.replaceAll(c.name, ""), r.ticket_prompt);
+  // Bash paths are task data. Keep the command, options and expansion
+  // syntax forbidden even when the ticket must name the exact directories.
+  const paths = new Set(
+    scope
+      .filter((c) => c.id === "dirs" || c.id === "tree")
+      .flatMap((c) =>
+        lex(c.syntax.slice(c.syntax.indexOf("internal/"))).filter((t) =>
+          /^\w+$/.test(t),
+        ),
+      ),
+  );
   if (
+    (paths.size > 0 && /(?:^|\s)-p\b|internal\//.test(prose)) ||
     /[{}()\[\]`=]|\w\.\w|<-|\b(?:defer|func|fmt|import|asyncio|heapq|pgxpool|Errorf)\b/.test(
       prose,
     ) ||
@@ -92,6 +104,7 @@ function violations(scope: Chunk[], names: string[], r: Ticket) {
       c.allowed.some(
         (t) =>
           /^[A-Za-z_]\w*$/.test(t) &&
+          !paths.has(t) &&
           !names.includes(t) &&
           lex(prose).includes(t),
       ),

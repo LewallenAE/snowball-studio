@@ -21,19 +21,42 @@ try {
       },
     }),
   );
+  const oldDrill = {
+    id: "legacy",
+    batch_key: "previous",
+    prompt:
+      "Package tree · In Bash create db, http and ledger under internal with one expansion.",
+    passed: true,
+  };
+  let drills = [oldDrill];
   await page.route("**/api/practice", (r) => {
-    const { action } = r.request().postDataJSON();
+    const { action, chunk, id, answer } = r.request().postDataJSON();
     requests++;
-    const drills = ["a", "b"].map((id) => ({
-      id,
-      prompt: "Ticket " + id,
-      passed: null,
-    }));
+    if (action === "generate_batch")
+      drills = [
+        ...["a", "b", "c", "d", "e"].map((id) => ({
+          id,
+          batch_key: "current",
+          prompt: "Ticket " + id,
+          passed: null,
+          curated: true,
+        })),
+        oldDrill,
+      ];
+    if (action === "submit") {
+      const drill = drills.find((d) => d.id === id);
+      Object.assign(drill, {
+        passed: true,
+        answer,
+        feedback: { advice: "Correct" },
+      });
+    }
     return r.fulfill({
       json: {
-        drills: action === "state" ? [] : drills,
+        drills: chunk === "tree" ? drills : [],
+        ...(action === "submit" ? { passed: true, advice: "Correct" } : {}),
         progress: null,
-        locked: action === "lock_in" ? ["dirs"] : [],
+        locked: action === "lock_in" ? ["tree"] : [],
         deficiencies: [],
         models: ["test"],
         bossAssessment:
@@ -70,14 +93,57 @@ try {
     await page.getByLabel("Drill 1").fill("mkdir -p internal/ledger");
     await page.getByLabel("Drill 1").press("Control+Enter");
     assert.match(await page.locator("output").first().innerText(), /Matches/);
+    drills = [oldDrill];
+    const openTree = () =>
+      page
+        .locator("nav")
+        .getByText(/Package tree/)
+        .click();
+    await openTree();
+    const next = page.getByText("Next Queued Drill →");
+    const editor = page.getByLabel("Snowball answer");
+    await page.getByText(/Only one saved here/).waitFor();
+    assert(await next.isDisabled());
     await page.getByRole("button", { name: "Generate Batch (5)" }).click();
     await page.getByText("Ticket a", { exact: true }).waitFor();
+    assert.equal(await page.locator(".batch-row button").count(), 5);
     const before = requests;
-    await page.getByText("Next Queued Drill →").click();
-    await page.getByText("Ticket b", { exact: true }).waitFor();
+    await editor.fill("draft");
+    await page.getByRole("button", { name: "Open drill 5" }).click();
+    await page.getByText("Ticket e", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Open drill 1" }).click();
+    assert.equal(await editor.inputValue(), "draft");
     assert.equal(requests, before);
+    for (const [i, name] of ["a", "b", "c", "d", "e"].entries()) {
+      await page.getByText("Ticket " + name, { exact: true }).waitFor();
+      await page.getByText(new RegExp("Drill " + (i + 1) + " of 5")).waitFor();
+      await editor.fill("answer " + name);
+      await editor.press("Control+Enter");
+      await page
+        .getByRole("button", { name: "Open drill " + (i + 1) + ", passed" })
+        .waitFor();
+      if (i === 0) {
+        await page.reload({ waitUntil: "networkidle" });
+        await openTree();
+        await page.getByText("Ticket b", { exact: true }).waitFor();
+      } else if (i < 4) {
+        const prior = requests;
+        await next.click();
+        await page
+          .getByText("Ticket " + String.fromCharCode(98 + i), { exact: true })
+          .waitFor();
+        assert.equal(requests, prior);
+      }
+    }
+    assert(await next.isDisabled());
+    await page.getByRole("button", { name: "Open drill 1, passed" }).click();
+    assert.equal(await editor.inputValue(), "answer a");
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
     await page.getByText("Lock In Concept").click();
-    await page.getByText("✓ Nested directory creation").waitFor();
+    await page.getByText("✓ Package tree").waitFor();
     await page.locator("nav details[open]").getByText("Unit Boss →").click();
     assert.equal(await heading.innerText(), "Unit Boss");
     await page.getByLabel("Your IDE Code").fill("sample");

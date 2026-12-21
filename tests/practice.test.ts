@@ -159,6 +159,41 @@ test("owner progress, remediation, review scheduling and assessment evidence sur
         .rows.length,
       1,
     );
+    const { completeBatch } = await import("../src/lib/batch");
+    const { plan } = await import("../src/content/tracks");
+    const scope = plan(["tree"]).reverse();
+    const batch = completeBatch([], scope);
+    await save(db, "tree", {
+      prompt: "Earlier single",
+      solution: "old",
+      model: "demo",
+    });
+    await pg.exec("select pg_sleep(0.01)");
+    await saveBatch(db, "tree", batch);
+    const saved = await history(db, "tree");
+    assert.equal(saved.length, 6);
+    const first = saved[0];
+    assert.equal(
+      saved.filter((d) => d.batch_key === first.batch_key).length,
+      5,
+    );
+    assert(!("solution" in first));
+    assert(first.curated);
+    await submitGraded(db, "tree", first.id, "answer", {
+      passed: true,
+      advice: "Correct",
+    });
+    const after = await history(db, "tree");
+    assert.deepEqual(
+      after.map((d) => d.id),
+      saved.map((d) => d.id),
+    );
+    assert.equal(after[0].passed, true);
+    assert.equal(
+      after.filter((d) => d.batch_key === first.batch_key && d.passed === null)
+        .length,
+      4,
+    );
     await pg.exec("set studio.uid='other'");
     assert.equal((await state()).bossAssessment, null);
     assert.equal((await state()).progress, null);

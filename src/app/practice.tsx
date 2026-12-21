@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 type Drill = {
   id: string;
   prompt: string;
+  batch_key: string;
+  curated: boolean;
   passed: boolean | null;
   feedback?: { advice: string };
   answer?: string;
@@ -60,17 +62,20 @@ function Private({ chunk, boss, setLocked }: Props) {
     [explanation, explain] = useState(""),
     [model, choose] = useState(""),
     [models, setModels] = useState<string[]>([]);
+  const [drafts, saveDrafts] = useState<Record<string, string>>({});
   const active = state.drills.find((d) => d.id === id),
-    index = state.drills.findIndex((d) => d.id === id),
-    queue = [
-      ...state.drills.slice(index + 1),
-      ...state.drills.slice(0, index),
-    ].filter((d) => d.passed == null),
+    batch = state.drills.filter((d) => d.batch_key === active?.batch_key),
+    index = batch.findIndex((d) => d.id === id),
+    queue = [...batch.slice(index + 1), ...batch.slice(0, index)].filter(
+      (d) => d.passed == null,
+    ),
     p = state.progress,
     report = state.bossAssessment?.report;
   function load(d?: Drill) {
+    if (id && id === d?.id) return;
+    if (id) saveDrafts((old) => ({ ...old, [id]: answer }));
     pick(d?.id || "");
-    write(d?.answer || "");
+    write(d ? (drafts[d.id] ?? d.answer ?? "") : "");
     show(d?.feedback?.advice || "");
   }
   async function run(action: string, signal?: AbortSignal) {
@@ -105,8 +110,6 @@ function Private({ chunk, boss, setLocked }: Props) {
       setLocked(r.locked);
       if (action === "state" || action === "generate_batch") {
         load(r.drills.find((d: Drill) => d.passed == null) ?? r.drills[0]);
-        if (r.fallback)
-          show("No valid AI tickets survived. Loaded a curated rep.");
       }
       if (r.advice) show((r.passed ? "Passed · " : "Retry · ") + r.advice);
       if (action === "state" && !boss) {
@@ -223,7 +226,42 @@ function Private({ chunk, boss, setLocked }: Props) {
             </button>
             {active && (
               <>
-                <p>{active.prompt}</p>
+                <div
+                  className="batch-row"
+                  role="group"
+                  aria-label="Batch drills"
+                >
+                  {batch.map((d, i) => (
+                    <button
+                      type="button"
+                      key={d.id}
+                      aria-label={
+                        "Open drill " +
+                        (i + 1) +
+                        (d.passed == null
+                          ? ""
+                          : d.passed
+                            ? ", passed"
+                            : ", retry")
+                      }
+                      aria-pressed={d.id === id}
+                      onClick={() => load(d)}
+                    >
+                      {i + 1}
+                      {d.passed == null ? "" : d.passed ? " ✓" : " ↻"}
+                    </button>
+                  ))}
+                </div>
+                <div className="batch-count" aria-live="polite">
+                  Drill {index + 1} of {batch.length} ·{" "}
+                  {active.curated ? "Lesson practice" : "Saved practice"}
+                  {batch.length === 1
+                    ? " · Only one saved here. Generate a new batch for five drills."
+                    : batch.every((d) => d.passed != null)
+                      ? " · Batch attempted"
+                      : null}
+                </div>
+                <p className="ticket">{active.prompt}</p>
                 <textarea
                   aria-label="Snowball answer"
                   value={answer}
