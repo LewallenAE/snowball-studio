@@ -1,4 +1,5 @@
 import { lesson as l, unit } from "../build";
+import interview from "./python-interview";
 export default [
   unit(
     "Slicing, Hashing & Collections",
@@ -213,7 +214,7 @@ export default [
       l(
         "fixed",
         "Fixed window sum",
-        "fast",
+        "loop slicePy",
         "@0 = sum(@1[:@2])\nfor i in range(@2, len(@1)):\n    @0 += @1[i] - @1[i - @2]",
         "Initialize @0 from first @2 of @1 then slide with i adding incoming minus outgoing.",
         "total,nums,k|score,data,width|value,arr,size",
@@ -246,7 +247,7 @@ export default [
       l(
         "stack",
         "Next greater positions",
-        "prefix",
+        "loop list",
         "stack = []\nfor i, x in enumerate(@0):\n    while stack and @0[stack[-1]] < x:\n        @1[stack.pop()] = i\n    stack.append(i)",
         "With preallocated @1 find strictly greater next indices of @0 using stack and i x.",
         "nums,answer|temps,nextHot|levels,nextIndex",
@@ -332,7 +333,7 @@ export default [
       l(
         "lower",
         "Lower insertion bound",
-        "topk pointers",
+        "pointers",
         "lo, hi = 0, len(@0)\nwhile lo < hi:\n    mid = (lo + hi) // 2\n    if @0[mid] < @1:\n        lo = mid + 1\n    else:\n        hi = mid",
         "Locate first element at least @1 in sorted @0 using half-open lo hi and mid.",
         "nums,x|scores,key|rows,target",
@@ -439,7 +440,7 @@ export default [
       l(
         "backtrack",
         "Reversible search",
-        "union dfs",
+        "dfs",
         "def @0(i):\n    if i == len(@1):\n        out.append(path.copy())\n        return\n    @0(i + 1)\n    path.append(@1[i])\n    @0(i + 1)\n    path.pop()",
         "Define @0 at i enumerating subsets of @1 exclude first using existing path and out.",
         "search,nums|visit,items|build,letters",
@@ -475,4 +476,5 @@ export default [
     "Compute shortest paths while skipping stale entries.",
     "Show independent DP rows and restore mutable choices during backtracking.",
   ),
+  ...interview,
 ];

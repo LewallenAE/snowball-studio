@@ -84,6 +84,33 @@ try {
   assert.equal(await modules.count(), 7);
   assert.match(await modules.first().innerText(), /Raven Idle Express/);
   const heading = page.locator("h1");
+  assert.equal(await page.locator("nav details").count(), 5);
+  assert.equal(await page.locator("nav details button").count(), 27);
+  // A fresh learner can traverse every card and build ticket without completing AI drills.
+  for (let i = 0; i < 26; i++) {
+    await page
+      .locator("main > section > button")
+      .filter({ hasText: "Next ·" })
+      .click();
+  }
+  assert.equal(await heading.innerText(), "Unit Boss");
+  await page.getByText(/Add a README with the exact commands/).waitFor();
+  await modules.filter({ hasText: "Go Backend" }).click();
+  assert.equal(await page.locator("nav details").count(), 7);
+  assert.equal(await page.locator("nav details button").count(), 97);
+  await modules.filter({ hasText: "Python & DSA" }).click();
+  assert.equal(await page.locator("nav details").count(), 9);
+  assert.equal(await page.locator("nav details button").count(), 72);
+  await page
+    .locator("nav summary")
+    .filter({ hasText: "List, String & Hash Manipulation" })
+    .click();
+  await page
+    .locator("nav button")
+    .filter({ hasText: "Update a nested list cell" })
+    .click();
+  assert.equal(await heading.innerText(), "Update a nested list cell");
+
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 850 });
     for (let i = 0; i < 7; i++) {

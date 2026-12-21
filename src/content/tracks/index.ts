@@ -4,6 +4,7 @@ import backend from "./backend";
 import python from "./python";
 import ai from "./ai";
 import platform from "./platform";
+import raven from "./raven";
 
 import type { Track, Chunk } from "../types";
 export const tracks: Track[] = [
@@ -25,7 +26,13 @@ export const tracks: Track[] = [
   ][i],
   units,
 }));
-export const chunks = tracks.flatMap((t) => t.units.flatMap((u) => u.chunks));
+export const milestones = raven;
+export const express = milestones.flatMap((u) => u.chunks);
+const base = tracks.flatMap((t) => t.units.flatMap((u) => u.chunks));
+export const chunks = [
+  ...base,
+  ...express.filter((c) => !base.some((b) => b.id === c.id)),
+];
 export function plan(ids: string[], catalog = chunks) {
   const ordered = new Map<string, Chunk>(),
     visiting = new Set<string>();
@@ -42,13 +49,6 @@ export function plan(ids: string[], catalog = chunks) {
   ids.forEach(visit);
   return [...ordered.values()];
 }
-const seen = new Set<string>();
-export const milestones = backend.map((u) => {
-  const path = plan(u.chunks.map((c) => c.id)).filter((c) => !seen.has(c.id));
-  path.forEach((c) => seen.add(c.id));
-  return { ...u, chunks: path };
-});
-export const express = milestones.flatMap((u) => u.chunks);
 export const modules = [
   { id: 0, title: "Raven Idle Express", units: milestones },
   tracks[0],

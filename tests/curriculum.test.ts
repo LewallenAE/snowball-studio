@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { express, tracks } from "../src/content/tracks";
+import interview from "../src/content/tracks/python-interview";
+
+test("Python interview worked examples and drills parse; key examples execute", (t) => {
+  const cards = interview.flatMap((u) => u.chunks);
+  const checks = `
+class Node:
+    def __init__(self, val, next=None):
+        self.val, self.next = val, next
+
+grid = [[8, 7, 6], [5, 4, 3]]
+exec(examples["pyNestedWrite"])
+assert grid == [[8, 7, 6], [9, 4, 3]]
+assert pair_indices([3, 3], 6) == [0, 1]
+assert pair_indices([1, 2], 4) == []
+assert group_words(["Tea", "eat", "tan"]) == [["Tea", "eat"], ["tan"]]
+assert sorted_pair([1, 4, 6, 9], 13) == [1, 3]
+nums = [0, 1, 0, 3, 12]
+move_zeros(nums)
+assert nums == [1, 3, 12, 0, 0]
+assert best_sum([-5, -2, -4], 2) == -6
+assert best_sum([], 1) is None
+assert longest_unique("abba") == 2
+assert longest_unique("") == 0
+intervals = [[2, 3], [1, 2], [6, 6]]
+assert merge_closed(intervals) == [[1, 3], [6, 6]]
+assert intervals[0] == [2, 3]
+assert balanced("([])") and not balanced("([)]")
+assert find_first([1, 4, 4, 9], 4) == 1
+assert find_first([1, 4, 4, 9], 10) == -1
+assert first_feasible(0, 10, lambda x: x*x >= 50) == 8
+assert rotated_search([4, 5, 6, 7, 0, 1, 2], 0) == 4
+assert rotated_search([], 0) == -1
+ListNode = Node
+assert reverse_links(Node(1, Node(2))).val == 2
+assert remove_from_end(Node(1, Node(2)), 2).val == 2
+root = Node(1)
+root.left, root.right = None, Node(2)
+root.right.left, root.right.right = None, None
+assert depth(root) == 2
+assert islands([[1, 0], [0, 1]]) == 2
+assert islands([]) == 0
+assert build_dependencies(4, [(0, 2), (1, 2)])[1] == [0, 0, 2, 0]
+assert choose_sum([2, 3, 6, 7], 7) == [[2, 2, 3], [7]]
+assert best_nonadjacent([2, 7, 9, 3, 1]) == 12
+assert can_reach_end([2, 3, 1, 1, 4])
+assert not can_reach_end([3, 2, 1, 0, 4])
+root = {}
+insert(root, "apple")
+assert trie_lookup(root, "app", True)
+assert not trie_lookup(root, "app")
+assert trie_lookup(root, "apple")
+`;
+  const r = spawnSync(
+    "python3",
+    [
+      "-c",
+      `
+import json, sys
+examples = {}
+for card in json.load(sys.stdin):
+    for i, code in enumerate(card["cases"]):
+        compile(code, card["id"] + "-" + str(i), "exec")
+    code = card["cases"][0]
+    examples[card["id"]] = code
+    if "def " in code:
+        exec(code)
+${checks}
+`,
+    ],
+    {
+      input: JSON.stringify(
+        cards.map((c) => ({
+          id: c.id,
+          cases: [c.syntax, ...c.reps.map((r) => r.answer)],
+        })),
+      ),
+      encoding: "utf8",
+      timeout: 10000,
+    },
+  );
+  if ((r.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+    t.skip("Python 3 is required for executing the curriculum samples");
+    return;
+  }
+  assert.equal(r.status, 0, r.error?.message || r.stderr);
+  const python = tracks.find((tr) => tr.title === "Python & DSA")!;
+  const ids = new Set(python.units.flatMap((u) => u.chunks.map((c) => c.id)));
+  assert.equal(ids.size, 63);
+  assert(
+    python.units.every((u) =>
+      u.chunks.every((c) => c.requires.every((id) => ids.has(id))),
+    ),
+  );
+});
+
+test("Raven worked SQL credits a retried request only once", async () => {
+  const db = new PGlite();
+  const card = (id: string) => express.find((c) => c.id === id)!.syntax;
+  try {
+    await db.exec(card("riPlayerSchema") + card("riLedger"));
+    const [, insert, read] =
+      card("riPlayerLoad").match(/"(INSERT.*?)"(?=[\s\S]*"(SELECT.*?)")/) ?? [];
+    assert(insert && read);
+    await db.query(insert, [1, 0]);
+    const [claim, credit] = [
+      ...card("riAtomic").matchAll(/"((?:INSERT|UPDATE)[^"]+)"/g),
+    ].map((m) => m[1]);
+    const grant = async (key: string, amount: number, fail = false) => {
+      await db.exec("BEGIN");
+      const result = await db.query(claim, [1, key, amount]);
+      if (result.affectedRows === 0) return db.exec("ROLLBACK");
+      await db.query(credit, [amount, 1]);
+      await db.exec(fail ? "ROLLBACK" : "COMMIT");
+    };
+    await grant("first", 12);
+    await grant("first", 24);
+    assert.deepEqual((await db.query(read, [1])).rows, [{ gold: 12 }]);
+    await grant("second", 12, true);
+    await grant("second", 12);
+    assert.deepEqual((await db.query(read, [1])).rows, [{ gold: 24 }]);
+    assert.deepEqual(
+      (await db.query("SELECT COUNT(*)::integer AS count FROM claims")).rows,
+      [{ count: 2 }],
+    );
+  } finally {
+    await db.close();
+  }
+});

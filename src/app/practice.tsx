@@ -14,6 +14,7 @@ import { client, Login } from "./login";
 type Props = {
   chunk: string;
   boss: boolean;
+  sprint: boolean;
   setLocked: (ids: string[]) => void;
 };
 type State = {
@@ -50,7 +51,7 @@ export default function Practice(props: Props) {
     </article>
   );
 }
-function Private({ chunk, boss, setLocked }: Props) {
+function Private({ chunk, boss, sprint, setLocked }: Props) {
   const { record, view } = useReceipts();
   const [state, set] = useState<State>({ drills: [], deficiencies: [] }),
     [id, pick] = useState(""),
@@ -91,6 +92,7 @@ function Private({ chunk, boss, setLocked }: Props) {
         signal,
         body: JSON.stringify({
           chunk,
+          sprint,
           action,
           model: model || undefined,
           ...(action === "submit"

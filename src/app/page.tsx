@@ -54,14 +54,18 @@ export default function Review() {
     window.scrollTo(0, 0);
   }
   function jump(id: string) {
-    const c = chunks.find((x) => x.id === id)!;
-    const i = track.units.some((v) => v.chunks.includes(c))
-      ? m
-      : modules.findIndex(
-          (t, n) => n > 0 && t.units.some((v) => v.chunks.includes(c)),
-        );
-    const j = modules[i].units.findIndex((v) => v.chunks.includes(c));
-    go(i, j, modules[i].units[j].chunks.indexOf(c));
+    const has = (t: typeof track) =>
+      t.units.some((v) => v.chunks.some((c) => c.id === id));
+    const i = has(track) ? m : modules.findIndex(has);
+    if (i < 0) return;
+    const j = modules[i].units.findIndex((v) =>
+      v.chunks.some((c) => c.id === id),
+    );
+    go(
+      i,
+      j,
+      modules[i].units[j].chunks.findIndex((c) => c.id === id),
+    );
   }
   return (
     <>
@@ -93,7 +97,7 @@ export default function Review() {
             </button>
           ))}
           <nav key={m} aria-label="Unit steps">
-            <small>UNITS</small>
+            <small>{m === 0 ? "BUILD TICKETS · ONE GO REPO" : "UNITS"}</small>
             {track.units.map((v, j) => (
               <details key={v.title} open={u === j}>
                 <summary>{v.title}</summary>
@@ -182,6 +186,7 @@ export default function Review() {
             key={m + "-" + u + "-" + step}
             chunk={(active ?? unit.chunks.at(-1)!).id}
             boss={boss}
+            sprint={m === 0}
             setLocked={setLocked}
           />
           {!boss ? (

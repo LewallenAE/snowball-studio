@@ -102,16 +102,34 @@ test("real PostgreSQL joins, schema and per-student history", async () => {
     await db.close();
   }
 });
-test("all seven modules have reachable incident tickets and Express includes the entire backend", async () => {
+test("Express is a short independent build path and Go Backend stays complete", async () => {
   const { modules, milestones } = await import("../src/content/tracks");
   assert.equal(modules.length, 7);
-  assert.equal(milestones.length, 7);
-  assert.deepEqual(
-    new Set(express),
-    new Set(
-      tracks.slice(0, 3).flatMap((t) => t.units.flatMap((u) => u.chunks)),
+  assert.equal(milestones.length, 5);
+  assert.equal(express.length, 22);
+  assert.equal(
+    modules
+      .find((m) => m.title === "Go Backend")
+      ?.units.flatMap((u) => u.chunks).length,
+    90,
+  );
+  assert.equal(new Set(chunks.map((c) => c.id)).size, chunks.length);
+  assert(
+    !express.some((c) =>
+      ["worker", "fence", "bulk", "bench", "pageQuery"].includes(c.id),
     ),
   );
+  assert.deepEqual(
+    plan(
+      express.map((c) => c.id),
+      express,
+    ),
+    express,
+  );
+  for (const u of milestones) {
+    assert(u.boss.incident.startsWith("Build ticket:"));
+    assert(u.chunks.at(-1)?.id.startsWith("ri"));
+  }
   for (const u of modules.flatMap((m) => m.units)) {
     assert(
       u.chunks.length && u.boss.incident && u.boss.criteria.length >= 2,

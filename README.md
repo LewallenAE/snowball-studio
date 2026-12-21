@@ -1,6 +1,6 @@
 # Snowball Studio
 
-Raven Idle Express is the default path. Its seven milestones share concept IDs and progress with Go Core, PostgreSQL and Go Backend. Applied AI, Python and Go Platform have separate units. Click a prerequisite to revisit it. Each unit ends in a review of an incident against explicit criteria.
+Raven Idle Express is the default five-ticket Go build sprint: boot a repo, calculate rewards, persist a player, apply a claim once per request, and expose and smoke-test one endpoint. Each ticket builds on the same repo. Go Backend stays a separate 90-lesson reference; job queues, feed pagination and benchmarking are follow-ons. Python & DSA is the Python-only interview track, with separate manipulation and full-pattern practice. Neither track requires completing the other.
 
 ## Practice and data
 
@@ -23,4 +23,4 @@ Use Node 22 or 24 and npm ci. Run npm run dev for development. Run npm run check
 
 ## Authoring
 
-Edit src/content/tracks. Each lesson supplies a stable ID, name, earlier prerequisites, example and prompt templates, three substitution sets, an interview line, hand-authored construct~role~consequence triples and a production failure. The first substitution set drives the worked example. The next two drive the isolated reps. Express derives its ordered milestones through plan(). Tests check graph closure, card structure, selected SQL behavior, RLS, model routing, retries and pricing. Lexical scope checks are a filter. Review lesson sequencing and generated feedback for semantic correctness.
+Edit src/content/tracks. Each lesson supplies a stable ID, name, earlier prerequisites, example and prompt templates, three substitution sets, an interview line, hand-authored construct~role~consequence triples and a production failure. The first substitution set drives the worked example. The next two drive the isolated reps. Express is authored explicitly in raven.ts; it does not expand the backend prerequisite graph. Later unit bosses expect only the concepts in the worked build path. Go snippets are contextual examples and syntax drills are not execution tests. Tests check graph closure, card structure, selected SQL behavior, RLS, model routing, retries and pricing. Lexical scope checks are a filter. Review lesson sequencing and generated feedback for semantic correctness.

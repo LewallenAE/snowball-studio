@@ -1,7 +1,13 @@
 import type { Call } from "../../../lib/cost";
 import { profiles } from "../../../lib/providers";
 import { auth, allowed } from "../../../lib/auth";
-import { chunks, plan, tracks } from "../../../content/tracks";
+import {
+  chunks,
+  express,
+  milestones,
+  plan,
+  tracks,
+} from "../../../content/tracks";
 import { withStudent } from "../../../lib/db";
 import {
   generate,
@@ -42,10 +48,11 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   if (body?.action === "models")
     return reply({ models: profiles().map((p) => p.id) });
-  const chunk = chunks.find((c) => c.id === body?.chunk);
-  const unit = tracks
-    .flatMap((t) => t.units)
-    .find((u) => chunk && u.chunks.includes(chunk));
+  const catalog = body?.sprint === true ? express : chunks;
+  const units =
+    body?.sprint === true ? milestones : tracks.flatMap((t) => t.units);
+  const chunk = catalog.find((c) => c.id === body?.chunk);
+  const unit = units.find((u) => chunk && u.chunks.includes(chunk));
   if (
     !chunk ||
     !unit ||
@@ -76,7 +83,7 @@ export async function POST(req: Request) {
     return reply({ error: "Check your submission." }, 400);
   const calls: Call[] = [];
   const cid = chunk.id;
-  const prereqs = plan([cid]).slice(0, -1);
+  const prereqs = plan([cid], catalog).slice(0, -1);
   try {
     if (action === "history")
       return reply({
@@ -130,7 +137,10 @@ export async function POST(req: Request) {
       const report = await verifyBoss(
         unit.title,
         unit.boss,
-        plan(unit.chunks.map((c) => c.id)),
+        plan(
+          unit.chunks.map((c) => c.id),
+          catalog,
+        ),
         code,
         terminalOutput,
         model,
