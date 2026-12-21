@@ -84,17 +84,31 @@ try {
   assert.equal(await modules.count(), 7);
   assert.match(await modules.first().innerText(), /Raven Idle Express/);
   const heading = page.locator("h1");
-  assert.equal(await page.locator("nav details").count(), 5);
-  assert.equal(await page.locator("nav details button").count(), 27);
+  assert.equal(await page.locator("nav details").count(), 7);
+  assert.equal(await page.locator("nav details button").count(), 38);
   // A fresh learner can traverse every card and build ticket without completing AI drills.
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 37; i++) {
     await page
       .locator("main > section > button")
       .filter({ hasText: "Next ·" })
       .click();
   }
   assert.equal(await heading.innerText(), "Unit Boss");
-  await page.getByText(/Add a README with the exact commands/).waitFor();
+  await page.getByText(/Show a non-skipped verbose test run/).waitFor();
+  await page.getByText("Interview Follow-Up", { exact: true }).waitFor();
+  await page.getByText(/external notification was sent exactly once/).waitFor();
+  const answer = page.getByText(/Postgres can roll back the gold update/);
+  assert.equal(await answer.isVisible(), false);
+  await page.getByText("Reveal sample answer", { exact: true }).click();
+  await answer.waitFor();
+  await page.locator("nav summary").filter({ hasText: "Claim elapsed time once under concurrency" }).click();
+  await page.locator("nav button").filter({ hasText: "Race two distinct claim keys" }).click();
+  await page.getByText("Under the Hood / Interview Defense", { exact: true }).waitFor();
+  assert.match(await page.locator("main > section > pre").first().innerText(), /assertState\(27/);
+  await page.locator("nav summary").filter({ hasText: "Recover a crashed reward worker" }).click();
+  await page.locator("nav button").filter({ hasText: "Prove a real worker crash" }).click();
+  await page.getByText("Under the Hood / Interview Defense", { exact: true }).waitFor();
+  assert.match(await page.locator("main > section > pre").first().innerText(), /os\.Exit\(99\)/);
   await modules.filter({ hasText: "Go Backend" }).click();
   assert.equal(await page.locator("nav details").count(), 7);
   assert.equal(await page.locator("nav details button").count(), 97);
@@ -117,6 +131,7 @@ try {
   await defense.waitFor();
   await page.locator("nav details[open]").getByText("Unit Boss →").click();
   assert.equal(await defense.count(), 0);
+  assert.equal(await page.getByText("Interview Follow-Up", { exact: true }).count(), 0);
   await modules.filter({ hasText: "Python & DSA" }).click();
   assert.equal(await page.locator("nav details").count(), 9);
   assert.equal(await page.locator("nav details button").count(), 72);
@@ -242,8 +257,8 @@ try {
         );
       }
     }
-    assert.equal(lessons, 351);
-    assert.equal(bosses, 36);
+    assert.equal(lessons, 360);
+    assert.equal(bosses, 38);
     console.log("Traversed", lessons, "lesson views and", bosses, "boss screens");
   }
   assert.deepEqual(errors, []);

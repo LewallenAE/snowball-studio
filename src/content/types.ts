@@ -22,6 +22,10 @@ export interface Chunk {
 export interface BossTicket {
   incident: string;
   criteria: string[];
+  interviewFollowUp?: {
+    question: string;
+    answer: string;
+  };
 }
 export interface InterviewDefenseEntry {
   construct: string;

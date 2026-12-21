@@ -168,6 +168,16 @@ export default function Review() {
                   <li key={c}>{c}</li>
                 ))}
               </ul>
+              {unit.boss.interviewFollowUp && (
+                <article>
+                  <strong>Interview Follow-Up</strong>
+                  <p>{unit.boss.interviewFollowUp.question}</p>
+                  <details key={unit.title}>
+                    <summary>Reveal sample answer</summary>
+                    <p>{unit.boss.interviewFollowUp.answer}</p>
+                  </details>
+                </article>
+              )}
             </>
           ) : (
             <>

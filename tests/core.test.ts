@@ -105,8 +105,13 @@ test("real PostgreSQL joins, schema and per-student history", async () => {
 test("Express is a short independent build path and Go Backend stays complete", async () => {
   const { modules, milestones } = await import("../src/content/tracks");
   assert.equal(modules.length, 7);
-  assert.equal(milestones.length, 5);
-  assert.equal(express.length, 22);
+  assert.equal(milestones.length, 7);
+  assert.equal(express.length, 31);
+  assert(!milestones[0].boss.interviewFollowUp);
+  for (const u of milestones.slice(5)) {
+    assert(u.boss.interviewFollowUp?.question.endsWith("?"));
+    assert(u.boss.interviewFollowUp?.answer.trim());
+  }
   assert.equal(
     modules
       .find((m) => m.title === "Go Backend")

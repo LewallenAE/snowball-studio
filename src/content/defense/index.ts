@@ -5,6 +5,7 @@ import go from "./go";
 import platform from "./platform";
 import postgres from "./postgres";
 import python from "./python";
+import raven from "./raven";
 import setup from "./setup";
 
 export const interviewDefenseByLesson: NonNullable<Unit["interviewDefense"]> = {
@@ -15,6 +16,7 @@ export const interviewDefenseByLesson: NonNullable<Unit["interviewDefense"]> = {
   ...python,
   ...ai,
   ...platform,
+  ...raven,
 };
 
 export function withInterviewDefense(track: Track): Track {

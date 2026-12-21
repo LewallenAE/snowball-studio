@@ -1,4 +1,4 @@
-import type { Chunk, Unit } from "./types";
+import type { BossTicket, Chunk, Unit } from "./types";
 import { lex } from "../lib/leak-validator";
 // Each row specifies a worked example, then two independently named practice cases.
 // @ marks the variable part shared by the prompt and solution.
@@ -45,8 +45,9 @@ export function lesson(
 export function unit(
   title: string,
   chunks: Chunk[],
-  incident: string,
+  ticket: string | Pick<BossTicket, "incident" | "interviewFollowUp">,
   ...criteria: string[]
 ): Unit {
-  return { title, chunks, boss: { incident, criteria } };
+  const details = typeof ticket === "string" ? { incident: ticket } : ticket;
+  return { title, chunks, boss: { ...details, criteria } };
 }

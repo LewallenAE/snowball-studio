@@ -518,7 +518,7 @@ export async function verifyBoss(
       system:
         secure +
         "Review the pasted code and terminal evidence. You did not execute it. Require supporting evidence. Report each criterion verbatim in order and qualify only if all pass. " +
-        JSON.stringify({ unitTitle, boss, scope: examples(scope) }),
+        JSON.stringify({ unitTitle, boss: { incident: boss.incident, criteria: boss.criteria }, scope: examples(scope) }),
       maxTokens: 1800,
       schema: obj({
         qualified: bool,

@@ -135,8 +135,8 @@ test("Raven worked SQL credits a retried request only once", async () => {
 
 test("Interview defense covers the existing curriculum and preserves optional units", () => {
   const known = new Set(modules.flatMap((track) => track.units.flatMap((unit) => unit.chunks.map(({ id }) => id))));
-  const expected = [22, 56, 38, 90, 55, 63, 27];
-  assert(Object.keys(interviewDefenseByLesson).length >= 342);
+  const expected = [31, 56, 38, 90, 55, 63, 27];
+  assert(Object.keys(interviewDefenseByLesson).length >= 351);
   for (const [id, entries] of Object.entries(interviewDefenseByLesson)) {
     assert(known.has(id), "Orphan defense entry: " + id);
     assert(entries?.length, "Empty defense entry: " + id);
@@ -165,4 +165,62 @@ test("Interview defense covers the existing curriculum and preserves optional un
   };
   assert.equal(withInterviewDefense({ ...modules[0], units: [unfinished] }).units[0], unfinished);
   assert.equal(interviewDefenseByLesson.compose?.length, 3);
+});
+
+test("Raven reliability examples keep cursor, gold and job completion atomic", async () => {
+  const db = new PGlite();
+  const card = (id: string) => express.find((c) => c.id === id)!.syntax;
+  const sql = (id: string) => [...card(id).matchAll(/"((?:SELECT|INSERT|UPDATE)[^"]+)"/g)].map((m) => m[1]);
+  const start = new Date("2026-01-01T00:00:00Z");
+  const cutoff = new Date("2026-01-01T00:04:00Z");
+  const [lock, advance] = sql("riCreditThrough");
+  const [reserve, record] = sql("riTimestampRequest");
+  const [enqueue] = sql("riJobEnqueue");
+  const [take, finish] = sql("riJobStep");
+  const credit = async (id: number, to: Date) => {
+    const { rows: [{ rewarded_through }] } = await db.query<{ rewarded_through: Date }>(lock, [id]);
+    const minutes = Math.floor((to.getTime() - rewarded_through.getTime()) / 60_000);
+    if (minutes <= 0) return 0;
+    const award = Math.min(minutes, 60) * 3;
+    await db.query(advance, [award, to, id]);
+    return award;
+  };
+  const state = async (id: number) => (await db.query("SELECT gold, rewarded_through FROM players WHERE id = $1", [id])).rows[0];
+  try {
+    for (const id of ["riPlayerSchema", "riLedger", "riCursor", "riJobSchema"]) await db.exec(card(id));
+    for (const id of [1, 2]) await db.query("INSERT INTO players (id, gold, rewarded_through) VALUES ($1, 0, $2)", [id, start]);
+
+    // Executes the actual lesson SQL serially. The Go exercise covers competing connections.
+    for (const [key, to, expected] of [["a", cutoff, 12], ["b", cutoff, 0], ["a", new Date("2026-01-01T00:09:00Z"), null]] as const) {
+      await db.exec("BEGIN");
+      const res = await db.query(reserve, [1, key]);
+      if (expected === null) {
+        assert.equal(res.affectedRows, 0);
+        await db.exec("ROLLBACK");
+      } else {
+        assert.equal(res.affectedRows, 1);
+        const award = await credit(1, to);
+        assert.equal(award, expected);
+        await db.query(record, [award, 1, key]);
+        await db.exec("COMMIT");
+      }
+    }
+    assert.deepEqual(await state(1), { gold: 12, rewarded_through: cutoff });
+
+    const { rows: [queued] } = await db.query<{ id: number }>(enqueue, [2, cutoff]);
+    for (const action of ["ROLLBACK", "COMMIT"]) {
+      await db.exec("BEGIN");
+      const { rows: [job] } = await db.query<{ id: number; player_id: number; through_at: Date }>(take);
+      assert.equal(job.id, queued.id);
+      assert.equal(await credit(job.player_id, job.through_at), 12);
+      await db.query(finish, [job.id]);
+      await db.exec(action);
+      const committed = action === "COMMIT";
+      assert.deepEqual(await state(2), { gold: committed ? 12 : 0, rewarded_through: committed ? cutoff : start });
+      assert.deepEqual((await db.query("SELECT done_at IS NOT NULL AS done FROM reward_jobs")).rows, [{ done: committed }]);
+    }
+    assert.deepEqual((await db.query(take)).rows, []);
+  } finally {
+    await db.close();
+  }
 });

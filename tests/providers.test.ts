@@ -263,6 +263,7 @@ test("fast explanations and grading, independent review model and strict evidenc
   global.fetch = async (_, init) => {
     const b = JSON.parse(String(init?.body));
     seen.push(b.model + "/" + b.max_tokens);
+    assert.doesNotMatch(JSON.stringify(b.system), /display-only rehearsal/);
     const data =
       b.model === "review"
         ? {
@@ -284,7 +285,11 @@ test("fast explanations and grading, independent review model and strict evidenc
     "binding",
   );
   assert(!(await gradeExplanation(chunks[0], "An assignment.")).passed);
-  const boss = { incident: "test", criteria: [criterion] };
+  const boss = {
+    incident: "test",
+    criteria: [criterion],
+    interviewFollowUp: { question: "display-only rehearsal?", answer: "display-only rehearsal answer" },
+  };
   assert(
     !(
       await verifyBoss(
