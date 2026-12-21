@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { express, tracks } from "../src/content/tracks";
+import { express, modules, tracks } from "../src/content/tracks";
 import interview from "../src/content/tracks/python-interview";
+import { interviewDefenseByLesson, withInterviewDefense } from "../src/content/defense";
 
 test("Python interview worked examples and drills parse; key examples execute", (t) => {
   const cards = interview.flatMap((u) => u.chunks);
@@ -130,4 +131,38 @@ test("Raven worked SQL credits a retried request only once", async () => {
   } finally {
     await db.close();
   }
+});
+
+test("Interview defense covers the existing curriculum and preserves optional units", () => {
+  const known = new Set(modules.flatMap((track) => track.units.flatMap((unit) => unit.chunks.map(({ id }) => id))));
+  const expected = [22, 56, 38, 90, 55, 63, 27];
+  assert(Object.keys(interviewDefenseByLesson).length >= 342);
+  for (const [id, entries] of Object.entries(interviewDefenseByLesson)) {
+    assert(known.has(id), "Orphan defense entry: " + id);
+    assert(entries?.length, "Empty defense entry: " + id);
+    assert.equal(new Set(entries.map((entry) => entry.construct)).size, entries.length, id);
+    for (const { construct, mechanics, failureMode, misconception, answer, followUps } of entries) {
+      assert([construct, mechanics, failureMode, misconception, answer, ...followUps].every((value) => value?.trim()), id);
+      assert(followUps.length === 1 || followUps.length === 2, id);
+      assert(followUps.every((question) => question?.endsWith("?")), id);
+    }
+  }
+  modules.forEach((module, i) => {
+    const review = withInterviewDefense(module);
+    assert.equal(review.units.length, module.units.length);
+    const covered = review.units.flatMap((unit, j) => {
+      assert.equal(unit.chunks, module.units[j].chunks);
+      assert.equal(unit.boss, module.units[j].boss);
+      return unit.chunks.filter(({ id }) => unit.interviewDefense?.[id]?.length);
+    });
+    assert(covered.length >= expected[i], module.title);
+  });
+
+  const [unit] = modules[0].units;
+  const unfinished = {
+    ...unit,
+    chunks: [{ ...unit.chunks[0], id: "future-lesson-without-defense" }],
+  };
+  assert.equal(withInterviewDefense({ ...modules[0], units: [unfinished] }).units[0], unfinished);
+  assert.equal(interviewDefenseByLesson.compose?.length, 3);
 });

@@ -1,9 +1,12 @@
 "use client";
 import Practice from "./practice";
 import { useState } from "react";
-import { chunks, modules } from "../content/tracks";
+import { chunks, modules as baseModules } from "../content/tracks";
+import { withInterviewDefense } from "../content/defense";
 import { grade } from "../lib/leak-validator";
-import type { Chunk, IsolatedTemplate } from "../content/types";
+import type { InterviewDefenseEntry, IsolatedTemplate } from "../content/types";
+const modules = baseModules.map(withInterviewDefense);
+
 function Drill({ rep, n }: { rep: IsolatedTemplate; n: number }) {
   const [answer, set] = useState(""),
     [msg, show] = useState("");
@@ -38,6 +41,35 @@ function Drill({ rep, n }: { rep: IsolatedTemplate; n: number }) {
     </article>
   );
 }
+function InterviewDefense({ entries }: { entries: readonly InterviewDefenseEntry[] }) {
+  return (
+    <details>
+      <summary>Under the Hood / Interview Defense</summary>
+      <p>Answer the follow-ups out loud before revealing the explanation.</p>
+      {entries.map((entry) => (
+        <article key={entry.construct}>
+          <h3 className="font-semibold"><code>{entry.construct}</code></h3>
+          <ul>
+            {entry.followUps.map((question) => question && <li key={question}>{question}</li>)}
+          </ul>
+          <details>
+            <summary>Reveal mechanics and model answer</summary>
+            <dl className="mt-3 [&_dt]:mt-3 [&_dt]:font-semibold">
+              <dt>Exact mechanics</dt>
+              <dd>{entry.mechanics}</dd>
+              <dt>Failure mode</dt>
+              <dd>{entry.failureMode}</dd>
+              <dt>Misconception trap</dt>
+              <dd>{entry.misconception}</dd>
+              <dt>Interview defense</dt>
+              <dd>{entry.answer}</dd>
+            </dl>
+          </details>
+        </article>
+      ))}
+    </details>
+  );
+}
 export default function Review() {
   const [m, setModule] = useState(0),
     [u, setUnit] = useState(0),
@@ -47,6 +79,7 @@ export default function Review() {
     unit = track.units[u],
     active = unit.chunks[step],
     boss = !active;
+  const defense = active && unit.interviewDefense?.[active.id];
   function go(i: number, j = 0, k = 0) {
     setModule(i);
     setUnit(j);
@@ -176,6 +209,9 @@ export default function Review() {
                   ))}
                 </tbody>
               </table>
+              {defense && defense.length > 0 && (
+                <InterviewDefense key={active.id} entries={defense} />
+              )}
               <h2>Stage 2 · Isolated Practice</h2>
               {active.reps.map((rep, i) => (
                 <Drill key={active.id + i} rep={rep} n={i + 1} />

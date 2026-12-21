@@ -98,6 +98,25 @@ try {
   await modules.filter({ hasText: "Go Backend" }).click();
   assert.equal(await page.locator("nav details").count(), 7);
   assert.equal(await page.locator("nav details button").count(), 97);
+  const defense = page.getByText("Under the Hood / Interview Defense", { exact: true });
+  await defense.waitFor();
+  for (const lesson of ["Local database service", "Required database secret", "Loopback publication", "TCP readiness check", "Wait for readiness"]) {
+    await page.locator("nav button").filter({ hasText: lesson }).click();
+    await defense.waitFor();
+    const panel = page.locator("details").filter({ has: defense }).last();
+    assert.equal(await panel.getAttribute("open"), null);
+    await defense.click();
+    const reveal = panel.getByText("Reveal mechanics and model answer", { exact: true }).first();
+    await reveal.waitFor();
+    await reveal.click();
+    await panel.getByText("Misconception trap", { exact: true }).first().waitFor();
+  }
+  await modules.first().click();
+  await page.locator("nav summary").filter({ hasText: "Persist a player in Postgres" }).click();
+  await page.locator("nav button").filter({ hasText: "Local database service" }).click();
+  await defense.waitFor();
+  await page.locator("nav details[open]").getByText("Unit Boss →").click();
+  assert.equal(await defense.count(), 0);
   await modules.filter({ hasText: "Python & DSA" }).click();
   assert.equal(await page.locator("nav details").count(), 9);
   assert.equal(await page.locator("nav details button").count(), 72);
@@ -120,6 +139,14 @@ try {
         width,
       );
       assert.equal((await page.locator("tbody tr").count()) >= 2, true);
+      await defense.waitFor();
+      await defense.click();
+      const reveal = page.getByText("Reveal mechanics and model answer", { exact: true }).first();
+      await reveal.waitFor();
+      await reveal.click();
+      await page.getByText("Exact mechanics", { exact: true }).first().waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await defense.click();
     }
     await modules.first().click();
     await page.getByLabel("Drill 1").fill("mkdir -p internal/ledger");
@@ -191,6 +218,33 @@ try {
     await page.getByText("Verify Boss Ticket").click();
     await page.getByText("Qualified", { exact: true }).waitFor();
     console.log(width, "passed");
+  }
+  if (process.env.FULL_CURRICULUM_SMOKE === "1") {
+    const stepLabel = page.locator("main > section > small").first();
+    const next = page.locator("main > section > button").filter({ hasText: "Next ·" });
+    let lessons = 0, bosses = 0;
+    for (let i = 0; i < await modules.count(); i++) {
+      await modules.nth(i).click();
+      while (true) {
+        if (await heading.innerText() === "Unit Boss") {
+          assert.equal(await defense.count(), 0);
+          bosses++;
+        } else {
+          assert.equal(await defense.count(), 1, await heading.innerText());
+          lessons++;
+        }
+        if (await next.count() === 0) break;
+        const before = await stepLabel.textContent();
+        await next.evaluate((button) => button.click());
+        await page.waitForFunction(
+          (label) => document.querySelector("main > section > small")?.textContent !== label,
+          before,
+        );
+      }
+    }
+    assert.equal(lessons, 351);
+    assert.equal(bosses, 36);
+    console.log("Traversed", lessons, "lesson views and", bosses, "boss screens");
   }
   assert.deepEqual(errors, []);
 } finally {

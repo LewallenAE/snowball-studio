@@ -23,10 +23,19 @@ export interface BossTicket {
   incident: string;
   criteria: string[];
 }
+export interface InterviewDefenseEntry {
+  construct: string;
+  mechanics: string;
+  failureMode: string;
+  misconception: string;
+  answer: string;
+  followUps: readonly [string, string?];
+}
 export interface Unit {
   title: string;
   chunks: Chunk[];
   boss: BossTicket;
+  interviewDefense?: Partial<Record<string, readonly InterviewDefenseEntry[]>>;
 }
 export interface Track {
   id: number;
