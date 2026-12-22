@@ -500,6 +500,21 @@ export async function gradeExplanation(
     calls,
   );
 }
+export async function gradeFollowUp(
+  question: string,
+  reference: string,
+  answer: string,
+  modelId?: string,
+  calls: Call[] = [],
+) {
+  return askGrade(
+    "explanation",
+    { question, reference, answer },
+    "Grade only the supplied interview question. Use the reference as context, not a mandatory wording or checklist of unrelated facts. Accept technically sound paraphrases and alternatives. A correct answer must explain the relevant underlying mechanism and consequence when asked, not just name a concept. On failure say specifically which statement is wrong or which mechanism is missing, and give a concise actionable hint without revealing the full model answer. On success briefly explain why the reasoning holds. Do not grade writing style or impose unrelated requirements.",
+    modelId,
+    calls,
+  );
+}
 export async function verifyBoss(
   unitTitle: string,
   boss: BossTicket,
@@ -518,7 +533,11 @@ export async function verifyBoss(
       system:
         secure +
         "Review the pasted code and terminal evidence. You did not execute it. Require supporting evidence. Report each criterion verbatim in order and qualify only if all pass. " +
-        JSON.stringify({ unitTitle, boss: { incident: boss.incident, criteria: boss.criteria }, scope: examples(scope) }),
+        JSON.stringify({
+          unitTitle,
+          boss: { incident: boss.incident, criteria: boss.criteria },
+          scope: examples(scope),
+        }),
       maxTokens: 1800,
       schema: obj({
         qualified: bool,

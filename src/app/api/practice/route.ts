@@ -1,4 +1,5 @@
 import type { Call } from "../../../lib/cost";
+import { resolveFollowUp } from "../../../lib/follow-ups";
 import { profiles } from "../../../lib/providers";
 import { auth, allowed } from "../../../lib/auth";
 import {
@@ -14,6 +15,7 @@ import {
   generateSnowballBatch,
   gradeSnowball,
   gradeExplanation,
+  gradeFollowUp,
   verifyBoss,
   PracticeError,
 } from "../../../lib/instructor";
@@ -64,6 +66,7 @@ export async function POST(req: Request) {
       "lock_in",
       "submit",
       "explain",
+      "follow_up",
       "boss",
     ].includes(body?.action)
   )
@@ -78,13 +81,27 @@ export async function POST(req: Request) {
         !valid(answer, 12000))) ||
     (action === "boss" &&
       (!valid(code, 60000) || !valid(terminalOutput, 30000))) ||
-    (action === "explain" && !valid(explanation, 2000))
+    (action === "explain" && !valid(explanation, 2000)) ||
+    (action === "follow_up" && !valid(answer, 2000))
   )
     return reply({ error: "Check your submission." }, 400);
   const calls: Call[] = [];
   const cid = chunk.id;
-  const prereqs = plan([cid], catalog).slice(0, -1);
   try {
+    // Optional interview practice is independent of persisted progress and boss reviews.
+    if (action === "follow_up") {
+      const prompt = resolveFollowUp(chunk, unit, body.selector);
+      if (!prompt) return reply({ error: "Unknown interview follow-up." }, 400);
+      const result = await gradeFollowUp(
+        prompt.question,
+        prompt.reference,
+        answer,
+        model,
+        calls,
+      );
+      return reply({ ...result, calls });
+    }
+    const prereqs = plan([cid], catalog).slice(0, -1);
     if (action === "history")
       return reply({
         drills: await withStudent(owner, (db) => history(db, cid)),

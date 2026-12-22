@@ -159,7 +159,13 @@ export default [
         "A passing response alone does not prove the balance changed once.",
       ),
     ],
-    "Build ticket: compose the reward, ledger and transaction into one storage function. The examples supply the exact transaction paths and replay test shape.",
+    {
+      incident: "Build ticket: compose the reward, ledger and transaction into one storage function. The examples supply the exact transaction paths and replay test shape.",
+      interviewFollowUp: {
+        question: "Where do all four ACID properties show up, and what can still happen when the client retries?",
+        answer: "The ledger and gold commit atomically; the composite primary key, foreign key and nonnegative gold check protect valid state, while the unique index and winning-insert guard isolate competing retries and allow only one committed credit per pair. With default synchronous_commit and fsync, commit flushes WAL to durable storage; I use a persistent volume so it survives container replacement. That is ACID consistency, not CAP consistency, and it does not mean the request only ran once.",
+      },
+    },
     "Seed a player at zero. Award 12 gold for four minutes, replay the same request, and assert stored gold is 12.",
     "Claim another four minutes using a different request key and check that gold becomes 24. This verifies per-request idempotency, not prevention of new claims for the same play interval.",
   ),
@@ -255,8 +261,8 @@ export default [
     {
       incident: "Build ticket: replace the fixed HTTP reward with a stored minute cursor. The server owns the cutoff; two different request keys must still share one interval.",
       interviewFollowUp: {
-        question: "Both clients got HTTP 204. How can you prove how much each claim awarded?",
-        answer: "204 only tells me the request completed. I inspect the per-key receipt and the final player state: one receipt has the 12-gold award, the other has zero, and the player cursor advanced exactly once.",
+        question: "Two different keys both got HTTP 204. What proves the interval was credited once, and why doesn’t Read Committed alone guarantee that?",
+        answer: "A 204 does not prove anything about the award; I check both receipts and the player row for one award of 12, one of zero, and a single cursor advance. Read Committed uses a new MVCC snapshot per statement, so two plain reads can still see the same cursor; SELECT ... FOR NO KEY UPDATE serializes that read-modify-write. The non-null cursor and nonnegative gold are state constraints, but only the locked transition and atomic receipt, cursor and gold commit preserve the no-overlap invariant (ACID consistency, not CAP).",
       },
     },
     "Apply the cursor migration and replace the fixed-award handler call using the worked examples. Keep the ledger; expiry, batching, authentication and activity tracking are outside this ticket.",
@@ -325,8 +331,8 @@ export default [
     {
       incident: "Build ticket: hand off an authoritative reward cutoff to a Postgres worker and prove a restart recovers it. Keep selection, credit and acknowledgment in one short DB-only transaction; no lease, external calls or new infrastructure.",
       interviewFollowUp: {
-        question: "Would the same transaction guarantee an external notification was sent exactly once?",
-        answer: "No. Postgres can roll back the gold update and the job marker, but it cannot undo a network call. I would save an outbox record in the transaction and give the notification a stable key so the receiving system can deduplicate retries.",
+        question: "Why keep this transaction short, and would it also make an external notification exactly once?",
+        answer: "The job foreign key and required cutoff keep job data valid, but the single transaction on cursor, gold and job marker preserves one committed database effect across retries, with no separate worker ledger (ACID consistency, not CAP). I target under 10 ms, not as a correctness boundary: longer transactions hold locks and a pool slot and can hold back the xmin horizon if they retain an old snapshot or transaction ID, delaying VACUUM removal of dead rows. Commit flushes WAL under default synchronous_commit and fsync on persistent storage, but cannot undo an external call; use a lease and downstream idempotency for slow work, or a transactional outbox for notification intent.",
       },
     },
     "Apply the reward_jobs schema, enqueue one fixture with a trusted cutoff four minutes after the seeded player cursor, and use the shown workOne transaction in the worker.",

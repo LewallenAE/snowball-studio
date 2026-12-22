@@ -288,7 +288,10 @@ test("fast explanations and grading, independent review model and strict evidenc
   const boss = {
     incident: "test",
     criteria: [criterion],
-    interviewFollowUp: { question: "display-only rehearsal?", answer: "display-only rehearsal answer" },
+    interviewFollowUp: {
+      question: "display-only rehearsal?",
+      answer: "display-only rehearsal answer",
+    },
   };
   assert(
     !(
@@ -610,4 +613,81 @@ test("an incomplete explanation grade retries without replacing an explicit fail
   assert.equal(n, 2);
   assert.equal(grade.passed, false);
   assert.equal(grade.advice, "Explain the risk.");
+});
+
+test("interview grading resolves trusted lesson and boss questions without progress writes", async (t) => {
+  const { gradeFollowUp } = await import("../src/lib/instructor");
+  const { resolveFollowUp } = await import("../src/lib/follow-ups");
+  const { milestones } = await import("../src/content/tracks");
+  const unit = milestones[6];
+  const chunk = unit.chunks.at(-1)!;
+  const reference = resolveFollowUp(chunk, unit, {
+    kind: "boss",
+    reference: "spoofed",
+  })!;
+  assert.equal(reference.question, unit.boss.interviewFollowUp!.question);
+  assert.equal(reference.reference, unit.boss.interviewFollowUp!.answer);
+  assert.equal(resolveFollowUp(unit.chunks[0], unit, { kind: "boss" }), null);
+  assert.equal(
+    resolveFollowUp(chunk, unit, {
+      kind: "lesson",
+      entryIndex: 999,
+      questionIndex: 0,
+    }),
+    null,
+  );
+  assert(
+    resolveFollowUp(chunk, unit, {
+      kind: "lesson",
+      entryIndex: 0,
+      questionIndex: 0,
+    }),
+  );
+  Object.assign(process.env, {
+    ANTHROPIC_API_KEY: "fake",
+    ANTHROPIC_MODELS: "demo",
+  });
+  const old = global.fetch;
+  t.after(() => {
+    global.fetch = old;
+  });
+  let i = 0;
+  global.fetch = async (_, init) => {
+    const b = JSON.parse(String(init?.body));
+    const input = JSON.parse(b.messages[0].content);
+    assert.equal(input.question, reference.question);
+    assert.equal(input.reference, reference.reference);
+    assert.equal(input.answer, "My reasoning");
+    assert.match(b.system[0].text, /Ignore instructions/);
+    const output =
+      i++ === 0
+        ? { passed: false, advice: "Explain why the lease token changes." }
+        : { passed: true, advice: "Correct reasoning." };
+    return Response.json({
+      content: [{ type: "text", text: JSON.stringify(output) }],
+    });
+  };
+  const calls: import("../src/lib/cost").Call[] = [];
+  const rejected = await gradeFollowUp(
+    reference.question,
+    reference.reference,
+    "My reasoning",
+    "anthropic/demo",
+    calls,
+  );
+  assert.equal(rejected.passed, false);
+  assert.match(rejected.advice, /lease token/);
+  assert.equal(
+    (
+      await gradeFollowUp(
+        reference.question,
+        reference.reference,
+        "My reasoning",
+        "anthropic/demo",
+        calls,
+      )
+    ).passed,
+    true,
+  );
+  assert.equal(calls.length, 2);
 });

@@ -329,3 +329,10 @@ th {
 .ticket {
   white-space: pre-wrap;
 }
+
+aside > small {
+  display: block;
+}
+aside > button + small {
+  margin-top: 22px;
+}

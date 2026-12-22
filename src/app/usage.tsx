@@ -12,18 +12,28 @@ function total(calls: Call[]) {
 export function useReceipts() {
   const [entries, set] = useState<Receipt[]>([]);
   useEffect(() => {
-    try {
-      set(JSON.parse(sessionStorage.getItem(key) || "[]"));
-    } catch {}
+    function refresh() {
+      try {
+        set(JSON.parse(sessionStorage.getItem(key) || "[]"));
+      } catch {}
+    }
+    refresh();
+    window.addEventListener("studio-costs", refresh);
+    return () => window.removeEventListener("studio-costs", refresh);
   }, []);
   function record(label: string, calls: Call[]) {
+    let prior = entries;
+    try {
+      prior = JSON.parse(sessionStorage.getItem(key) || "[]");
+    } catch {}
     const next = [
       { label, calls, time: new Date().toLocaleTimeString() },
-      ...entries,
+      ...prior,
     ];
     set(next);
     try {
       sessionStorage.setItem(key, JSON.stringify(next));
+      window.dispatchEvent(new Event("studio-costs"));
     } catch {}
   }
   const latest = entries[0];
@@ -39,8 +49,9 @@ export function useReceipts() {
         <strong>{total(entries.flatMap((e) => e.calls))}</strong>
       </p>
       <p>
-        Standard API rates in USD. Local syntax checks, loading models and reading
-        saved drills use no AI tokens. Hosting and database costs are excluded.
+        Standard API rates in USD. Local syntax checks, loading models and
+        reading saved drills use no AI tokens. Hosting and database costs are
+        excluded.
       </p>
       <div style={{ maxHeight: 280, overflow: "auto" }}>
         {entries.map((entry, i) => (

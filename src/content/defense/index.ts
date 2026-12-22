@@ -6,6 +6,7 @@ import platform from "./platform";
 import postgres from "./postgres";
 import python from "./python";
 import raven from "./raven";
+import lease from "./lease";
 import setup from "./setup";
 
 export const interviewDefenseByLesson: NonNullable<Unit["interviewDefense"]> = {
@@ -17,6 +18,7 @@ export const interviewDefenseByLesson: NonNullable<Unit["interviewDefense"]> = {
   ...ai,
   ...platform,
   ...raven,
+  ...lease,
 };
 
 export function withInterviewDefense(track: Track): Track {
@@ -28,7 +30,9 @@ export function withInterviewDefense(track: Track): Track {
         const entries = interviewDefenseByLesson[id];
         if (entries?.length) interviewDefense[id] = entries;
       }
-      return Object.keys(interviewDefense).length ? { ...unit, interviewDefense } : unit;
+      return Object.keys(interviewDefense).length
+        ? { ...unit, interviewDefense }
+        : unit;
     }),
   };
 }

@@ -1,5 +1,6 @@
 "use client";
 import Practice from "./practice";
+import { FollowUp } from "./follow-up";
 import { useState } from "react";
 import { chunks, modules as baseModules } from "../content/tracks";
 import { withInterviewDefense } from "../content/defense";
@@ -41,16 +42,38 @@ function Drill({ rep, n }: { rep: IsolatedTemplate; n: number }) {
     </article>
   );
 }
-function InterviewDefense({ entries }: { entries: readonly InterviewDefenseEntry[] }) {
+function InterviewDefense({
+  entries,
+  chunk,
+  sprint,
+}: {
+  entries: readonly InterviewDefenseEntry[];
+  chunk: string;
+  sprint: boolean;
+}) {
   return (
     <details>
       <summary>Under the Hood / Interview Defense</summary>
       <p>Answer the follow-ups out loud before revealing the explanation.</p>
-      {entries.map((entry) => (
+      {entries.map((entry, entryIndex) => (
         <article key={entry.construct}>
-          <h3 className="font-semibold"><code>{entry.construct}</code></h3>
+          <h3 className="font-semibold">
+            <code>{entry.construct}</code>
+          </h3>
           <ul>
-            {entry.followUps.map((question) => question && <li key={question}>{question}</li>)}
+            {entry.followUps.map(
+              (question, questionIndex) =>
+                question && (
+                  <li key={question}>
+                    <FollowUp
+                      chunk={chunk}
+                      sprint={sprint}
+                      question={question}
+                      selector={{ kind: "lesson", entryIndex, questionIndex }}
+                    />
+                  </li>
+                ),
+            )}
           </ul>
           <details>
             <summary>Reveal mechanics and model answer</summary>
@@ -122,13 +145,21 @@ export default function Review() {
       </header>
       <main>
         <aside>
-          <small>MODULES</small>
-          {modules.map((t, i) => (
-            <button key={t.id} aria-pressed={m === i} onClick={() => go(i)}>
-              <span>{String(i + 1).padStart(2, "0")}</span>
-              {t.title}
-            </button>
-          ))}
+          <small>PROJECT SPRINT</small>
+          <button aria-pressed={m === 0} onClick={() => go(0)}>
+            <span>01</span>
+            {modules[0].title}
+          </button>
+          <small>SKILL TRACKS</small>
+          {modules.slice(1).map((t, index) => {
+            const i = index + 1;
+            return (
+              <button key={t.id} aria-pressed={m === i} onClick={() => go(i)}>
+                <span>{String(i + 1).padStart(2, "0")}</span>
+                {t.title}
+              </button>
+            );
+          })}
           <nav key={m} aria-label="Unit steps">
             <small>{m === 0 ? "BUILD TICKETS · ONE GO REPO" : "UNITS"}</small>
             {track.units.map((v, j) => (
@@ -171,7 +202,13 @@ export default function Review() {
               {unit.boss.interviewFollowUp && (
                 <article>
                   <strong>Interview Follow-Up</strong>
-                  <p>{unit.boss.interviewFollowUp.question}</p>
+                  <FollowUp
+                    key={unit.title}
+                    chunk={unit.chunks.at(-1)!.id}
+                    sprint={m === 0}
+                    question={unit.boss.interviewFollowUp.question}
+                    selector={{ kind: "boss" }}
+                  />
                   <details key={unit.title}>
                     <summary>Reveal sample answer</summary>
                     <p>{unit.boss.interviewFollowUp.answer}</p>
@@ -220,7 +257,12 @@ export default function Review() {
                 </tbody>
               </table>
               {defense && defense.length > 0 && (
-                <InterviewDefense key={active.id} entries={defense} />
+                <InterviewDefense
+                  key={active.id}
+                  entries={defense}
+                  chunk={active.id}
+                  sprint={m === 0}
+                />
               )}
               <h2>Stage 2 · Isolated Practice</h2>
               {active.reps.map((rep, i) => (

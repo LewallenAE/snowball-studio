@@ -32,6 +32,26 @@ try {
   await page.route("**/api/practice", (r) => {
     const { action, chunk, id, answer } = r.request().postDataJSON();
     requests++;
+    if (action === "follow_up") {
+      assert.equal(typeof answer, "string");
+      const selector = r.request().postDataJSON().selector;
+      assert(["boss", "lesson"].includes(selector.kind));
+      if (answer === "provider error")
+        return r.fulfill({
+          status: 422,
+          json: { error: "Grader unavailable. Retry." },
+        });
+      return r.fulfill({
+        json: {
+          passed: answer === "correct answer",
+          advice:
+            answer === "correct answer"
+              ? "Correct mechanism"
+              : "Name the transaction boundary",
+          graded_by: "test/scorer",
+        },
+      });
+    }
     if (action === "generate_batch")
       drills = [
         ...["a", "b", "c", "d", "e"].map((id) => ({
@@ -83,6 +103,8 @@ try {
   const modules = page.locator("aside > button");
   assert.equal(await modules.count(), 7);
   assert.match(await modules.first().innerText(), /Raven Idle Express/);
+  await page.getByText("PROJECT SPRINT", { exact: true }).waitFor();
+  await page.getByText("SKILL TRACKS", { exact: true }).waitFor();
   const heading = page.locator("h1");
   assert.equal(await page.locator("nav details").count(), 7);
   assert.equal(await page.locator("nav details button").count(), 38);
@@ -96,42 +118,118 @@ try {
   assert.equal(await heading.innerText(), "Unit Boss");
   await page.getByText(/Show a non-skipped verbose test run/).waitFor();
   await page.getByText("Interview Follow-Up", { exact: true }).waitFor();
-  await page.getByText(/external notification was sent exactly once/).waitFor();
-  const answer = page.getByText(/Postgres can roll back the gold update/);
+  await page
+    .getByText(/would it also make an external notification exactly once/)
+    .waitFor();
+  const editorFollow = page.locator('textarea[aria-label^="Answer:"]');
+  await page.getByText("Practice answer with AI", { exact: true }).click();
+  await editorFollow.fill("wrong");
+  await page.getByRole("button", { name: "Grade interview answer" }).click();
+  await page
+    .getByText("Name the transaction boundary", { exact: false })
+    .waitFor();
+  await editorFollow.fill("provider error");
+  await page.getByRole("button", { name: "Grade interview answer" }).click();
+  await page.getByText("Grader unavailable. Retry.", { exact: true }).waitFor();
+  assert.equal(await editorFollow.inputValue(), "provider error");
+  await editorFollow.fill("correct answer");
+  await page.getByRole("button", { name: "Grade interview answer" }).click();
+  await page.getByText("Correct mechanism", { exact: false }).waitFor();
+  const answer = page.getByText(/The job foreign key and required cutoff/);
   assert.equal(await answer.isVisible(), false);
   await page.getByText("Reveal sample answer", { exact: true }).click();
   await answer.waitFor();
-  await page.locator("nav summary").filter({ hasText: "Claim elapsed time once under concurrency" }).click();
-  await page.locator("nav button").filter({ hasText: "Race two distinct claim keys" }).click();
-  await page.getByText("Under the Hood / Interview Defense", { exact: true }).waitFor();
-  assert.match(await page.locator("main > section > pre").first().innerText(), /assertState\(27/);
-  await page.locator("nav summary").filter({ hasText: "Recover a crashed reward worker" }).click();
-  await page.locator("nav button").filter({ hasText: "Prove a real worker crash" }).click();
-  await page.getByText("Under the Hood / Interview Defense", { exact: true }).waitFor();
-  assert.match(await page.locator("main > section > pre").first().innerText(), /os\.Exit\(99\)/);
+  await page
+    .locator("nav summary")
+    .filter({ hasText: "Claim elapsed time once under concurrency" })
+    .click();
+  await page
+    .locator("nav button")
+    .filter({ hasText: "Race two distinct claim keys" })
+    .click();
+  await page
+    .getByText("Under the Hood / Interview Defense", { exact: true })
+    .waitFor();
+  assert.match(
+    await page.locator("main > section > pre").first().innerText(),
+    /assertState\(27/,
+  );
+  await page
+    .locator("nav summary")
+    .filter({ hasText: "Recover a crashed reward worker" })
+    .click();
+  await page
+    .locator("nav button")
+    .filter({ hasText: "Prove a real worker crash" })
+    .click();
+  await page
+    .getByText("Under the Hood / Interview Defense", { exact: true })
+    .waitFor();
+  assert.match(
+    await page.locator("main > section > pre").first().innerText(),
+    /os\.Exit\(99\)/,
+  );
+  await page
+    .getByText("Under the Hood / Interview Defense", { exact: true })
+    .click();
+  const firstQuestion = page
+    .getByText("Practice answer with AI", { exact: true })
+    .first();
+  await firstQuestion.click();
+  const openFollow = page
+    .locator("details[open]")
+    .filter({ has: firstQuestion })
+    .last();
+  await openFollow.locator("textarea").fill("correct answer");
+  await openFollow
+    .getByRole("button", { name: "Grade interview answer" })
+    .click();
+  await openFollow.getByText("Correct mechanism", { exact: false }).waitFor();
   await modules.filter({ hasText: "Go Backend" }).click();
-  assert.equal(await page.locator("nav details").count(), 7);
-  assert.equal(await page.locator("nav details button").count(), 97);
-  const defense = page.getByText("Under the Hood / Interview Defense", { exact: true });
+  assert.equal(await page.locator("nav details").count(), 8);
+  assert.equal(await page.locator("nav details button").count(), 103);
+  const defense = page.getByText("Under the Hood / Interview Defense", {
+    exact: true,
+  });
   await defense.waitFor();
-  for (const lesson of ["Local database service", "Required database secret", "Loopback publication", "TCP readiness check", "Wait for readiness"]) {
+  for (const lesson of [
+    "Local database service",
+    "Required database secret",
+    "Loopback publication",
+    "TCP readiness check",
+    "Wait for readiness",
+  ]) {
     await page.locator("nav button").filter({ hasText: lesson }).click();
     await defense.waitFor();
     const panel = page.locator("details").filter({ has: defense }).last();
     assert.equal(await panel.getAttribute("open"), null);
     await defense.click();
-    const reveal = panel.getByText("Reveal mechanics and model answer", { exact: true }).first();
+    const reveal = panel
+      .getByText("Reveal mechanics and model answer", { exact: true })
+      .first();
     await reveal.waitFor();
     await reveal.click();
-    await panel.getByText("Misconception trap", { exact: true }).first().waitFor();
+    await panel
+      .getByText("Misconception trap", { exact: true })
+      .first()
+      .waitFor();
   }
   await modules.first().click();
-  await page.locator("nav summary").filter({ hasText: "Persist a player in Postgres" }).click();
-  await page.locator("nav button").filter({ hasText: "Local database service" }).click();
+  await page
+    .locator("nav summary")
+    .filter({ hasText: "Persist a player in Postgres" })
+    .click();
+  await page
+    .locator("nav button")
+    .filter({ hasText: "Local database service" })
+    .click();
   await defense.waitFor();
   await page.locator("nav details[open]").getByText("Unit Boss →").click();
   assert.equal(await defense.count(), 0);
-  assert.equal(await page.getByText("Interview Follow-Up", { exact: true }).count(), 0);
+  assert.equal(
+    await page.getByText("Interview Follow-Up", { exact: true }).count(),
+    0,
+  );
   await modules.filter({ hasText: "Python & DSA" }).click();
   assert.equal(await page.locator("nav details").count(), 9);
   assert.equal(await page.locator("nav details button").count(), 72);
@@ -156,11 +254,19 @@ try {
       assert.equal((await page.locator("tbody tr").count()) >= 2, true);
       await defense.waitFor();
       await defense.click();
-      const reveal = page.getByText("Reveal mechanics and model answer", { exact: true }).first();
+      const reveal = page
+        .getByText("Reveal mechanics and model answer", { exact: true })
+        .first();
       await reveal.waitFor();
       await reveal.click();
-      await page.getByText("Exact mechanics", { exact: true }).first().waitFor();
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await page
+        .getByText("Exact mechanics", { exact: true })
+        .first()
+        .waitFor();
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        width,
+      );
       await defense.click();
     }
     await modules.first().click();
@@ -236,30 +342,41 @@ try {
   }
   if (process.env.FULL_CURRICULUM_SMOKE === "1") {
     const stepLabel = page.locator("main > section > small").first();
-    const next = page.locator("main > section > button").filter({ hasText: "Next ·" });
-    let lessons = 0, bosses = 0;
-    for (let i = 0; i < await modules.count(); i++) {
+    const next = page
+      .locator("main > section > button")
+      .filter({ hasText: "Next ·" });
+    let lessons = 0,
+      bosses = 0;
+    for (let i = 0; i < (await modules.count()); i++) {
       await modules.nth(i).click();
       while (true) {
-        if (await heading.innerText() === "Unit Boss") {
+        if ((await heading.innerText()) === "Unit Boss") {
           assert.equal(await defense.count(), 0);
           bosses++;
         } else {
           assert.equal(await defense.count(), 1, await heading.innerText());
           lessons++;
         }
-        if (await next.count() === 0) break;
+        if ((await next.count()) === 0) break;
         const before = await stepLabel.textContent();
         await next.evaluate((button) => button.click());
         await page.waitForFunction(
-          (label) => document.querySelector("main > section > small")?.textContent !== label,
+          (label) =>
+            document.querySelector("main > section > small")?.textContent !==
+            label,
           before,
         );
       }
     }
-    assert.equal(lessons, 360);
-    assert.equal(bosses, 38);
-    console.log("Traversed", lessons, "lesson views and", bosses, "boss screens");
+    assert.equal(lessons, 365);
+    assert.equal(bosses, 39);
+    console.log(
+      "Traversed",
+      lessons,
+      "lesson views and",
+      bosses,
+      "boss screens",
+    );
   }
   assert.deepEqual(errors, []);
 } finally {

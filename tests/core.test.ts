@@ -112,12 +112,10 @@ test("Express is a short independent build path and Go Backend stays complete", 
     assert(u.boss.interviewFollowUp?.question.endsWith("?"));
     assert(u.boss.interviewFollowUp?.answer.trim());
   }
-  assert.equal(
-    modules
-      .find((m) => m.title === "Go Backend")
-      ?.units.flatMap((u) => u.chunks).length,
-    90,
-  );
+  const backend = modules.find((m) => m.title === "Go Backend")!;
+  assert.equal(backend.units.length, 8);
+  assert.equal(backend.units.flatMap((u) => u.chunks).length, 95);
+  assert(milestones[3].boss.interviewFollowUp?.question.endsWith("?"));
   assert.equal(new Set(chunks.map((c) => c.id)).size, chunks.length);
   assert(
     !express.some((c) =>
