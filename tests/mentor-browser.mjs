@@ -6,7 +6,10 @@ const browser = await chromium.launch({
 });
 try {
   for (const width of [1280, 320]) {
-    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    const page = await browser.newPage({
+      viewport: { width, height: 800 },
+      hasTouch: width === 320,
+    });
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -38,6 +41,36 @@ try {
       name: "Ask Mentor",
       exact: true,
     });
+    const rect = await trigger.boundingBox();
+    const start = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    if (width === 320) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [start],
+      });
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: 75, y: 115 }],
+      });
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await cdp.detach();
+    } else {
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down();
+      await page.mouse.move(75, 115, { steps: 10 });
+      await page.mouse.up();
+    }
+    const moved = await trigger.boundingBox();
+    assert.ok(moved.x < 100 && moved.y < 140, JSON.stringify(moved));
+    assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+    await trigger.focus();
+    await page.keyboard.press("ArrowRight");
+    const movedByKey = await trigger.boundingBox();
+    assert.equal(movedByKey.x - moved.x, 24);
     await trigger.click();
     const panel = page.getByRole("dialog");
     await panel
@@ -60,10 +93,22 @@ try {
       chunk: "riTest",
     });
     assert.doesNotMatch(JSON.stringify(questions[1]), /draft survives mentor/);
+    await panel.getByRole("combobox", { name: "Model" }).selectOption("deep");
     await input.fill("What if I need got later?");
     await ask.click();
     await panel.getByText(response, { exact: true }).nth(1).waitFor();
+    assert.equal(questions[0].mode, "fast");
+    assert.equal(questions[2].mode, "deep");
     assert.equal(questions[2].history[1].text, response);
+    const panelBounds = await panel.boundingBox();
+    assert.ok(
+      panelBounds.x >= 0 &&
+        panelBounds.x + panelBounds.width <= width &&
+        panelBounds.y + panelBounds.height <= 800,
+    );
+    await editor.fill("edited through the open chat");
+    await input.focus();
+
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -76,7 +121,7 @@ try {
       await trigger.evaluate((el) => el === document.activeElement),
       true,
     );
-    assert.equal(await editor.inputValue(), "draft survives mentor");
+    assert.equal(await editor.inputValue(), "edited through the open chat");
     await trigger.click();
     assert.equal(await panel.getByText(response, { exact: true }).count(), 2);
     await panel.getByRole("button", { name: "Close mentor" }).click();
@@ -103,11 +148,21 @@ try {
       level: 0,
     });
     assert.deepEqual(questions[3].history, []);
+    assert.equal(questions[3].mode, "deep");
+    await page.reload();
+    await trigger.waitFor();
+    assert.equal(
+      await trigger.evaluate((el) =>
+        Math.round(el.getBoundingClientRect().left),
+      ),
+      Math.round(movedByKey.x),
+    );
+
     assert.deepEqual(errors, []);
     await page.close();
   }
   console.log(
-    "Mentor browser: desktop and mobile, retry, follow-up, Escape focus, draft preservation, and Python context pass.",
+    "Mentor browser: desktop and touch drag, keyboard movement, persisted position, non-modal chat, retry, Fast/Higher Thinking, and context pass.",
   );
 } finally {
   await browser.close();

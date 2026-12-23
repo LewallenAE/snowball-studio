@@ -1,7 +1,7 @@
 "use client";
 import Practice from "./practice";
-import { AskMentor } from "./ask-mentor";
-import { PythonLadder } from "./python-ladder";
+import { FloatingMentor } from "./floating-mentor";
+import { PythonLadder, pythonFamilies } from "./python-ladder";
 import { LearningProgress } from "./learning-progress";
 import type { SavedProgress } from "../lib/levels";
 import { FollowUp } from "./follow-up";
@@ -250,18 +250,7 @@ export default function Review() {
             </small>
             {boss ? (
               <>
-                <div className="mentor-heading">
-                  <h1>Unit Boss</h1>
-                  <AskMentor
-                    key={track.id + ":boss:" + u}
-                    title={unit.title}
-                    target={{
-                      kind: "boss",
-                      track: track.id,
-                      chunk: unit.chunks.at(-1)!.id,
-                    }}
-                  />
-                </div>
+                <h1>Unit Boss</h1>
                 <p>{unit.boss.incident}</p>
                 <ul>
                   {unit.boss.criteria.map((c) => (
@@ -287,18 +276,7 @@ export default function Review() {
               </>
             ) : (
               <>
-                <div className="mentor-heading">
-                  <h1>{active.name}</h1>
-                  <AskMentor
-                    key={track.id + ":" + active.id}
-                    title={active.name}
-                    target={{
-                      kind: "lesson",
-                      track: track.id,
-                      chunk: active.id,
-                    }}
-                  />
-                </div>
+                <h1>{active.name}</h1>
                 {active.requires.length > 0 && (
                   <div>
                     Prerequisites{" "}
@@ -375,6 +353,22 @@ export default function Review() {
           </div>
         </section>
       </main>
+      <FloatingMentor
+        title={
+          showLadder
+            ? pythonFamilies[pythonFamily].rungs[pythonLevel].title
+            : (active?.name ?? unit.title)
+        }
+        target={
+          showLadder
+            ? { kind: "problem", family: pythonFamily, level: pythonLevel }
+            : {
+                kind: boss ? "boss" : "lesson",
+                track: track.id,
+                chunk: (active ?? unit.chunks.at(-1)!).id,
+              }
+        }
+      />
     </>
   );
 }

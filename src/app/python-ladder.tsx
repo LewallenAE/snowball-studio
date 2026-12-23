@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { AskMentor } from "./ask-mentor";
 import {
   ranks,
   twoSum,
@@ -9,7 +8,7 @@ import {
   type Rung,
 } from "../content/python-ladder";
 
-const families = [
+export const pythonFamilies = [
   { name: "Two Sum & pair matching", rungs: twoSum },
   ...otherFamilies,
 ];
@@ -17,23 +16,13 @@ const families = [
 function Walkthrough({
   rung,
   onLesson,
-  family,
-  level,
 }: {
   rung: Rung;
-  family: number;
-  level: number;
   onLesson: (id: string) => void;
 }) {
   return (
     <>
-      <div className="mentor-heading">
-        <h2>{rung.title}</h2>
-        <AskMentor
-          title={rung.title}
-          target={{ kind: "problem", family, level }}
-        />
-      </div>
+      <h2>{rung.title}</h2>
       <p>{rung.prompt}</p>
       <p>
         <code>{rung.example}</code>
@@ -107,7 +96,7 @@ export function PythonLadder({
   setLevel: (i: number) => void;
   onLesson: (id: string) => void;
 }) {
-  const current = families[family];
+  const current = pythonFamilies[family];
   return (
     <div className="dsa-ladder" aria-label="Interview Problem Ladder">
       <h1>Interview Problem Ladder</h1>
@@ -121,7 +110,7 @@ export function PythonLadder({
           value={family}
           onChange={(e) => setFamily(Number(e.target.value))}
         >
-          {families.map(({ name }, i) => (
+          {pythonFamilies.map(({ name }, i) => (
             <option key={name} value={i}>
               {name}
             </option>
@@ -142,12 +131,7 @@ export function PythonLadder({
       </div>
       <article key={family + "-" + level}>
         <small>{ranks[level].toUpperCase()}</small>
-        <Walkthrough
-          rung={current.rungs[level]}
-          onLesson={onLesson}
-          family={family}
-          level={level}
-        />
+        <Walkthrough rung={current.rungs[level]} onLesson={onLesson} />
       </article>
       {level + 1 < current.rungs.length && (
         <button type="button" onClick={() => setLevel(level + 1)}>

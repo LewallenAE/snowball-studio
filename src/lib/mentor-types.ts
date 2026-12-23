@@ -10,3 +10,5 @@ export type MentorMessage = {
 export const mentorQuestionLimit = 2000;
 export const mentorAnswerLimit = 8000;
 export const mentorHistoryLimit = 4;
+
+export type MentorMode = "fast" | "deep";

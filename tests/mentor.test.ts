@@ -148,3 +148,57 @@ test("the Go if statement question gets curriculum context and a follow-up gets 
   assert.equal(unavailable.status, 503);
   assert.match((await unavailable.json()).error, /try again/);
 });
+
+test("Higher Thinking sends a fast draft to the configured reviewer and returns its answer", async (t) => {
+  const originalFetch = global.fetch;
+  const originalEnv = process.env;
+  process.env = {
+    NODE_ENV: "test",
+    LLM_PROVIDER: "anthropic",
+    ANTHROPIC_API_KEY: "fixture",
+    ANTHROPIC_MODELS: "quick,review",
+    LLM_FAST_MODEL: "anthropic/quick",
+    LLM_REVIEW_MODEL: "anthropic/review",
+  };
+  t.after(() => {
+    global.fetch = originalFetch;
+    process.env = originalEnv;
+  });
+  const passed: string[] = [];
+  global.fetch = async (_, init) => {
+    const body = JSON.parse(String(init?.body));
+    const user = JSON.parse(body.messages[0].content);
+    passed.push(body.model);
+    assert.equal(user.mode, "deep");
+    if (body.model === "review")
+      assert.equal(user.draftToReview, "One-pass draft");
+    else assert.equal(user.draftToReview, undefined);
+    return Response.json({
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({
+            answer:
+              body.model === "review"
+                ? "Checked explanation"
+                : "One-pass draft",
+          }),
+        },
+      ],
+    });
+  };
+  const res = await handleMentor(
+    request({ ...input, mode: "deep" }),
+    async () => true,
+  );
+  assert.equal(res.status, 200);
+  const { answer, model, calls } = await res.json();
+  assert.deepEqual(passed, ["quick", "review"]);
+  assert.equal(calls.length, 2);
+  assert.equal(answer, "Checked explanation");
+  assert.equal(model, "anthropic/review");
+  assert.equal(
+    parseMentorRequest({ ...input, mode: "unconfigured-model" }),
+    null,
+  );
+});

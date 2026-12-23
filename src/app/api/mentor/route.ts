@@ -2,7 +2,7 @@ import { auth, allowed } from "../../../lib/auth";
 import { handleMentor } from "../../../lib/mentor";
 
 export const runtime = "nodejs";
-export const maxDuration = 50;
+export const maxDuration = 75;
 
 export function POST(req: Request) {
   return handleMentor(req, async () => {
