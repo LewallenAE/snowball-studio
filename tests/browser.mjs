@@ -127,7 +127,7 @@ try {
   // A fresh learner can traverse every card and build ticket without completing AI drills.
   for (let i = 0; i < 38; i++) {
     await page
-      .locator("main > section > button")
+      .locator(".dsa-lesson-view > button")
       .filter({ hasText: "Next ·" })
       .click();
   }
@@ -167,7 +167,7 @@ try {
     .getByText("Under the Hood / Interview Defense", { exact: true })
     .waitFor();
   assert.match(
-    await page.locator("main > section > pre").first().innerText(),
+    await page.locator(".dsa-lesson-view > pre").first().innerText(),
     /assertState\(27/,
   );
   await page
@@ -182,7 +182,7 @@ try {
     .getByText("Under the Hood / Interview Defense", { exact: true })
     .waitFor();
   assert.match(
-    await page.locator("main > section > pre").first().innerText(),
+    await page.locator(".dsa-lesson-view > pre").first().innerText(),
     /os\.Exit\(99\)/,
   );
   await page
@@ -357,9 +357,9 @@ try {
     console.log(width, "passed");
   }
   if (process.env.FULL_CURRICULUM_SMOKE === "1") {
-    const stepLabel = page.locator("main > section > small").first();
+    const stepLabel = page.locator(".dsa-lesson-view > small").first();
     const next = page
-      .locator("main > section > button")
+      .locator(".dsa-lesson-view > button")
       .filter({ hasText: "Next ·" });
     let lessons = 0,
       bosses = 0;
@@ -425,7 +425,7 @@ try {
         await next.evaluate((button) => button.click());
         await page.waitForFunction(
           (label) =>
-            document.querySelector("main > section > small")?.textContent !==
+            document.querySelector(".dsa-lesson-view > small")?.textContent !==
             label,
           before,
         );

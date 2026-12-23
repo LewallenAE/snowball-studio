@@ -1,5 +1,6 @@
 "use client";
 import Practice from "./practice";
+import { PythonLadder } from "./python-ladder";
 import { LearningProgress } from "./learning-progress";
 import type { SavedProgress } from "../lib/levels";
 import { FollowUp } from "./follow-up";
@@ -99,12 +100,19 @@ export default function Review() {
   const [m, setModule] = useState(0),
     [u, setUnit] = useState(0),
     [step, setStep] = useState(0),
-    [saved, setSaved] = useState<SavedProgress | null>(null);
+    [saved, setSaved] = useState<SavedProgress | null>(null),
+    [pythonLane, setPythonLane] = useState<"manipulation" | "interview">(
+      "manipulation",
+    ),
+    [pythonFamily, setPythonFamily] = useState(0),
+    [pythonLevel, setPythonLevel] = useState(0);
   const locked = saved?.locked ?? [];
   const track = modules[m],
     unit = track.units[u],
     active = unit.chunks[step],
     boss = !active;
+  const python = track.id === 4;
+  const showLadder = python && pythonLane === "interview";
   const defense = active && unit.interviewDefense?.[active.id];
   function go(i: number, j = 0, k = 0) {
     setModule(i);
@@ -117,6 +125,7 @@ export default function Review() {
       t.units.some((v) => v.chunks.some((c) => c.id === id));
     const i = has(track) ? m : modules.findIndex(has);
     if (i < 0) return;
+    if (modules[i].id === 4) setPythonLane("manipulation");
     const j = modules[i].units.findIndex((v) =>
       v.chunks.some((c) => c.id === id),
     );
@@ -163,7 +172,7 @@ export default function Review() {
               </button>
             );
           })}
-          <nav key={m} aria-label="Unit steps">
+          <nav key={m} aria-label="Unit steps" hidden={showLadder}>
             <small>{m === 0 ? "BUILD TICKETS · ONE GO REPO" : "UNITS"}</small>
             {track.units.map((v, j) => (
               <details key={v.title} open={u === j}>
@@ -194,108 +203,153 @@ export default function Review() {
             selected={track.id}
             saved={saved}
           />
-          <small>
-            {unit.title} ·{" "}
-            {boss ? "STAGE 4" : step + 1 + " / " + unit.chunks.length}
-          </small>
-          {boss ? (
-            <>
-              <h1>Unit Boss</h1>
-              <p>{unit.boss.incident}</p>
-              <ul>
-                {unit.boss.criteria.map((c) => (
-                  <li key={c}>{c}</li>
-                ))}
-              </ul>
-              {unit.boss.interviewFollowUp && (
-                <article>
-                  <strong>Interview Follow-Up</strong>
-                  <FollowUp
-                    key={unit.title}
-                    chunk={unit.chunks.at(-1)!.id}
-                    sprint={m === 0}
-                    question={unit.boss.interviewFollowUp.question}
-                    selector={{ kind: "boss" }}
-                  />
-                  <details key={unit.title}>
-                    <summary>Reveal sample answer</summary>
-                    <p>{unit.boss.interviewFollowUp.answer}</p>
-                  </details>
-                </article>
-              )}
-            </>
-          ) : (
-            <>
-              <h1>{active.name}</h1>
-              {active.requires.length > 0 && (
-                <div>
-                  Prerequisites{" "}
-                  {active.requires.map((id) => (
-                    <button className="link" key={id} onClick={() => jump(id)}>
-                      {chunks.find((c) => c.id === id)?.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <pre>{active.syntax}</pre>
-              <div className="risk">
-                <strong>What Breaks in Production</strong>
-                <p>{active.failureMode}</p>
-              </div>
-              <strong>Say It Out Loud</strong>
-              <p>{active.interview}</p>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Construct</th>
-                    <th>Exact Type / Role</th>
-                    <th>Engineering Purpose &amp; Consequence</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {active.tokens.map((t) => (
-                    <tr key={t.token}>
-                      <td>
-                        <code>{t.token}</code>
-                      </td>
-                      <td>{t.role}</td>
-                      <td>{t.why}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {defense && defense.length > 0 && (
-                <InterviewDefense
-                  key={active.id}
-                  entries={defense}
-                  chunk={active.id}
-                  sprint={m === 0}
-                />
-              )}
-              <h2>Stage 2 · Isolated Practice</h2>
-              {active.reps.map((rep, i) => (
-                <Drill key={active.id + i} rep={rep} n={i + 1} />
-              ))}
-            </>
-          )}
-          <Practice
-            key={m + "-" + u + "-" + step}
-            chunk={(active ?? unit.chunks.at(-1)!).id}
-            boss={boss}
-            sprint={m === 0}
-            setSaved={setSaved}
-          />
-          {!boss ? (
-            <button onClick={() => go(m, u, step + 1)}>
-              Next · {unit.chunks[step + 1]?.name ?? "Unit Boss"} →
-            </button>
-          ) : (
-            track.units[u + 1] && (
-              <button onClick={() => go(m, u + 1)}>
-                Next · {track.units[u + 1].title} →
+          {python && (
+            <div
+              className="dsa-lanes"
+              role="group"
+              aria-label="Python and DSA lanes"
+            >
+              <button
+                aria-pressed={!showLadder}
+                onClick={() => setPythonLane("manipulation")}
+              >
+                Manipulation Lab
               </button>
-            )
+              <button
+                aria-pressed={showLadder}
+                onClick={() => setPythonLane("interview")}
+              >
+                Interview Problem Ladder
+              </button>
+            </div>
           )}
+          {showLadder && (
+            <PythonLadder
+              family={pythonFamily}
+              level={pythonLevel}
+              setFamily={(i) => {
+                setPythonFamily(i);
+                setPythonLevel(0);
+              }}
+              setLevel={setPythonLevel}
+              onLesson={jump}
+            />
+          )}
+          <div hidden={showLadder} className="dsa-lesson-view">
+            {python && (
+              <p className="dsa-intro">
+                <strong>Manipulation Lab:</strong> drill Python operations and
+                pattern mechanics. For worked interview problems and variations,
+                choose Interview Problem Ladder.
+              </p>
+            )}
+            <small>
+              {unit.title} ·{" "}
+              {boss ? "STAGE 4" : step + 1 + " / " + unit.chunks.length}
+            </small>
+            {boss ? (
+              <>
+                <h1>Unit Boss</h1>
+                <p>{unit.boss.incident}</p>
+                <ul>
+                  {unit.boss.criteria.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+                {unit.boss.interviewFollowUp && (
+                  <article>
+                    <strong>Interview Follow-Up</strong>
+                    <FollowUp
+                      key={unit.title}
+                      chunk={unit.chunks.at(-1)!.id}
+                      sprint={m === 0}
+                      question={unit.boss.interviewFollowUp.question}
+                      selector={{ kind: "boss" }}
+                    />
+                    <details key={unit.title}>
+                      <summary>Reveal sample answer</summary>
+                      <p>{unit.boss.interviewFollowUp.answer}</p>
+                    </details>
+                  </article>
+                )}
+              </>
+            ) : (
+              <>
+                <h1>{active.name}</h1>
+                {active.requires.length > 0 && (
+                  <div>
+                    Prerequisites{" "}
+                    {active.requires.map((id) => (
+                      <button
+                        className="link"
+                        key={id}
+                        onClick={() => jump(id)}
+                      >
+                        {chunks.find((c) => c.id === id)?.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <pre>{active.syntax}</pre>
+                <div className="risk">
+                  <strong>What Breaks in Production</strong>
+                  <p>{active.failureMode}</p>
+                </div>
+                <strong>Say It Out Loud</strong>
+                <p>{active.interview}</p>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Construct</th>
+                      <th>Exact Type / Role</th>
+                      <th>Engineering Purpose &amp; Consequence</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {active.tokens.map((t) => (
+                      <tr key={t.token}>
+                        <td>
+                          <code>{t.token}</code>
+                        </td>
+                        <td>{t.role}</td>
+                        <td>{t.why}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {defense && defense.length > 0 && (
+                  <InterviewDefense
+                    key={active.id}
+                    entries={defense}
+                    chunk={active.id}
+                    sprint={m === 0}
+                  />
+                )}
+                <h2>Stage 2 · Isolated Practice</h2>
+                {active.reps.map((rep, i) => (
+                  <Drill key={active.id + i} rep={rep} n={i + 1} />
+                ))}
+              </>
+            )}
+            <Practice
+              key={m + "-" + u + "-" + step}
+              chunk={(active ?? unit.chunks.at(-1)!).id}
+              boss={boss}
+              sprint={m === 0}
+              setSaved={setSaved}
+            />
+            {!boss ? (
+              <button onClick={() => go(m, u, step + 1)}>
+                Next · {unit.chunks[step + 1]?.name ?? "Unit Boss"} →
+              </button>
+            ) : (
+              track.units[u + 1] && (
+                <button onClick={() => go(m, u + 1)}>
+                  Next · {track.units[u + 1].title} →
+                </button>
+              )
+            )}
+          </div>
         </section>
       </main>
     </>

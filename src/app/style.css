@@ -407,3 +407,62 @@ aside > button + small {
 .learning-upcoming strong {
   color: #dbe3ee;
 }
+
+.dsa-lesson-view[hidden],
+nav[hidden] {
+  display: none;
+}
+.dsa-lanes,
+.dsa-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.dsa-lanes button,
+.dsa-switch button {
+  background: #161f2c;
+  color: #dbe3ee;
+  border: 1px solid #354357;
+}
+.dsa-lanes button[aria-pressed="true"],
+.dsa-switch button[aria-pressed="true"] {
+  color: var(--mint);
+  border-color: var(--mint);
+  background: #173333;
+}
+.dsa-ladder code {
+  overflow-wrap: anywhere;
+}
+.dsa-ladder pre {
+  max-width: 100%;
+}
+.dsa-ladder h3 {
+  font-weight: 650;
+}
+.dsa-ladder article h2 {
+  margin-top: 10px;
+}
+.dsa-label {
+  display: block;
+  margin-top: 12px;
+  font-weight: 600;
+}
+.dsa-label select,
+.dsa-label textarea {
+  display: block;
+  margin-top: 6px;
+}
+.dsa-lines {
+  list-style: decimal;
+  padding-left: 1.5rem;
+}
+.dsa-lines li {
+  margin: 0.65rem 0;
+}
+.dsa-lines span {
+  display: block;
+  font: inherit;
+  margin: 0;
+  color: #b1bfd2;
+}
