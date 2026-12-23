@@ -1,3 +1,4 @@
+import { sprintTeamWorkflow } from "../team-workflow";
 import { rewardFixture } from "../reward-test";
 import { lesson as l, unit } from "../build";
 import backend from "./backend";
@@ -357,4 +358,7 @@ export default [
     "Run the shown subprocess recovery test against a fresh Postgres test DB. Exit 99 after the writes and before commit, verify zero gold, unchanged cursor and pending job, then start a new process and verify 12 gold, one done row and no further work.",
     "Show a non-skipped verbose test run and record the exact command in the README.",
   ),
-];
+].map((entry) => {
+  const teamReview = sprintTeamWorkflow[entry.chunks.at(-1)?.id ?? ""];
+  return teamReview ? { ...entry, boss: { ...entry.boss, teamReview } } : entry;
+});

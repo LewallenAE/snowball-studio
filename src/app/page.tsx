@@ -5,6 +5,7 @@ import { PythonLadder, pythonFamilies } from "./python-ladder";
 import { LearningProgress } from "./learning-progress";
 import type { SavedProgress } from "../lib/levels";
 import { FollowUp } from "./follow-up";
+import { TeamReview } from "./team-review";
 import { useState } from "react";
 import { chunks, modules as baseModules } from "../content/tracks";
 import { withInterviewDefense } from "../content/defense";
@@ -239,6 +240,9 @@ export default function Review() {
                     <li key={c}>{c}</li>
                   ))}
                 </ul>
+                {unit.boss.teamReview && (
+                  <TeamReview key={unit.title} rep={unit.boss.teamReview} />
+                )}
                 {unit.boss.interviewFollowUp && (
                   <article>
                     <strong>Interview Follow-Up</strong>

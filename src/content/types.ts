@@ -19,9 +19,18 @@ export interface Chunk {
   reps: IsolatedTemplate[];
   allowed: string[];
 }
+export interface TeamReviewRep {
+  branch: string;
+  title: string;
+  evidence: string;
+  review: string;
+  response: string;
+  workedExample?: boolean;
+}
 export interface BossTicket {
   incident: string;
   criteria: string[];
+  teamReview?: TeamReviewRep;
   interviewFollowUp?: {
     question: string;
     answer: string;
