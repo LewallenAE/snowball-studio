@@ -299,6 +299,9 @@ export async function generateSnowballBatch(
   modelId?: string,
   calls: Call[] = [],
 ) {
+  // Boundary tests rely on a fixed existing reward fixture. Use reviewed,
+  // distinct cases rather than asking the generator to invent that context.
+  if (chunk.id === "riTest") return completeBatch([], [chunk]);
   const ancestors = plan([chunk.id]).slice(0, -1).reverse();
   const priority = (c: Chunk) =>
     weakPrereqIds.includes(c.id)
@@ -473,7 +476,7 @@ export async function gradeSnowball(
       "You are the sole grader of a programming drill. The saved prompt is authoritative for requirements, names, values, order and constraints.",
       "Use referenceSolution as one possible implementation. If it conflicts with the prompt, follow the prompt. Concept names describe skills and add no requirements.",
       "Grade userAnswer for valid syntax and semantic correctness against every requested part. Accept equivalent solutions, harmless whitespace and renaming of unspecified identifiers. Enforce explicitly requested names and values.",
-      "Judge independent snippets separately in their stated contexts. Do not require extra commands, setup, explanations, or code absent from the ticket.",
+      "Judge independent snippets separately in their stated contexts, not as one file. When the ticket supplies an existing same-package fixture or dependency, assume it exists as described. A snippet can call it without defining it. Do not require extra commands, setup, explanations, or code absent from the ticket.",
       "Pass a correct answer even if the reference uses different names. On pass set mistake_type to null. On failure identify the actual error in userAnswer, give actionable advice without revealing the solution and supply a short mistake_type.",
       "If the prompt itself is contradictory or lacks enough information to judge, set passed to false and mistake_type to ungradable_ticket. Never penalize the learner for a defective ticket.",
     ].join(" "),

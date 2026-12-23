@@ -13,6 +13,13 @@ export const batchSize = 5;
 // Root lessons have no earlier examples to combine. Vary the supplied data
 // only, never the syntax. Package tree also gets dedicated Bash variations.
 const variants: Record<string, string[][]> = {
+  riTest: [
+    ["BelowZero", "-1", "0"],
+    ["AtZero", "0", "0"],
+    ["BelowCap", "29", "58"],
+    ["AtCap", "30", "60"],
+    ["AboveCap", "45", "60"],
+  ],
   local: [
     ["coins", "12"],
     ["gems", "18"],

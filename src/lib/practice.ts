@@ -1,3 +1,4 @@
+import { clarifyRewardTestPrompt } from "../content/reward-test";
 import type { PoolClient } from "pg";
 import { PracticeError } from "./instructor";
 export const owner = "studio-owner";
@@ -10,7 +11,10 @@ export async function history(db: PoolClient, chunk: string) {
  where d.user_id=$1 and d.chunk_id=$2 order by d.created_at desc,d.id limit 50`,
     [owner, chunk],
   );
-  return rows;
+  return rows.map((row) => ({
+    ...row,
+    prompt: clarifyRewardTestPrompt(chunk, row.prompt),
+  }));
 }
 export async function save(
   db: PoolClient,
@@ -36,7 +40,10 @@ export async function getDrill(db: PoolClient, chunk: string, id: string) {
     [owner, chunk, id],
   );
   if (!d) throw new PracticeError("Drill unavailable.");
-  return d as { prompt: string; solution: string };
+  return {
+    prompt: clarifyRewardTestPrompt(chunk, d.prompt),
+    solution: d.solution as string,
+  };
 }
 export async function submitGraded(
   db: PoolClient,

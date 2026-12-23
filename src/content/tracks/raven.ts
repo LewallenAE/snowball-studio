@@ -1,3 +1,4 @@
+import { rewardFixture } from "../reward-test";
 import { lesson as l, unit } from "../build";
 import backend from "./backend";
 
@@ -53,7 +54,7 @@ export default [
         "Assert reward boundaries",
         "riReward",
         'import "testing"\n\nfunc Test@0(t *testing.T) {\n    if got := credits(@1); got != @2 {\n        t.Fatalf("got %d: want %d"\x2c got\x2c @2)\n    }\n}',
-        "With credits from the worked example, test case @0 at @1 minutes expecting @2.",
+        rewardFixture + " Test case @0 at @1 minutes expecting @2.",
         "AtCap,30,60|BelowZero,-1,0|AboveCap,45,60",
         "Place the test in a file ending in _test.go in the same package; run go test ./....",
         "testing.T~Test context~Reports assertion failures|t.Fatalf~Fatal assertion~Stops the failing test",
