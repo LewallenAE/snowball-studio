@@ -87,6 +87,10 @@ export function FollowUp({
         >
           {busy ? "Grading…" : "Grade interview answer"}
         </button>
+        <small className="mt-2 block text-center">
+          Uses the configured default AI model. Optional; does not change drill
+          progress.
+        </small>
         {feedback && (
           <p role="status">
             <strong>{feedback.passed ? "Passed" : "Retry"} · </strong>
@@ -95,10 +99,6 @@ export function FollowUp({
           </p>
         )}
         {error && <p role="alert">{error}</p>}
-        <small>
-          Uses the configured default AI model. Optional; does not change drill
-          progress.
-        </small>
       </details>
     </div>
   );

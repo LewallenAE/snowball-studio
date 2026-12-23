@@ -103,7 +103,10 @@ try {
   await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle" });
   const modules = page.locator("aside > button");
   assert.equal(await modules.count(), 7);
-  assert.match(await modules.first().innerText(), /Go Backend Sprint: Idle Engine/);
+  assert.match(
+    await modules.first().innerText(),
+    /Go Backend Sprint: Idle Engine/,
+  );
   await page.getByText("PROJECT SPRINT", { exact: true }).waitFor();
   await page.getByText("SKILL TRACKS", { exact: true }).waitFor();
   const heading = page.locator("h1");
@@ -139,6 +142,16 @@ try {
     .waitFor();
   const editorFollow = page.locator('textarea[aria-label^="Answer:"]');
   await page.getByText("Practice answer with AI", { exact: true }).click();
+  const modelNote = page.getByText(/Uses the configured default AI model/);
+  const noteLayout = await modelNote.evaluate((note) => {
+    const box = note.getBoundingClientRect();
+    const button = note.previousElementSibling.getBoundingClientRect();
+    return {
+      centered: getComputedStyle(note).textAlign === "center",
+      below: box.top > button.bottom,
+    };
+  });
+  assert.deepEqual(noteLayout, { centered: true, below: true });
   await editorFollow.fill("wrong");
   await page.getByRole("button", { name: "Grade interview answer" }).click();
   await page
