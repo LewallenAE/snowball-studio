@@ -972,5 +972,15 @@ export default {
         "How would you prevent a green job if the database integration tests were skipped?"
       ]
     }
-  ]
+  ],
+  httpRequestLog: [
+    {
+      construct: "http.Handler wrapping the existing mux",
+      mechanics: "The closure records the start time, passes the original request and writer to the next handler, and logs elapsed time after it returns. It can wrap a mux without changing its registrations.",
+      failureMode: "If you omit the call to next.ServeHTTP, the routes never run. Logging request bodies or credentials can expose sensitive data.",
+      misconception: "The elapsed time is time spent in the downstream handler, not when the client finished receiving the response.",
+      answer: "I wrap the existing mux at server.Handler instead of changing each endpoint. I leave the response untouched, call the next handler exactly once, and log only the method and duration.",
+      followUps: ["Where would you put logging if rejected authentication attempts should also be recorded?"],
+    },
+  ],
 } satisfies NonNullable<Unit["interviewDefense"]>;

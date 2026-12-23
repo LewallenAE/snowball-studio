@@ -107,9 +107,9 @@ try {
   await page.getByText("SKILL TRACKS", { exact: true }).waitFor();
   const heading = page.locator("h1");
   assert.equal(await page.locator("nav details").count(), 7);
-  assert.equal(await page.locator("nav details button").count(), 38);
+  assert.equal(await page.locator("nav details button").count(), 39);
   // A fresh learner can traverse every card and build ticket without completing AI drills.
-  for (let i = 0; i < 37; i++) {
+  for (let i = 0; i < 38; i++) {
     await page
       .locator("main > section > button")
       .filter({ hasText: "Next ·" })
@@ -187,7 +187,7 @@ try {
   await openFollow.getByText("Correct mechanism", { exact: false }).waitFor();
   await modules.filter({ hasText: "Go Backend" }).click();
   assert.equal(await page.locator("nav details").count(), 8);
-  assert.equal(await page.locator("nav details button").count(), 103);
+  assert.equal(await page.locator("nav details button").count(), 104);
   const defense = page.getByText("Under the Hood / Interview Defense", {
     exact: true,
   });
@@ -347,6 +347,7 @@ try {
       .filter({ hasText: "Next ·" });
     let lessons = 0,
       bosses = 0;
+    const httpLessons = new Set();
     for (let i = 0; i < (await modules.count()); i++) {
       await modules.nth(i).click();
       while (true) {
@@ -354,7 +355,53 @@ try {
           assert.equal(await defense.count(), 0);
           bosses++;
         } else {
-          assert.equal(await defense.count(), 1, await heading.innerText());
+          const name = await heading.innerText();
+          assert.equal(await defense.count(), 1, name);
+          if (name === "Exercise the real claim router with httptest") {
+            assert.match(
+              await page.locator("main pre").first().innerText(),
+              /newClaimMux\(newClaimHandler/,
+            );
+            assert.equal(
+              await page
+                .locator("main")
+                .getByRole("button", {
+                  name: "Serve a method-specific HTTP route",
+                  exact: true,
+                })
+                .count(),
+              1,
+            );
+            assert.equal(
+              await page
+                .locator("main")
+                .getByRole("button", {
+                  name: "Validate, bound and apply a claim",
+                  exact: true,
+                })
+                .count(),
+              1,
+            );
+            httpLessons.add(name);
+          } else if (
+            name === "Wrap the existing server mux with request logging"
+          ) {
+            assert.match(
+              await page.locator("main pre").first().innerText(),
+              /next\.ServeHTTP/,
+            );
+            assert.equal(
+              await page
+                .locator("main")
+                .getByRole("button", {
+                  name: "Explicit HTTP server",
+                  exact: true,
+                })
+                .count(),
+              1,
+            );
+            httpLessons.add(name);
+          }
           lessons++;
         }
         if ((await next.count()) === 0) break;
@@ -368,7 +415,8 @@ try {
         );
       }
     }
-    assert.equal(lessons, 365);
+    assert.equal(httpLessons.size, 2);
+    assert.equal(lessons, 367);
     assert.equal(bosses, 39);
     console.log(
       "Traversed",

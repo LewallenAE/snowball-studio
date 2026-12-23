@@ -220,4 +220,20 @@ export default {
       ],
     },
   ],
+  riHTTPTest: [
+    {
+      construct: "httptest.NewRequest + NewRecorder + real mux",
+      mechanics:
+        "The test calls the same mux factory as the listener. ServeHTTP matches the method and sets the id wildcard; the recorder captures the response and the fake checks which arguments reach the grant boundary.",
+      failureMode:
+        "Calling the handler directly skips routing and leaves PathValue empty. Using either returned 204 as proof of one payout can hide a duplicate database write.",
+      misconception:
+        "A fake grant is not a persistence test and the recorder does not enforce server socket timeouts.",
+      answer:
+        "I test method and path handling, validation and status codes in-process. The two valid requests must carry the same key to the grant function; the Postgres replay test separately proves that only one credit was committed.",
+      followUps: [
+        "Why do you expect two calls to the fake grant but only one credit in Postgres?",
+      ],
+    },
+  ],
 } satisfies NonNullable<Unit["interviewDefense"]>;

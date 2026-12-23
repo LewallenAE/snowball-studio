@@ -142,8 +142,8 @@ test("Interview defense covers the existing curriculum and preserves optional un
       track.units.flatMap((unit) => unit.chunks.map(({ id }) => id)),
     ),
   );
-  const expected = [31, 56, 38, 95, 55, 63, 27];
-  assert(Object.keys(interviewDefenseByLesson).length >= 356);
+  const expected = [32, 56, 38, 96, 55, 63, 27];
+  assert(Object.keys(interviewDefenseByLesson).length >= 358);
   for (const [id, entries] of Object.entries(interviewDefenseByLesson)) {
     assert(known.has(id), "Orphan defense entry: " + id);
     assert(entries?.length, "Empty defense entry: " + id);
