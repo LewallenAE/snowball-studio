@@ -1,6 +1,7 @@
 "use client";
 import { useReceipts } from "./usage";
 import { useState, useEffect } from "react";
+import type { SavedProgress } from "../lib/levels";
 type Drill = {
   id: string;
   prompt: string;
@@ -15,7 +16,7 @@ type Props = {
   chunk: string;
   boss: boolean;
   sprint: boolean;
-  setLocked: (ids: string[]) => void;
+  setSaved: (next: (previous: SavedProgress | null) => SavedProgress) => void;
 };
 type State = {
   drills: Drill[];
@@ -51,7 +52,7 @@ export default function Practice(props: Props) {
     </article>
   );
 }
-function Private({ chunk, boss, sprint, setLocked }: Props) {
+function Private({ chunk, boss, sprint, setSaved }: Props) {
   const { record, view } = useReceipts();
   const [state, set] = useState<State>({ drills: [], deficiencies: [] }),
     [id, pick] = useState(""),
@@ -112,7 +113,19 @@ function Private({ chunk, boss, sprint, setLocked }: Props) {
         return;
       }
       set(r);
-      setLocked(r.locked);
+      const { locked, qualifiedBosses } = r as SavedProgress;
+      if (Array.isArray(locked) && Array.isArray(qualifiedBosses)) {
+        // Both achievements are additive. A slow earlier request must not undo them.
+        setSaved((previous) => ({
+          locked: [...new Set([...(previous?.locked ?? []), ...locked])],
+          qualifiedBosses: [
+            ...new Set([
+              ...(previous?.qualifiedBosses ?? []),
+              ...qualifiedBosses,
+            ]),
+          ],
+        }));
+      }
       if (action === "state" || action === "generate_batch") {
         load(r.drills.find((d: Drill) => d.passed == null) ?? r.drills[0]);
       }

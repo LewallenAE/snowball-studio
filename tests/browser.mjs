@@ -82,6 +82,7 @@ try {
         ...(action === "submit" ? { passed: true, advice: "Correct" } : {}),
         progress: null,
         locked: action === "lock_in" ? ["tree"] : [],
+        qualifiedBosses: [],
         deficiencies: [],
         models: ["test"],
         bossAssessment:
@@ -108,6 +109,21 @@ try {
   const heading = page.locator("h1");
   assert.equal(await page.locator("nav details").count(), 7);
   assert.equal(await page.locator("nav details button").count(), 39);
+  const progressPanel = page.getByRole("region", {
+    name: "Progress and levels",
+  });
+  const sprintBar = progressPanel.getByRole("progressbar", {
+    name: "Raven Idle Express progress",
+  });
+  await sprintBar.waitFor();
+  assert.equal(await sprintBar.getAttribute("value"), "0");
+  assert.equal(await sprintBar.getAttribute("max"), "39");
+  await progressPanel.getByText("All levels and how to earn them").click();
+  await progressPanel
+    .getByRole("progressbar", { name: "Python & DSA progress" })
+    .waitFor();
+  await progressPanel.getByText("All levels and how to earn them").click();
+
   // A fresh learner can traverse every card and build ticket without completing AI drills.
   for (let i = 0; i < 38; i++) {
     await page

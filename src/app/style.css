@@ -336,3 +336,74 @@ aside > small {
 aside > button + small {
   margin-top: 22px;
 }
+
+.learning-progress {
+  margin: 0 0 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #101722;
+  overflow-wrap: anywhere;
+}
+.learning-bar-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.learning-bar {
+  margin-top: 10px;
+}
+.learning-bar progress {
+  display: block;
+  inline-size: 100%;
+  block-size: 8px;
+  margin-block-start: 6px;
+  border: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #28323f;
+  color: var(--mint);
+}
+.learning-bar progress::-webkit-progress-bar {
+  background: #28323f;
+}
+.learning-bar progress::-webkit-progress-value {
+  background: var(--mint);
+}
+.learning-bar progress::-moz-progress-bar {
+  background: var(--mint);
+}
+.learning-progress p,
+.learning-milestones {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.learning-milestones {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+.learning-milestones li {
+  border-left: 2px solid var(--mint);
+  padding: 3px 9px;
+}
+.learning-milestones strong {
+  display: block;
+  color: var(--mint);
+}
+.learning-progress summary {
+  width: fit-content;
+  margin-top: 8px;
+}
+.learning-upcoming {
+  margin-top: 12px;
+}
+.learning-upcoming li {
+  border-color: var(--line);
+}
+.learning-upcoming strong {
+  color: #dbe3ee;
+}

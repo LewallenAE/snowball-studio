@@ -172,6 +172,13 @@ export async function chunkState(
       [owner],
     )
   ).rows.map((r) => r.chunk_id);
+  // Once a boss qualifies, later practice attempts do not erase the achievement.
+  const qualifiedBosses = (
+    await db.query<{ subject: string }>(
+      "select distinct subject from studio.assessments where user_id=$1 and kind='boss' and qualified is true",
+      [owner],
+    )
+  ).rows.map((r) => r.subject);
   const deficiencies = (
     await db.query(
       `select d.mistake_type,d.status,(select advice from studio.recommendations r where r.user_id=d.user_id and r.deficiency_id=d.id order by created_at desc limit 1) advice from studio.deficiencies d where user_id=$1 and chunk_id=$2 and status<>'resolved'`,
@@ -186,5 +193,5 @@ export async function chunkState(
         )
       ).rows[0] ?? null)
     : null;
-  return { drills, progress, locked, deficiencies, bossAssessment };
+  return { drills, progress, locked, qualifiedBosses, deficiencies, bossAssessment };
 }

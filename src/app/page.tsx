@@ -1,5 +1,7 @@
 "use client";
 import Practice from "./practice";
+import { LearningProgress } from "./learning-progress";
+import type { SavedProgress } from "../lib/levels";
 import { FollowUp } from "./follow-up";
 import { useState } from "react";
 import { chunks, modules as baseModules } from "../content/tracks";
@@ -97,7 +99,8 @@ export default function Review() {
   const [m, setModule] = useState(0),
     [u, setUnit] = useState(0),
     [step, setStep] = useState(0),
-    [locked, setLocked] = useState<string[]>([]);
+    [saved, setSaved] = useState<SavedProgress | null>(null);
+  const locked = saved?.locked ?? [];
   const track = modules[m],
     unit = track.units[u],
     active = unit.chunks[step],
@@ -186,6 +189,11 @@ export default function Review() {
           </nav>
         </aside>
         <section>
+          <LearningProgress
+            tracks={baseModules}
+            selected={track.id}
+            saved={saved}
+          />
           <small>
             {unit.title} ·{" "}
             {boss ? "STAGE 4" : step + 1 + " / " + unit.chunks.length}
@@ -275,7 +283,7 @@ export default function Review() {
             chunk={(active ?? unit.chunks.at(-1)!).id}
             boss={boss}
             sprint={m === 0}
-            setLocked={setLocked}
+            setSaved={setSaved}
           />
           {!boss ? (
             <button onClick={() => go(m, u, step + 1)}>
