@@ -47,7 +47,7 @@ try {
   await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle" });
   const panel = page.getByRole("region", { name: "Progress and levels" });
   const bar = panel.getByRole("progressbar", {
-    name: "Raven Idle Express progress",
+    name: "Go Backend Sprint: Idle Engine progress",
   });
   const earned = panel.getByRole("list", { name: "Competency milestones" });
   await bar.waitFor();
@@ -58,6 +58,7 @@ try {
     .getByText("Backend Interview Toolkit", { exact: true })
     .waitFor();
   assert.equal(await bar.getAttribute("value"), "39");
+  await earned.getByText("Go Backend Sprint Complete", { exact: true }).waitFor();
   assert.equal(
     await earned
       .getByText("Go Backend Portfolio Ready", { exact: true })

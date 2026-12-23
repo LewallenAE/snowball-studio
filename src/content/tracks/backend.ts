@@ -1075,7 +1075,7 @@ export default [
         "CREATE TABLE leased_reward_jobs (\n  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  player_id bigint NOT NULL REFERENCES players(id),\n  amount bigint NOT NULL CHECK (amount > 0),\n  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'running', 'done')),\n  attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),\n  lease_id uuid,\n  lease_expires_at timestamptz,\n  CHECK ((status = 'running') = (lease_id IS NOT NULL)),\n  CHECK ((status = 'running') = (lease_expires_at IS NOT NULL))\n);\nCREATE TABLE lease_reward_ledger (\n  payout_key text PRIMARY KEY,\n  player_id bigint NOT NULL REFERENCES players(id),\n  amount bigint NOT NULL CHECK (amount > 0)\n);\nINSERT INTO leased_reward_jobs (player_id, amount) VALUES (@0, @1) RETURNING id;",
         "Define the queue and payout ledger, then enqueue trusted player @0 and amount @1. The player already exists.",
         "901,12|902,15|903,18",
-        "An example in a dedicated fixture database uses players(id bigint PRIMARY KEY, gold bigint NOT NULL). The amount comes from trusted application logic; it is not an HTTP input. Keep this ledger separate from the Raven sprint's claim ledger.",
+        "An example in a dedicated fixture database uses players(id bigint PRIMARY KEY, gold bigint NOT NULL). The amount comes from trusted application logic; it is not an HTTP input. Keep this ledger separate from the Idle Engine sprint's claim ledger.",
         "status~Durable state~Separates queued and completed work from leased work|lease_id~Per-attempt token~Distinguishes workers across expiry and reclaim|payout_key~Unique ledger key~Deduplicates one immutable job across attempts",
         "Using the lease token as payout key pays again after a new worker reclaims the job.",
       ),
@@ -1125,7 +1125,7 @@ export default [
       ),
     ],
     {
-      incident: "Production follow-on to Raven Idle Express 07: a worker exits after committing payout but before acknowledging the job. Keep the lease claim, payout and acknowledgment separate and make each retry boundary explicit.",
+      incident: "Production follow-on to Unit 07 of Go Backend Sprint: Idle Engine: a worker exits after committing payout but before acknowledging the job. Keep the lease claim, payout and acknowledgment separate and make each retry boundary explicit.",
       interviewFollowUp: {
         question: "Why do you need both a stable payout key and a fresh lease token, and what changes for an external Stripe or email call?",
         answer: "The job-derived key job:<id> stays identical across attempts, so the unique ledger insert and gold increment can commit only once; a fresh lease token instead identifies the current attempt and fences stale acknowledgments. The claim commits before execution and completion checks the token and live deadline, so a crash after payout leaves a recoverable job without duplicating the balance. Postgres cannot roll back Stripe or email, so I persist an outbox intent where appropriate and require downstream idempotency using a stable key (or reconciliation if the service has no deduplication support).",

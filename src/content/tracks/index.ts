@@ -50,7 +50,7 @@ export function plan(ids: string[], catalog = chunks) {
   return [...ordered.values()];
 }
 export const modules = [
-  { id: 0, title: "Raven Idle Express", units: milestones },
+  { id: 0, title: "Go Backend Sprint: Idle Engine", units: milestones },
   tracks[0],
   tracks[1],
   tracks[2],

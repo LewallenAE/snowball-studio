@@ -32,7 +32,7 @@ export function learningLevels(tracks: readonly Track[], saved: SavedProgress) {
   // Use the existing track IDs, not their display order.
   const roadmap = [
     {
-      title: "RavenIdle Portfolio Ready",
+      title: "Go Backend Sprint Complete",
       description:
         "You built the claim API, tested safe retries, and proved worker recovery. Next: rebuild it cold and defend a changed requirement.",
       requires: [0],
@@ -40,13 +40,13 @@ export function learningLevels(tracks: readonly Track[], saved: SavedProgress) {
     {
       title: "Backend Interview Toolkit",
       description:
-        "Raven Idle Express + Python & DSA. You have a backend project story and Python coding patterns to practice in timed mocks.",
+        "Go Backend Sprint: Idle Engine + Python & DSA. You have a backend project story and Python coding patterns to practice in timed mocks.",
       requires: [0, 4],
     },
     {
       title: "Go Backend Portfolio Ready",
       description:
-        "Raven Idle Express + Go Backend. You have a project and deeper reps in API design, Postgres, transactions, and worker recovery.",
+        "Go Backend Sprint: Idle Engine + Go Backend. You have a project and deeper reps in API design, Postgres, transactions, and worker recovery.",
       requires: [0, 3],
     },
     {

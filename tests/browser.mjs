@@ -103,7 +103,7 @@ try {
   await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle" });
   const modules = page.locator("aside > button");
   assert.equal(await modules.count(), 7);
-  assert.match(await modules.first().innerText(), /Raven Idle Express/);
+  assert.match(await modules.first().innerText(), /Go Backend Sprint: Idle Engine/);
   await page.getByText("PROJECT SPRINT", { exact: true }).waitFor();
   await page.getByText("SKILL TRACKS", { exact: true }).waitFor();
   const heading = page.locator("h1");
@@ -113,7 +113,7 @@ try {
     name: "Progress and levels",
   });
   const sprintBar = progressPanel.getByRole("progressbar", {
-    name: "Raven Idle Express progress",
+    name: "Go Backend Sprint: Idle Engine progress",
   });
   await sprintBar.waitFor();
   assert.equal(await sprintBar.getAttribute("value"), "0");

@@ -39,11 +39,11 @@ test("Python and Go paths earn distinct competency milestones in any order", () 
   const names = (...ids: number[]) =>
     learningLevels(modules, complete(...ids)).milestones.map((m) => m.title);
   assert.deepEqual(names(0, 4), [
-    "RavenIdle Portfolio Ready",
+    "Go Backend Sprint Complete",
     "Backend Interview Toolkit",
   ]);
   assert.deepEqual(names(3, 0), [
-    "RavenIdle Portfolio Ready",
+    "Go Backend Sprint Complete",
     "Go Backend Portfolio Ready",
   ]);
   assert(!names(0, 3, 4).includes("Motherfucking Wizard"));
