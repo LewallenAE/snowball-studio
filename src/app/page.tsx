@@ -1,5 +1,6 @@
 "use client";
 import Practice from "./practice";
+import { AskMentor } from "./ask-mentor";
 import { PythonLadder } from "./python-ladder";
 import { LearningProgress } from "./learning-progress";
 import type { SavedProgress } from "../lib/levels";
@@ -249,7 +250,18 @@ export default function Review() {
             </small>
             {boss ? (
               <>
-                <h1>Unit Boss</h1>
+                <div className="mentor-heading">
+                  <h1>Unit Boss</h1>
+                  <AskMentor
+                    key={track.id + ":boss:" + u}
+                    title={unit.title}
+                    target={{
+                      kind: "boss",
+                      track: track.id,
+                      chunk: unit.chunks.at(-1)!.id,
+                    }}
+                  />
+                </div>
                 <p>{unit.boss.incident}</p>
                 <ul>
                   {unit.boss.criteria.map((c) => (
@@ -275,7 +287,18 @@ export default function Review() {
               </>
             ) : (
               <>
-                <h1>{active.name}</h1>
+                <div className="mentor-heading">
+                  <h1>{active.name}</h1>
+                  <AskMentor
+                    key={track.id + ":" + active.id}
+                    title={active.name}
+                    target={{
+                      kind: "lesson",
+                      track: track.id,
+                      chunk: active.id,
+                    }}
+                  />
+                </div>
                 {active.requires.length > 0 && (
                   <div>
                     Prerequisites{" "}

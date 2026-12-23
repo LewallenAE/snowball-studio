@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AskMentor } from "./ask-mentor";
 import {
   ranks,
   twoSum,
@@ -16,13 +17,23 @@ const families = [
 function Walkthrough({
   rung,
   onLesson,
+  family,
+  level,
 }: {
   rung: Rung;
+  family: number;
+  level: number;
   onLesson: (id: string) => void;
 }) {
   return (
     <>
-      <h2>{rung.title}</h2>
+      <div className="mentor-heading">
+        <h2>{rung.title}</h2>
+        <AskMentor
+          title={rung.title}
+          target={{ kind: "problem", family, level }}
+        />
+      </div>
       <p>{rung.prompt}</p>
       <p>
         <code>{rung.example}</code>
@@ -131,7 +142,12 @@ export function PythonLadder({
       </div>
       <article key={family + "-" + level}>
         <small>{ranks[level].toUpperCase()}</small>
-        <Walkthrough rung={current.rungs[level]} onLesson={onLesson} />
+        <Walkthrough
+          rung={current.rungs[level]}
+          onLesson={onLesson}
+          family={family}
+          level={level}
+        />
       </article>
       {level + 1 < current.rungs.length && (
         <button type="button" onClick={() => setLevel(level + 1)}>
