@@ -201,7 +201,7 @@ try {
     .getByRole("button", { name: "Grade interview answer" })
     .click();
   await openFollow.getByText("Correct mechanism", { exact: false }).waitFor();
-  await modules.filter({ hasText: "Go Backend" }).click();
+  await modules.filter({ hasText: /Go Backend$/ }).click();
   assert.equal(await page.locator("nav details").count(), 8);
   assert.equal(await page.locator("nav details button").count(), 104);
   const defense = page.getByText("Under the Hood / Interview Defense", {
