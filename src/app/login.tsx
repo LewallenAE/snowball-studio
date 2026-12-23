@@ -1,14 +1,36 @@
 "use client";
 import { createAuthClient } from "@neon/auth/next";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 export const client = createAuthClient();
+const pendingEmailKey = "snowball-studio:pending-sign-in-email";
+
+function readPendingEmail() {
+  try {
+    return sessionStorage.getItem(pendingEmailKey) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function savePendingEmail(email: string) {
+  try {
+    if (email) sessionStorage.setItem(pendingEmailKey, email);
+    else sessionStorage.removeItem(pendingEmailKey);
+  } catch {
+    // Tab switching still works if browser storage is disabled.
+  }
+}
+
 export function AccountHeader({ allowSignup }: { allowSignup: boolean }) {
   const session = client.useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const menu = useRef<HTMLDetailsElement>(null);
   const email = session.data?.user.email;
-  if (session.isPending)
-    return <small className="account-header">Checking sign-in…</small>;
+  useEffect(() => {
+    if (!email && menu.current && readPendingEmail()) menu.current.open = true;
+  }, [email]);
+  // Don't unmount the code form while the auth client refreshes its session.
   if (email)
     return (
       <div className="account-header">
@@ -38,7 +60,7 @@ export function AccountHeader({ allowSignup }: { allowSignup: boolean }) {
       </div>
     );
   return (
-    <details className="account-header account-menu">
+    <details ref={menu} className="account-header account-menu">
       <summary>{allowSignup ? "Sign in / Create account" : "Sign in"}</summary>
       <div className="account-popover">
         <p>
@@ -58,6 +80,13 @@ export function Login() {
     [sent, stage] = useState(false),
     [busy, wait] = useState(false),
     [message, show] = useState("");
+  useEffect(() => {
+    const pendingEmail = readPendingEmail();
+    if (pendingEmail) {
+      identify(pendingEmail);
+      stage(true);
+    }
+  }, []);
   return (
     <form
       onSubmit={async (e) => {
@@ -72,7 +101,10 @@ export function Login() {
               otp: otp.trim(),
             });
             if (result.error) show("Check your code or request a new one.");
-            else window.location.reload();
+            else {
+              savePendingEmail("");
+              window.location.reload();
+            }
           } else {
             const result = await client.emailOtp.sendVerificationOtp({
               email: address,
@@ -82,7 +114,11 @@ export function Login() {
               show(
                 "Could not send a code. Check the address or try again shortly.",
               );
-            else stage(true);
+            else {
+              savePendingEmail(address);
+              identify(address);
+              stage(true);
+            }
           }
         } catch {
           show("Sign-in unavailable. Please try again.");
@@ -124,6 +160,7 @@ export function Login() {
             type="button"
             className="link"
             onClick={() => {
+              savePendingEmail("");
               stage(false);
               code("");
               show("");

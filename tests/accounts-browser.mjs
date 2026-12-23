@@ -6,17 +6,22 @@ const browser = await chromium.launch({
 });
 try {
   for (const width of [1280, 360]) {
-    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    const context = await browser.newContext({
+      viewport: { width, height: 800 },
+    });
+    const page = await context.newPage();
     page.setDefaultTimeout(10000);
     const email = "first-learner@example.test";
     const failures = [];
     let active = null;
+    let sends = 0;
     let locked = [];
     page.on("pageerror", (e) => failures.push(e.message));
     await page.route("**/api/auth/**", (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith("/get-session")) return route.fulfill({ json: active });
       if (path.endsWith("/send-verification-otp")) {
+        sends++;
         assert.deepEqual(route.request().postDataJSON(), {
           email,
           type: "sign-in",
@@ -75,9 +80,32 @@ try {
       true,
     );
     await header.getByRole("button", { name: "Email me a code" }).click();
-    await header
-      .getByRole("textbox", { name: /Enter the code/ })
-      .fill("123456");
+    const codeInput = header.getByRole("textbox", { name: /Enter the code/ });
+    await codeInput.fill("123");
+    const inbox = await context.newPage();
+    await inbox.goto("about:blank");
+    await inbox.bringToFront();
+    // Advance past the auth client's focus-refetch cooldown without sleeping.
+    await page.clock.setFixedTime(new Date(Date.now() + 10_000));
+    const refreshed = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith("/get-session"),
+    );
+    await page.bringToFront();
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("focus"));
+    });
+    assert.ok((await refreshed).ok());
+    await codeInput.waitFor();
+    assert.equal(await codeInput.inputValue(), "123");
+    await inbox.close();
+
+    // A tab discarded by the browser may reload when the learner switches back.
+    await page.reload({ waitUntil: "networkidle" });
+    await codeInput.waitFor();
+    assert.equal(await codeInput.inputValue(), "");
+    await codeInput.fill("123456");
+    assert.equal(sends, 1, "Returning to the form must not send another code");
     await header.getByRole("button", { name: "Sign in", exact: true }).click();
     await header.getByText(email, { exact: true }).waitFor();
     await page.getByText(/Your progress is private to your account/).waitFor();
@@ -94,11 +122,18 @@ try {
     await header
       .getByText("Sign in / Create account", { exact: true })
       .waitFor();
+    assert.equal(await codeInput.count(), 0);
+    assert.equal(
+      await page.evaluate(() =>
+        sessionStorage.getItem("snowball-studio:pending-sign-in-email"),
+      ),
+      null,
+    );
     assert.deepEqual(failures, []);
-    await page.close();
+    await context.close();
   }
   console.log(
-    "Header signup, verification, saved guest progress and sign-out passed with fixtures at desktop and mobile widths.",
+    "Signup survived tab switching and reload without a second email. Verification, saved progress and sign-out passed at desktop and mobile widths.",
   );
 } finally {
   await browser.close();
