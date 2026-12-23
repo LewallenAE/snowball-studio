@@ -21,11 +21,13 @@ export type Rung = {
   cost: string;
   trap: string;
   checks: readonly string[];
+  anyPair?: boolean;
 };
 
 export const twoSum: readonly Rung[] = [
   {
     title: "Two Sum · brute force",
+    anyPair: true,
     prompt:
       "Given an unsorted list of integers and a target, return any two distinct zero-based indices whose values add to target. Return [] if no pair exists.",
     example: "solve([3, 2, 4], 6) → [1, 2]",
@@ -66,6 +68,7 @@ export const twoSum: readonly Rung[] = [
   },
   {
     title: "Two Sum · one pass",
+    anyPair: true,
     prompt:
       "Same inputs and outputs. Solve it in one pass, without sorting or scanning the remaining list for every item.",
     example: "solve([2, 7, 11, 15], 9) → [0, 1]",
@@ -158,6 +161,7 @@ export const twoSum: readonly Rung[] = [
   },
   {
     title: "Two Sum · sorted, constant space",
+    anyPair: true,
     prompt:
       "Given a list sorted in nondecreasing order, return any two distinct zero-based indices adding to target, or []. Use constant extra space.",
     example: "solve([1, 3, 6, 8], 9) → [0, 3]",

@@ -592,3 +592,31 @@ nav[hidden] {
   flex-basis: 100%;
   letter-spacing: 0;
 }
+
+.python-checker textarea {
+  min-height: 160px;
+  tab-size: 4;
+  margin-bottom: 8px;
+}
+.python-run-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.python-run-results {
+  padding: 0 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 10px 0;
+}
+.python-run-results > p:first-child {
+  font-weight: 650;
+  color: var(--mint);
+}
+.python-run-case {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.python-run-case p {
+  margin: 4px 0 8px;
+}

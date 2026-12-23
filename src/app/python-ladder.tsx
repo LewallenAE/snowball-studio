@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PythonChecker } from "./python-checker";
 import {
   ranks,
   twoSum,
@@ -37,13 +38,7 @@ function Walkthrough({
           </li>
         ))}
       </ul>
-      <label className="dsa-label">
-        Try it first <small>(scratchpad, not graded or saved)</small>
-        <textarea
-          spellCheck={false}
-          placeholder="Write your approach or try the Python here…"
-        />
-      </label>
+      <PythonChecker checks={rung.checks} anyPair={rung.anyPair} />
       <details>
         <summary>Hint · what changed?</summary>
         <p>{rung.change}</p>
@@ -74,10 +69,6 @@ function Walkthrough({
         <p>
           <strong>Common trap:</strong> {rung.trap}
         </p>
-      </details>
-      <details>
-        <summary>Check your solution · test cases</summary>
-        <pre>{rung.checks.join("\n")}</pre>
       </details>
     </>
   );
