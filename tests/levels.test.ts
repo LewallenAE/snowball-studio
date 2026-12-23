@@ -63,7 +63,7 @@ test("practice state restores qualified bosses without leaking another learner's
     );
     await pg.exec("set studio.uid='studio-owner'");
     const db = pg as unknown as PoolClient;
-    await lockIn(db, "riMain");
+    await lockIn(db, "studio-owner", "riMain");
     const report = (qualified: boolean) => ({
       qualified,
       summary: "test",
@@ -71,6 +71,7 @@ test("practice state restores qualified bosses without leaking another learner's
     });
     await recordBoss(
       db,
+      "studio-owner",
       "riMain",
       "Completed boss",
       "code",
@@ -79,6 +80,7 @@ test("practice state restores qualified bosses without leaking another learner's
     );
     await recordBoss(
       db,
+      "studio-owner",
       "riMain",
       "Completed boss",
       "code",
@@ -87,6 +89,7 @@ test("practice state restores qualified bosses without leaking another learner's
     );
     await recordBoss(
       db,
+      "studio-owner",
       "riMain",
       "Completed boss",
       "code",
@@ -95,13 +98,14 @@ test("practice state restores qualified bosses without leaking another learner's
     );
     await recordBoss(
       db,
+      "studio-owner",
       "riMain",
       "Unqualified boss",
       "code",
       "output",
       report(false),
     );
-    const saved = await chunkState(db, "riMain");
+    const saved = await chunkState(db, "studio-owner", "riMain");
     assert.deepEqual(saved.qualifiedBosses, ["Completed boss"]);
     assert.deepEqual(saved.locked, ["riMain"]);
   } finally {

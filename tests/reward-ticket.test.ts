@@ -39,8 +39,8 @@ test("saved tokens / credits drill carries the same fixture on display and gradi
   const db = {
     query: async () => ({ rows: [{ prompt: legacy, solution: reference }] }),
   } as unknown as PoolClient;
-  const [display] = await history(db, boundary.id);
-  const saved = await getDrill(db, boundary.id, "example-id");
+  const [display] = await history(db, "studio-owner", boundary.id);
+  const saved = await getDrill(db, "studio-owner", boundary.id, "example-id");
   assert.equal(display.prompt, saved.prompt);
   assert.ok(saved.prompt.includes(rewardFixture));
   assert.match(saved.prompt, /Write tokens:.*cap minutes at 60/);

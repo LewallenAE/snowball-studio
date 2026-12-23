@@ -1,7 +1,8 @@
 import type { Call } from "../../../lib/cost";
 import { resolveFollowUp } from "../../../lib/follow-ups";
 import { profiles } from "../../../lib/providers";
-import { auth, allowed } from "../../../lib/auth";
+import { auth } from "../../../lib/auth";
+import { learnerAccount } from "../../../lib/accounts";
 import {
   chunks,
   express,
@@ -29,7 +30,6 @@ import {
   recordExplanation,
   recordBoss,
   getDrill,
-  owner,
 } from "../../../lib/practice";
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -45,11 +45,15 @@ export async function POST(req: Request) {
   if (req.headers.get("origin") !== new URL(req.url).origin)
     return reply({ error: "Invalid origin." }, 403);
   const session = await auth().getSession();
-  if (!session.data?.user.emailVerified || !allowed(session.data.user.email))
-    return reply({ error: "Sign in with your verified owner email." }, 401);
+  const account = learnerAccount(session.data?.user);
+  if (!account) return reply({ error: "Sign in with a verified email." }, 401);
+  const { subject, canUseAI } = account;
   const body = await req.json().catch(() => null);
   if (body?.action === "models")
-    return reply({ models: profiles().map((p) => p.id) });
+    return reply({
+      models: canUseAI ? profiles().map((p) => p.id) : [],
+      canUseAI,
+    });
   const catalog = body?.sprint === true ? express : chunks;
   const units =
     body?.sprint === true ? milestones : tracks.flatMap((t) => t.units);
@@ -72,6 +76,14 @@ export async function POST(req: Request) {
   )
     return reply({ error: "Invalid request." }, 400);
   const { action, id, model, answer, code, terminalOutput, explanation } = body;
+  if (!canUseAI && !["history", "state", "lock_in"].includes(action))
+    return reply(
+      {
+        error:
+          "Hosted AI practice is reserved for the studio owner. The lessons and local checks are available to everyone.",
+      },
+      403,
+    );
   const valid = (v: unknown, n: number) =>
     typeof v === "string" && v.trim() && v.length <= n;
   if (
@@ -104,7 +116,7 @@ export async function POST(req: Request) {
     const prereqs = plan([cid], catalog).slice(0, -1);
     if (action === "history")
       return reply({
-        drills: await withStudent(owner, (db) => history(db, cid)),
+        drills: await withStudent(subject, (db) => history(db, subject, cid)),
       });
     let result = {};
     let fallback = false;
@@ -115,9 +127,10 @@ export async function POST(req: Request) {
           : await generateSnowballBatch(
               chunk,
               prereqs,
-              await withStudent(owner, (db) =>
+              await withStudent(subject, (db) =>
                 weakPrereqs(
                   db,
+                  subject,
                   prereqs.map((c) => c.id),
                 ),
               ),
@@ -125,9 +138,11 @@ export async function POST(req: Request) {
               calls,
             );
       fallback = drills.some((d) => d.fallback);
-      await withStudent(owner, (db) => saveBatch(db, cid, drills));
+      await withStudent(subject, (db) => saveBatch(db, subject, cid, drills));
     } else if (action === "submit") {
-      const d = await withStudent(owner, (db) => getDrill(db, cid, id));
+      const d = await withStudent(subject, (db) =>
+        getDrill(db, subject, cid, id),
+      );
       const scope = [
         chunk,
         ...prereqs.filter((c) => d.prompt.includes(c.name)),
@@ -140,15 +155,15 @@ export async function POST(req: Request) {
         model,
         calls,
       );
-      result = await withStudent(owner, (db) =>
-        submitGraded(db, cid, id, answer, g),
+      result = await withStudent(subject, (db) =>
+        submitGraded(db, subject, cid, id, answer, g),
       );
     } else if (action === "lock_in")
-      await withStudent(owner, (db) => lockIn(db, cid));
+      await withStudent(subject, (db) => lockIn(db, subject, cid));
     else if (action === "explain") {
       const g = await gradeExplanation(chunk, explanation, model, calls);
-      result = await withStudent(owner, (db) =>
-        recordExplanation(db, cid, explanation, g),
+      result = await withStudent(subject, (db) =>
+        recordExplanation(db, subject, cid, explanation, g),
       );
     } else if (action === "boss") {
       const report = await verifyBoss(
@@ -163,15 +178,18 @@ export async function POST(req: Request) {
         model,
         calls,
       );
-      await withStudent(owner, (db) =>
-        recordBoss(db, cid, unit.title, code, terminalOutput, report),
+      await withStudent(subject, (db) =>
+        recordBoss(db, subject, cid, unit.title, code, terminalOutput, report),
       );
     }
     return reply({
       calls,
       fallback,
+      canUseAI,
       ...result,
-      ...(await withStudent(owner, (db) => chunkState(db, cid, unit.title))),
+      ...(await withStudent(subject, (db) =>
+        chunkState(db, subject, cid, unit.title),
+      )),
     });
   } catch (e) {
     if (e instanceof PracticeError)

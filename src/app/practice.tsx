@@ -11,7 +11,7 @@ type Drill = {
   feedback?: { advice: string; graded_by?: string };
   answer?: string;
 };
-import { client, Login } from "./login";
+import { client } from "./login";
 type Props = {
   chunk: string;
   boss: boolean;
@@ -20,6 +20,7 @@ type Props = {
 };
 type State = {
   drills: Drill[];
+  canUseAI?: boolean;
   progress?: {
     locked_in: boolean;
     reps_completed: number;
@@ -47,7 +48,7 @@ export default function Practice(props: Props) {
       ) : session.data ? (
         <Private {...props} />
       ) : (
-        <Login />
+        <p>Sign in or create an account in the header to save your progress.</p>
       )}
     </article>
   );
@@ -74,6 +75,7 @@ function Private({ chunk, boss, sprint, setSaved }: Props) {
     ),
     p = state.progress,
     report = state.bossAssessment?.report;
+  const canUseAI = state.canUseAI !== false;
   function load(d?: Drill) {
     if (id && id === d?.id) return;
     if (id) saveDrafts((old) => ({ ...old, [id]: answer }));
@@ -131,7 +133,7 @@ function Private({ chunk, boss, sprint, setSaved }: Props) {
       }
       if (action === "explain" && r.advice)
         show((r.passed ? "Passed · " : "Retry · ") + r.advice);
-      if (action === "state" && !boss) {
+      if (action === "state" && !boss && r.canUseAI !== false) {
         const m = await fetch("/api/practice", {
           method: "POST",
           signal,
@@ -152,17 +154,29 @@ function Private({ chunk, boss, sprint, setSaved }: Props) {
     run("state", ctrl.signal);
     return () => ctrl.abort();
   }, [chunk]);
+  if (!canUseAI)
+    return (
+      <>
+        <p>
+          {boss
+            ? "Use the checklist above to review your work. Hosted AI boss grading is only available to the studio owner."
+            : "Your progress is private to your account. Use the syntax checks above or run Python in the DSA ladder. Hosted AI grading is only available to the studio owner."}
+        </p>
+        {p?.locked_in && <p>✓ Locked in · Saved to your account</p>}
+        {!boss && (
+          <button
+            className="link"
+            onClick={() => run("lock_in")}
+            disabled={busy || p?.locked_in}
+          >
+            Lock In Concept
+          </button>
+        )}
+        <output aria-live="polite">{busy ? "Working…" : message}</output>
+      </>
+    );
   return (
     <>
-      <button
-        className="link"
-        onClick={async () => {
-          await client.signOut();
-          location.reload();
-        }}
-      >
-        Sign out
-      </button>
       {view}
       <fieldset disabled={busy}>
         {boss ? (

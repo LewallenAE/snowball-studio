@@ -2,6 +2,56 @@
 import { createAuthClient } from "@neon/auth/next";
 import { useState } from "react";
 export const client = createAuthClient();
+export function AccountHeader({ allowSignup }: { allowSignup: boolean }) {
+  const session = client.useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const email = session.data?.user.email;
+  if (session.isPending)
+    return <small className="account-header">Checking sign-in…</small>;
+  if (email)
+    return (
+      <div className="account-header">
+        <small className="account-email" title={email}>
+          {email}
+        </small>
+        <button
+          className="link"
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              const result = await client.signOut();
+              if (result.error) throw Error("Unable to sign out");
+              window.location.reload();
+            } catch {
+              setError("Could not sign out. Try again.");
+              setBusy(false);
+            }
+          }}
+        >
+          Sign out
+        </button>
+        {error && <small role="alert">{error}</small>}
+      </div>
+    );
+  return (
+    <details className="account-header account-menu">
+      <summary>{allowSignup ? "Sign in / Create account" : "Sign in"}</summary>
+      <div className="account-popover">
+        <p>
+          {allowSignup
+            ? "Use an email code to sign in. If it’s your first time, verifying the code creates your account."
+            : "Use your studio owner email to sign in."}
+        </p>
+        <Login />
+      </div>
+    </details>
+  );
+}
+
 export function Login() {
   const [email, identify] = useState(""),
     [otp, code] = useState(""),
@@ -29,7 +79,9 @@ export function Login() {
               type: "sign-in",
             });
             if (result.error)
-              show(result.error.message || "Could not send a code.");
+              show(
+                "Could not send a code. Check the address or try again shortly.",
+              );
             else stage(true);
           }
         } catch {
@@ -48,6 +100,7 @@ export function Login() {
               required
               autoComplete="one-time-code"
               inputMode="numeric"
+              maxLength={12}
               value={otp}
               onChange={(e) => code(e.target.value)}
             />
@@ -56,6 +109,7 @@ export function Login() {
               key="email"
               type="email"
               autoComplete="email"
+              maxLength={254}
               required
               value={email}
               onChange={(e) => identify(e.target.value)}
@@ -79,7 +133,7 @@ export function Login() {
           </button>
         )}
       </fieldset>
-      <output>{message}</output>
+      <output aria-live="polite">{message}</output>
     </form>
   );
 }

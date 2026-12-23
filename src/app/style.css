@@ -620,3 +620,54 @@ nav[hidden] {
 .python-run-case p {
   margin: 4px 0 8px;
 }
+
+.account-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.account-email {
+  max-width: min(58vw, 240px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-menu {
+  position: relative;
+}
+.account-menu > summary {
+  margin: 0;
+  border: 1px solid #427d75;
+  background: #173333;
+  color: var(--mint);
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.account-popover {
+  position: absolute;
+  z-index: 40;
+  right: 0;
+  width: min(330px, 88vw);
+  top: calc(100% + 8px);
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #111a28;
+  box-shadow: 0 8px 26px #0007;
+}
+.account-popover p {
+  margin-top: 0;
+}
+@media (max-width: 520px) {
+  .account-menu {
+    width: 100%;
+  }
+  .account-menu > summary {
+    width: fit-content;
+  }
+  .account-popover {
+    left: 0;
+    right: auto;
+  }
+}

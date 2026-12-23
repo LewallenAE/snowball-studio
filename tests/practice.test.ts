@@ -56,10 +56,10 @@ test("generate with stub provider, save, retry and retain evidence", async () =>
         ],
       });
     const drill = await generate(chunks[0]);
-    await save(db, "local", drill);
-    const [item] = await history(db, "local");
+    await save(db, "studio-owner", "local", drill);
+    const [item] = await history(db, "studio-owner", "local");
     assert(!("solution" in item));
-    const saved = await getDrill(db, "local", item.id);
+    const saved = await getDrill(db, "studio-owner", "local", item.id);
     let scored = 0;
     global.fetch = async (_, init) => {
       scored++;
@@ -85,21 +85,28 @@ test("generate with stub provider, save, retry and retain evidence", async () =>
         saved.solution,
         answer,
       );
-      const recorded = await submitGraded(db, "local", item.id, answer, grade);
+      const recorded = await submitGraded(
+        db,
+        "studio-owner",
+        "local",
+        item.id,
+        answer,
+        grade,
+      );
       assert.equal(recorded.passed, answer === "silver := 7");
     }
     assert.equal(scored, 2);
     assert.equal(
-      (await history(db, "local"))[0].feedback.graded_by,
+      (await history(db, "studio-owner", "local"))[0].feedback.graded_by,
       drill.model,
     );
-    assert.equal((await history(db, "local"))[0].passed, true);
+    assert.equal((await history(db, "studio-owner", "local"))[0].passed, true);
     assert.equal(
       (await pg.query("select * from studio.recommendations")).rows.length,
       1,
     );
     await pg.exec("set studio.uid='someone-else'");
-    assert.equal((await history(db, "local")).length, 0);
+    assert.equal((await history(db, "studio-owner", "local")).length, 0);
   } finally {
     global.fetch = original;
     await pg.close();
@@ -123,14 +130,14 @@ test("owner progress, remediation, review scheduling and assessment evidence sur
     await pg.exec(
       "create role pupil; grant usage on schema studio to pupil; grant select,insert on all tables in schema studio to pupil;grant update on studio.progress,studio.deficiencies to pupil;set role pupil;set studio.uid='studio-owner'",
     );
-    await saveBatch(db, "local", [
+    await saveBatch(db, "studio-owner", "local", [
       { prompt: "start", solution: "x := 1", model: "fake" },
       { prompt: "init", solution: "y := 2", model: "fake" },
     ]);
-    const state = () => chunkState(db, "local", "Values");
+    const state = () => chunkState(db, "studio-owner", "local", "Values");
     const { drills } = await state();
     assert.equal(drills.length, 2);
-    await submitGraded(db, "local", drills[0].id, "x=1", {
+    await submitGraded(db, "studio-owner", "local", drills[0].id, "x=1", {
       passed: false,
       advice: "Declare first",
       mistake_type: "binding",
@@ -139,23 +146,40 @@ test("owner progress, remediation, review scheduling and assessment evidence sur
     assert.equal(miss.progress.competency, 0);
     assert.equal(miss.progress.mistakes_count, 1);
     assert.equal(miss.deficiencies[0].advice, "Declare first");
-    assert.deepEqual(await weakPrereqs(db, ["local", "update"]), ["local"]);
-    await lockIn(db, "local");
+    assert.deepEqual(
+      await weakPrereqs(db, "studio-owner", ["local", "update"]),
+      ["local"],
+    );
+    await lockIn(db, "studio-owner", "local");
     for (let i = 0; i < 7; i++)
-      await submitGraded(db, "local", drills[0].id, "x := 1", {
+      await submitGraded(db, "studio-owner", "local", drills[0].id, "x := 1", {
         passed: true,
         advice: "OK",
       });
-    await recordExplanation(db, "local", "I infer an integer.", {
-      passed: true,
-      advice: "Correct",
-    });
+    await recordExplanation(
+      db,
+      "studio-owner",
+      "local",
+      "I infer an integer.",
+      {
+        passed: true,
+        advice: "Correct",
+      },
+    );
     const report = {
       qualified: true,
       summary: "good",
       criteria: [{ criterion: "works", passed: true, note: "ok" }],
     };
-    await recordBoss(db, "local", "Values", "code", "terminal", report);
+    await recordBoss(
+      db,
+      "studio-owner",
+      "local",
+      "Values",
+      "code",
+      "terminal",
+      report,
+    );
     const pass = await state();
     assert.equal(pass.progress.reps_completed, 9);
     assert.equal(pass.progress.mistakes_count, 1);
@@ -189,14 +213,14 @@ test("owner progress, remediation, review scheduling and assessment evidence sur
     const { plan } = await import("../src/content/tracks");
     const scope = plan(["tree"]).reverse();
     const batch = completeBatch([], scope);
-    await save(db, "tree", {
+    await save(db, "studio-owner", "tree", {
       prompt: "Earlier single",
       solution: "old",
       model: "demo",
     });
     await pg.exec("select pg_sleep(0.01)");
-    await saveBatch(db, "tree", batch);
-    const saved = await history(db, "tree");
+    await saveBatch(db, "studio-owner", "tree", batch);
+    const saved = await history(db, "studio-owner", "tree");
     assert.equal(saved.length, 6);
     const first = saved[0];
     assert.equal(
@@ -205,11 +229,11 @@ test("owner progress, remediation, review scheduling and assessment evidence sur
     );
     assert(!("solution" in first));
     assert(first.curated);
-    await submitGraded(db, "tree", first.id, "answer", {
+    await submitGraded(db, "studio-owner", "tree", first.id, "answer", {
       passed: true,
       advice: "Correct",
     });
-    const after = await history(db, "tree");
+    const after = await history(db, "studio-owner", "tree");
     assert.deepEqual(
       after.map((d) => d.id),
       saved.map((d) => d.id),
@@ -223,8 +247,11 @@ test("owner progress, remediation, review scheduling and assessment evidence sur
     await pg.exec("set studio.uid='other'");
     assert.equal((await state()).bossAssessment, null);
     assert.equal((await state()).progress, null);
-    assert.deepEqual(await weakPrereqs(db, ["local"]), []);
-    await assert.rejects(lockIn(db, "update"), /row-level security/);
+    assert.deepEqual(await weakPrereqs(db, "studio-owner", ["local"]), []);
+    await assert.rejects(
+      lockIn(db, "studio-owner", "update"),
+      /row-level security/,
+    );
   } finally {
     await pg.close();
   }

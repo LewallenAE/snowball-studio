@@ -204,7 +204,10 @@ export async function handleMentor(
   try {
     if (!(await isOwner()))
       return reply(
-        { error: "Sign in with your verified owner email to ask the mentor." },
+        {
+          error:
+            "Hosted Ask Mentor is reserved for the studio owner. You can still use the lessons and local checks.",
+        },
         401,
       );
     const input = parseMentorRequest(await readBody(req));
