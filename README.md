@@ -52,6 +52,15 @@ In the Unit 03 database lesson, save the placeholder `.env.example` and add the
 
 ```sh
 test -e .env || cp .env.example .env
+```
+
+No existing password is required for a fresh Compose database. Leave the
+sample as-is for disposable local development or choose a local password and
+use it in both `DB_PASSWORD` and `DATABASE_URL`. Postgres initializes its
+password from this setting only when the database volume is empty. If the
+volume already exists, use its existing password in both settings.
+
+```sh
 set -a
 . ./.env
 set +a

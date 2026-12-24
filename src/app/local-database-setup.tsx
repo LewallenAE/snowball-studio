@@ -1,5 +1,6 @@
 import {
-  bashLoadLocalEnv,
+  bashCopyLocalEnv,
+  bashExportLocalEnv,
   localDatabaseUrl,
   powerShellLocalEnv,
   testDatabases,
@@ -18,28 +19,44 @@ export function LocalDatabaseSetup({ mode }: { mode: DatabaseSetup }) {
       data-local-database-setup={mode}
     >
       <h2>Local database setup</h2>
-      <p>
-        First save <code>.env.example</code> and <code>.gitignore</code> from{" "}
-        <strong>Wait for readiness</strong> in the repo root. Before the
-        commands below, run this from the repo root in Bash or Git Bash:
-      </p>
-      <pre>
-        <code>{bashLoadLocalEnv}</code>
-      </pre>
-      <p>
-        Load only your own <code>.env</code>. Compose maps{" "}
-        <code>DB_PASSWORD</code> to the container’s{" "}
-        <code>POSTGRES_PASSWORD</code>; Go and <code>psql</code> read the
-        exported <code>DATABASE_URL</code>. Repeat the load in a new terminal.
-        Use the sample password only for disposable loopback development.
-      </p>
+      <ol className="list-decimal pl-5">
+        <li>
+          <strong>Create the file.</strong> In{" "}
+          <strong>Wait for readiness</strong>, save <code>.env.example</code>{" "}
+          and <code>.gitignore</code> in the repo root beside{" "}
+          <code>compose.yaml</code>. Copy the example in WSL2 or any Bash
+          terminal:
+          <pre>
+            <code>{bashCopyLocalEnv}</code>
+          </pre>
+        </li>
+        <li>
+          <strong>First time? No existing password is needed.</strong> For this
+          disposable local database, you can leave the sample as-is. When
+          Compose starts Postgres with a new volume, Postgres sets its password
+          from <code>DB_PASSWORD</code>. The password in{" "}
+          <code>DATABASE_URL</code> must match. If you already initialized the
+          database volume, use its existing password in both places; editing{" "}
+          <code>.env</code> does not change it. Do not delete a volume that
+          contains anything you need.
+        </li>
+        <li>
+          <strong>Load your .env into this terminal.</strong> Do this before
+          running the commands below and again in each new terminal:
+          <pre>
+            <code>{bashExportLocalEnv}</code>
+          </pre>
+          Compose passes <code>DB_PASSWORD</code> as{" "}
+          <code>POSTGRES_PASSWORD</code>. Go and <code>psql</code> read the
+          exported <code>DATABASE_URL</code>.
+        </li>
+      </ol>
       <details>
         <summary>PowerShell or custom passwords</summary>
         <p>
           If you change the local password, update both values in{" "}
           <code>.env</code>; percent-encode URL-reserved characters in the URL.
-          Editing <code>.env</code> does not rotate the password on an existing
-          Postgres volume.
+          The sample password is for disposable loopback development only.
         </p>
         <p>
           Use your local values in these assignments. In any psql command below,

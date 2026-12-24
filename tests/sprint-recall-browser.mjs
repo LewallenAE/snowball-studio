@@ -88,6 +88,10 @@ try {
           assert((await setup.innerText()).includes("cp .env.example .env"));
           assert((await setup.innerText()).includes(". ./.env"));
           assert((await setup.innerText()).includes("DB_PASSWORD"));
+          assert.match(
+            await setup.innerText(),
+            /Create the file[\s\S]*cp \.env.example \.env[\s\S]*No existing password is needed[\s\S]*existing password in both places[\s\S]*Load your \.env/,
+          );
           assert.equal(
             await setup.evaluate((el) => el.nextElementSibling?.tagName),
             "DETAILS",

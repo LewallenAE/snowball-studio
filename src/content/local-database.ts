@@ -9,8 +9,9 @@ export const localEnvExample = [
   `DATABASE_URL=${localDatabaseUrl("postgres")}`,
 ].join("\n");
 
-export const bashLoadLocalEnv =
-  "test -e .env || cp .env.example .env\nset -a\n. ./.env\nset +a";
+export const bashCopyLocalEnv = "test -e .env || cp .env.example .env";
+export const bashExportLocalEnv = "set -a\n. ./.env\nset +a";
+export const bashLoadLocalEnv = bashCopyLocalEnv + "\n" + bashExportLocalEnv;
 export const powerShellLocalEnv = [
   "if (-not (Test-Path .env)) { Copy-Item .env.example .env }",
   `$env:DB_PASSWORD = '${demoPassword}'`,
