@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { ranks } from "../src/content/python-ladder.ts";
+import { otherFamilies, ranks } from "../src/content/python-ladder.ts";
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN,
@@ -80,10 +80,8 @@ try {
       .getByRole("heading", { name: /reconcile payment pairs/ })
       .waitFor();
     const select = page.getByRole("combobox", { name: "Problem family" });
-    for (const name of [
-      "Valid Parentheses & stacks",
-      "Longest Substring & sliding windows",
-    ]) {
+    assert.equal(await select.locator("option").count(), 5);
+    for (const { name, rungs } of otherFamilies) {
       await select.selectOption({ label: name });
       assert.equal(
         await difficulty
@@ -91,13 +89,41 @@ try {
           .getAttribute("aria-pressed"),
         "true",
       );
-      await difficulty
-        .getByRole("button", { name: "Beginning", exact: true })
-        .click();
+      for (const [index, rank] of ranks.entries()) {
+        const option = difficulty.getByRole("button", {
+          name: rank,
+          exact: true,
+        });
+        await option.click();
+        await page
+          .getByRole("heading", { name: rungs[index].title, exact: true })
+          .waitFor();
+        assert.equal(await option.getAttribute("aria-pressed"), "true");
+        assert.equal(
+          await page.getByRole("textbox", { name: /Try it first/ }).count(),
+          1,
+        );
+      }
       await page
         .getByText("Python solution · line by line", { exact: true })
         .click();
       await page.getByLabel("Runnable Python solution").waitFor();
+      await page
+        .getByText("Check your solution · view test cases", { exact: true })
+        .click();
+      assert.ok(
+        await page
+          .getByText(rungs.at(-1).checks[0], { exact: false })
+          .last()
+          .isVisible(),
+      );
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        true,
+        name,
+      );
     }
     await lab.click();
     await page
@@ -107,7 +133,7 @@ try {
     await page.close();
   }
   console.log(
-    "Python lanes, 12 worked problems, reveal controls and prerequisite navigation verified at 1280px and 320px.",
+    "Python lanes, 40 worked problems, reveal controls and prerequisite navigation verified at 1280px and 320px.",
   );
 } finally {
   await browser.close();

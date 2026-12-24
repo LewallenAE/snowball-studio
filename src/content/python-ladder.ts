@@ -1,3 +1,8 @@
+import { stackRungs } from "./python-stack-rungs";
+import { windowRungs } from "./python-window-rungs";
+import { heapRungs } from "./python-heap-rungs";
+import { graphRungs } from "./python-graph-rungs";
+
 export const ranks = [
   "Tutorial",
   "Beginning",
@@ -577,6 +582,7 @@ export const otherFamilies: readonly {
           'assert solve("[") is False',
         ],
       },
+      ...stackRungs,
     ],
   },
   {
@@ -703,6 +709,9 @@ export const otherFamilies: readonly {
           'assert solve("a", 0) == 0',
         ],
       },
+      ...windowRungs,
     ],
   },
+  { name: "Heaps & priority queues", rungs: heapRungs },
+  { name: "Graphs & route planning", rungs: graphRungs },
 ];
