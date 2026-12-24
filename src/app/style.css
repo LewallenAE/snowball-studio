@@ -675,3 +675,68 @@ nav[hidden] {
 .boss-complete {
   color: var(--mint);
 }
+
+.team-workflow h3 {
+  margin: 16px 0 6px;
+  color: #e6edf6;
+  font-size: 1em;
+  font-weight: 700;
+}
+
+.team-workflow p {
+  margin: 6px 0 12px;
+}
+
+.team-workflow > details {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.team-workflow summary {
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.team-workflow-steps {
+  margin: 16px 0;
+  padding-inline-start: 1.4em;
+  list-style: decimal;
+}
+
+.team-workflow-steps > li {
+  margin-block: 16px;
+}
+
+.team-workflow-steps > li::marker {
+  color: var(--mint);
+  font-weight: 700;
+}
+
+.team-workflow-evidence {
+  padding: 8px 12px;
+  border-inline-start: 2px solid var(--mint);
+  background: #0b1820;
+}
+
+.team-workflow-evidence > strong,
+.team-workflow-evidence > span {
+  display: block;
+}
+
+.team-workflow-evidence > strong {
+  margin-bottom: 4px;
+  color: var(--mint);
+}
+
+.team-workflow pre {
+  margin: 8px 0 14px;
+  padding: 10px 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+
+.team-workflow-evidence > span {
+  font: inherit;
+}

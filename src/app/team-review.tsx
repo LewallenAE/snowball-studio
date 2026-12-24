@@ -3,7 +3,10 @@ import type { TeamReviewRep } from "../content/types";
 export function TeamReview({ rep }: { rep: TeamReviewRep }) {
   const { branch, title, evidence, review, response, workedExample } = rep;
   return (
-    <article aria-label="Team Workflow: Git and Pull Requests">
+    <article
+      aria-label="Team Workflow: Git and Pull Requests"
+      className="team-workflow"
+    >
       <h2>Team Workflow: Git and Pull Requests</h2>
       <p>
         Practice handing off this ticket for review. This is separate from boss
@@ -17,6 +20,7 @@ export function TeamReview({ rep }: { rep: TeamReviewRep }) {
         </summary>
         {workedExample && (
           <>
+            <h3>Before you start</h3>
             <p>
               Work in your own Idle Engine repo, not the Snowball Studio repo.
               Start with Git installed and a clean, committed <code>main</code>.
@@ -45,10 +49,13 @@ git commit -m "Start the idle engine repo"`}</code>
             </p>
           </>
         )}
-        <ol>
+        <ol className="team-workflow-steps">
           <li>
-            Start from a clean working tree. If <code>git status --short</code>{" "}
-            lists any changes, deal with them on the current branch first.
+            <h3>Start from a clean branch</h3>
+            <p>
+              If <code>git status --short</code> lists any changes, deal with
+              them on the current branch first.
+            </p>
             <pre>
               <code>{`git status --short
 git switch main`}</code>
@@ -63,35 +70,54 @@ git switch main`}</code>
             </pre>
           </li>
           <li>
-            Make the boss change and run its checks. <strong>Evidence:</strong>{" "}
-            {evidence}
+            <h3>Make the change and run the checks</h3>
+            <p className="team-workflow-evidence">
+              <strong>Evidence:</strong>
+              <span>{evidence}</span>
+            </p>
           </li>
           <li>
-            Use <code>git diff</code> and <code>git status --short</code> to
-            review edits and new files. Stage only the intended files, inspect
-            <code> git diff --staged</code>, and commit. Keep local credentials
-            and generated output out of the diff.
-          </li>
-          {workedExample && (
-            <li>
-              For example, with a new <code>main.go</code> and{" "}
-              <code>go.mod</code>:
-              <pre>
-                <code>{`go run .
+            <h3>Review the diff and commit</h3>
+            <p>
+              Use <code>git diff</code> and <code>git status --short</code> to
+              review edits and new files. Stage only the intended files, inspect{" "}
+              <code>git diff --staged</code>, and commit. Keep local credentials
+              and generated output out of the diff.
+            </p>
+            {workedExample && (
+              <>
+                <p>
+                  For example, with a new <code>main.go</code> and{" "}
+                  <code>go.mod</code>:
+                </p>
+                <pre>
+                  <code>{`go run .
 git add -- main.go go.mod
 git diff --staged
 git commit -m "Boot the idle engine"`}</code>
-              </pre>
-            </li>
-          )}
+                </pre>
+              </>
+            )}
+          </li>
           <li>
-            On GitHub, push with <code>{`git push -u origin ${branch}`}</code>.
-            Open a pull request with <code>main</code> as the base and your boss
-            branch as the compare branch. If you’re practicing locally, write
-            the same PR draft with <code>git diff main...HEAD</code> open.
+            <h3>Open a pull request</h3>
+            <p>On GitHub, push your branch:</p>
+            <pre>
+              <code>{`git push -u origin ${branch}`}</code>
+            </pre>
+            <p>
+              Open a pull request with <code>main</code> as the base and your
+              boss branch as the compare branch.
+            </p>
+            <p>
+              <strong>Local practice:</strong> Write the same PR draft with{" "}
+              <code>git diff main...HEAD</code> open.
+            </p>
           </li>
         </ol>
-        <strong>PR title: {title}</strong>
+        <h3>PR title</h3>
+        <p>{title}</p>
+        <h3>PR description</h3>
         <pre>
           <code>
             {workedExample
@@ -119,9 +145,9 @@ How I proved it (command and observed result):`}
       </details>
       <details>
         <summary>Simulate a teammate’s review</summary>
-        <p>
-          <strong>Reviewer:</strong> {review}
-        </p>
+        <h3>Reviewer feedback</h3>
+        <p>{review}</p>
+        <h3>Your next step</h3>
         <p>
           Write your reply first. Then make the follow-up if needed, rerun the
           relevant check, and commit and push to the same branch. If the code
@@ -147,6 +173,7 @@ git push`}</code>
             </>
           )}
         </details>
+        <h3>Before you merge</h3>
         <p>
           Before merging in your own repo, check that the PR diff matches the
           ticket, the required checks pass, and the review is addressed. In a

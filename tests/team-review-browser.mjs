@@ -15,7 +15,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN,
 });
 try {
-  for (const width of [1280, 360]) {
+  for (const width of [1280, 360, 320]) {
     const page = await browser.newPage({ viewport: { width, height: 850 } });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -48,6 +48,28 @@ try {
       await instructions
         .getByText("How I proved it", { exact: false })
         .waitFor();
+      const evidence = instructions.getByText("Evidence:", { exact: true });
+      const layout = await evidence.evaluate((label) => {
+        const body = label.nextElementSibling;
+        return {
+          afterLabel:
+            body.getBoundingClientRect().top >=
+            label.getBoundingClientRect().bottom,
+          numbered:
+            getComputedStyle(label.closest("ol")).listStyleType === "decimal",
+        };
+      });
+      assert.deepEqual(layout, { afterLabel: true, numbered: true });
+      for (const name of ["PR title", "PR description"]) {
+        await instructions
+          .getByRole("heading", { name, exact: true })
+          .waitFor();
+      }
+      if (i === 1 && process.env.TEAM_REVIEW_SCREENSHOTS) {
+        await instructions.screenshot({
+          path: `${process.env.TEAM_REVIEW_SCREENSHOTS}/team-review-${width}.png`,
+        });
+      }
       await card
         .getByText("Simulate a teammate’s review", { exact: true })
         .click();
