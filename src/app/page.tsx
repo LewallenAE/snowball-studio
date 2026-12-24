@@ -8,6 +8,7 @@ import { FollowUp } from "./follow-up";
 import { TeamReview } from "./team-review";
 import { useState } from "react";
 import { chunks, modules as baseModules } from "../content/tracks";
+import { poolWalkthrough } from "../content/pool-walkthrough";
 import { withInterviewDefense } from "../content/defense";
 import { grade } from "../lib/leak-validator";
 import type { InterviewDefenseEntry, IsolatedTemplate } from "../content/types";
@@ -322,7 +323,33 @@ export default function Review() {
                     ))}
                   </div>
                 )}
-                <pre>{active.syntax}</pre>
+                {active.id === "riPool" ? (
+                  <section aria-label="Open pool walkthrough" className="my-4">
+                    <p>
+                      Type each new piece into the same function before opening
+                      the next step.
+                    </p>
+                    {poolWalkthrough(active.syntax).map(
+                      ({ instruction, code }, i) => (
+                        <details
+                          className="my-2"
+                          key={i}
+                          name="open-pool-walkthrough"
+                          open={i === 0}
+                        >
+                          <summary>
+                            <strong>Step {i + 1}.</strong> {instruction}
+                          </summary>
+                          <pre>
+                            <code>{code}</code>
+                          </pre>
+                        </details>
+                      ),
+                    )}
+                  </section>
+                ) : (
+                  <pre>{active.syntax}</pre>
+                )}
                 <div className="risk">
                   <strong>What Breaks in Production</strong>
                   <p>{active.failureMode}</p>
