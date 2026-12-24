@@ -32,8 +32,8 @@ export const recall0103 = {
     instructions: [
       "Open a function that takes elapsed minutes as int64 and returns an int64 award.",
       "Exit with zero for nonpositive elapsed minutes so the claim can never deduct currency.",
-      "Clamp the input to 30 if the elapsed time is above that ceiling.",
-      "Convert the bounded minutes to credits at two credits per minute.",
+      "Clamp the input to 60 if the elapsed time is above that ceiling.",
+      "Convert the bounded minutes to credits at three gold per minute.",
       "Close the reward function's body.",
     ],
   },
@@ -42,7 +42,7 @@ export const recall0103 = {
     instructions: [
       "Import testing to use the test handle that Go supplies.",
       "Open a named test with the Test prefix and a single *testing.T parameter.",
-      "Evaluate the reward for 30 minutes in the if initializer and enter the failure branch only if it differs from 60.",
+      "Evaluate the reward for 60 minutes in the if initializer and enter the failure branch only if it differs from 180.",
       "Mark the test failed and stop it, reporting the observed and expected integers.",
       "Close the mismatch-only branch.",
       "Close the test function.",

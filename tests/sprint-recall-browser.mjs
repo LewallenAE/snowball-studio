@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
+const migrationByLesson = {
+  "Define a player record": "001_players",
+  "Give each claim a durable identity": "002_claims",
+  "Store the last accounted reward minute": "003_reward_cursor",
+  "Persist pending and finished jobs": "004_reward_jobs",
+};
+
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN,
 });
@@ -29,6 +36,19 @@ try {
         const reference = drill.locator("[data-sprint-reference]");
         await reference.waitFor();
         const full = await reference.textContent();
+        const title = await page.getByRole("heading", { level: 1 }).innerText();
+        const migration = migrationByLesson[title];
+        if (migration) {
+          const label = reference.locator("xpath=preceding-sibling::p[1]");
+          const file = "migrations/" + migration + ".sql";
+          assert.match(await label.innerText(), /File:.*local Postgres/s);
+          assert((await label.innerText()).includes(file));
+          assert((await label.innerText()).includes("psql -X"));
+        }
+        if (title === "Insert and read with bound parameters") {
+          const label = await reference.locator("xpath=preceding-sibling::p[1]").innerText();
+          assert.match(label, /probe\.go.*pool\.Exec.*pool\.QueryRow/s);
+        }
         const editor = drill.getByRole("textbox", { name: "Step 1 code" });
         assert.equal(await editor.inputValue(), "");
         const line = await drill

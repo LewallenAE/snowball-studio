@@ -1,6 +1,26 @@
+import { clarifyLegacyFixture } from "../content/legacy-fixtures";
+import {
+  legacyPlayerTable,
+  playerTableRevision,
+  playerTableTicket,
+  playerSchemaId,
+  playerLoadId,
+} from "../content/player-table-ticket";
+import { express } from "../content/tracks";
 import { clarifyRewardTestPrompt } from "../content/reward-test";
 import type { PoolClient } from "pg";
 import { PracticeError } from "./instructor";
+
+function repairedPlayerTicket(chunk: string, prompt: string) {
+  const table = legacyPlayerTable(chunk, prompt);
+  if (!table) return null;
+  return playerTableTicket(
+    express.find((c) => c.id === playerSchemaId)!,
+    express.find((c) => c.id === playerLoadId)!,
+    table,
+  );
+}
+
 export async function history(db: PoolClient, userId: string, chunk: string) {
   const { rows } = await db.query(
     `select d.id,d.prompt,d.created_at,d.created_at::text as batch_key,
@@ -10,10 +30,21 @@ export async function history(db: PoolClient, userId: string, chunk: string) {
  where d.user_id=$1 and d.chunk_id=$2 order by d.created_at desc,d.id limit 50`,
     [userId, chunk],
   );
-  return rows.map((row) => ({
-    ...row,
-    prompt: clarifyRewardTestPrompt(chunk, row.prompt),
-  }));
+  return rows.map((row) => {
+    const repaired = repairedPlayerTicket(chunk, row.prompt);
+    // The failure on the old contradictory ticket isn't a verdict on this one.
+    const obsolete =
+      repaired &&
+      row.passed === false &&
+      row.feedback?.ticket_revision !== playerTableRevision;
+    return {
+      ...row,
+      prompt:
+        repaired?.prompt ??
+        clarifyLegacyFixture(chunk, clarifyRewardTestPrompt(chunk, row.prompt)),
+      ...(obsolete ? { passed: null, feedback: null } : {}),
+    };
+  });
 }
 export async function save(
   db: PoolClient,
@@ -37,7 +68,7 @@ export async function getDrill(
   userId: string,
   chunk: string,
   id: string,
-) {
+): Promise<{ prompt: string; solution: string; revision?: string }> {
   const {
     rows: [d],
   } = await db.query(
@@ -45,8 +76,13 @@ export async function getDrill(
     [userId, chunk, id],
   );
   if (!d) throw new PracticeError("Drill unavailable.");
+  const repaired = repairedPlayerTicket(chunk, d.prompt);
+  if (repaired) return { ...repaired, revision: playerTableRevision };
   return {
-    prompt: clarifyRewardTestPrompt(chunk, d.prompt),
+    prompt: clarifyLegacyFixture(
+      chunk,
+      clarifyRewardTestPrompt(chunk, d.prompt),
+    ),
     solution: d.solution as string,
   };
 }
@@ -59,7 +95,17 @@ export async function submitGraded(
   g: Grade,
 ) {
   const d = await getDrill(db, userId, chunk, id);
-  return record(db, userId, chunk, "generated", d.prompt, answer, g, id);
+  return record(
+    db,
+    userId,
+    chunk,
+    "generated",
+    d.prompt,
+    answer,
+    g,
+    id,
+    d.revision,
+  );
 }
 async function record(
   db: PoolClient,
@@ -70,6 +116,7 @@ async function record(
   answer: string,
   g: Grade,
   id?: string,
+  revision?: string,
 ) {
   const {
     rows: [stats],
@@ -93,7 +140,12 @@ async function record(
       prompt,
       answer,
       g.passed,
-      JSON.stringify({ ...g, drill: id, mistake_type: mistake }),
+      JSON.stringify({
+        ...g,
+        drill: id,
+        mistake_type: mistake,
+        ticket_revision: revision,
+      }),
     ],
   );
   if (g.passed)

@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import {
   clarifyRewardTestPrompt,
   rewardFixture,
+  rewardBuildFixture,
 } from "../src/content/reward-test";
 import { chunks } from "../src/content/tracks";
 import { generateSnowballBatch, gradeSnowball } from "../src/lib/instructor";
@@ -23,7 +24,7 @@ test("reward boundary batch is five distinct tests of a supplied fixture", async
   assert.equal(new Set(drills.map((d) => d.solution)).size, 5);
   for (const drill of drills) {
     assert.equal(drill.model, "curriculum");
-    assert.ok(drill.prompt.includes(rewardFixture));
+    assert.ok(drill.prompt.includes(rewardBuildFixture));
     assert.match(drill.solution, /got := credits\(/);
     assert.doesNotMatch(drill.solution, /func credits/);
   }

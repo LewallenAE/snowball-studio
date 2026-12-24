@@ -1,3 +1,5 @@
+import { playerLoadId } from "../content/player-table-ticket";
+import { hasNamedContract } from "./ticket-contract";
 import { completeBatch, batchSize } from "./batch";
 import { meter, type Call } from "./cost";
 import type { Chunk } from "../content/types";
@@ -210,6 +212,14 @@ export function mutation(c: Chunk, raw: unknown) {
     return next;
   });
   if (new Set(args).size < new Set(example).size) invalid();
+  // Select a whole fixture for contract-sensitive drills; don't mix the
+  // column, path, identifier or expected result from different cases.
+  if (
+    hasNamedContract(c) &&
+    args.length > 1 &&
+    !cases.some((row) => row.every((value, i) => value === args[i]))
+  )
+    invalid();
   const fill = (s: string) =>
     s.replace(/@(\d)(?!\d)/g, (_, i) => args[Number(i)]);
   return {
@@ -236,6 +246,8 @@ function canRename(c: Chunk, i: number) {
   );
 }
 export async function generate(c: Chunk, id?: string, calls: Call[] = []) {
+  if (hasNamedContract(c) && c.pattern.cases[0].length > 1)
+    return curated(c, "curriculum");
   const choices = c.pattern.cases[0].map((_, i) =>
     canRename(c, i)
       ? "fresh descriptive lowerCamelCase name"
@@ -302,6 +314,8 @@ export async function generateSnowballBatch(
   // Boundary tests rely on a fixed existing reward fixture. Use reviewed,
   // distinct cases rather than asking the generator to invent that context.
   if (chunk.id === "riTest") return completeBatch([], [chunk]);
+  if (chunk.id === playerLoadId)
+    return completeBatch([], [chunk, ...plan([chunk.id]).slice(0, -1)]);
   const ancestors = plan([chunk.id]).slice(0, -1).reverse();
   const priority = (c: Chunk) =>
     weakPrereqIds.includes(c.id)
@@ -313,8 +327,9 @@ export async function generateSnowballBatch(
     chunk,
     ...ancestors.sort((a, b) => priority(b) - priority(a)).slice(0, 3),
   ];
+  if (scope.some(hasNamedContract)) return completeBatch([], scope);
   const system =
-    "Create five distinct concise engineering tickets as JSON {drills:[{ticket_prompt,concepts_tested,reference_solution}]}. Include every exact pattern name in each prompt and concepts_tested. Outside names, describe goals in prose only. No code, syntax, keywords or function names. Specify fresh variable, service and environment names in prose. Combine only these taught examples. No new imports, wrappers, defer, fmt.Errorf or other idioms unless present. Supply existing inputs in prose. " +
+    "Create five distinct concise engineering tickets as JSON {drills:[{ticket_prompt,concepts_tested,reference_solution}]}. Include every exact pattern name in each prompt and concepts_tested. Outside names, describe goals in prose only. No code, syntax, keywords or function names. Specify fresh variable, service and environment names in prose. Combine only these taught examples. No new imports, wrappers, defer, fmt.Errorf or other idioms unless present. Supply pre-existing inputs and their expected types in prose. Never imply one snippet defines a different fixture for another. Ensure every required name and expected value in the prompt appears in the solution, and do not introduce unstated dependencies. " +
     (chunk.id === "tree"
       ? "For Bash, name the literal parent internal and directory names in plain prose. Keep the root internal and use a single brace expansion for the three siblings. Never show the command or braces in the prompt. "
       : "") +
@@ -476,7 +491,7 @@ export async function gradeSnowball(
       "You are the sole grader of a programming drill. The saved prompt is authoritative for requirements, names, values, order and constraints.",
       "Use referenceSolution as one possible implementation. If it conflicts with the prompt, follow the prompt. Concept names describe skills and add no requirements.",
       "Grade userAnswer for valid syntax and semantic correctness against every requested part. Accept equivalent solutions, harmless whitespace and renaming of unspecified identifiers. Enforce explicitly requested names and values.",
-      "Judge independent snippets separately in their stated contexts, not as one file. When the ticket supplies an existing same-package fixture or dependency, assume it exists as described. A snippet can call it without defining it. Do not require extra commands, setup, explanations, or code absent from the ticket.",
+      "Judge independent snippets separately in their stated contexts, not as one file. For linked snippets, enforce explicitly shared resources, such as using the same SQL table in the schema, insert and read. When the ticket supplies an existing same-package fixture or dependency, assume it exists as described. A snippet can call it without defining it. Do not require extra commands, setup, explanations, or code absent from the ticket.",
       "Pass a correct answer even if the reference uses different names. On pass set mistake_type to null. On failure identify the actual error in userAnswer, give actionable advice without revealing the solution and supply a short mistake_type.",
       "If the prompt itself is contradictory or lacks enough information to judge, set passed to false and mistake_type to ungradable_ticket. Never penalize the learner for a defective ticket.",
     ].join(" "),
@@ -535,7 +550,7 @@ export async function verifyBoss(
     {
       system:
         secure +
-        "Review the pasted code and terminal evidence. You did not execute it. Require supporting evidence. Report each criterion verbatim in order and qualify only if all pass. " +
+        "Review the pasted code and terminal evidence. You did not execute it. Require supporting evidence. Report each criterion verbatim in order and qualify only if all pass. Unit Boss criteria are authoritative; worked examples are context, not a second rubric. Use the submitted schema, route and function names consistently when checking the evidence. Do not require incidental example identifiers not named by the criteria. " +
         JSON.stringify({
           unitTitle,
           boss: { incident: boss.incident, criteria: boss.criteria },
