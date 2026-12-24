@@ -41,8 +41,9 @@ The sprint builds one Go module. Keep runnable commands in `cmd/server`,
 `cmd/dbprobe`, and `cmd/worker`; put the connection helper in `internal/db`,
 pure calculations in `internal/reward`, SQL operations in `internal/store`,
 and HTTP parsing and status mapping in `internal/http`. The file label above
-each worked block tells you where to put it. File setup and wiring shows the
-caller, imports, or surrounding function when the typing block is only a fragment.
+each worked block tells you where to put it. Full implementation shows the complete file, including its package, imports,
+and surrounding function. Separate caller files are labeled in the same panel.
+The typing drill still uses only the lesson’s lines.
 If you started with a root `main.go`, move it to `cmd/server/main.go` instead of
 creating a second copy. Existing progress IDs are unchanged.
 

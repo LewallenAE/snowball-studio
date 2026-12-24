@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { lessonPlacement } from "../content/engineering-workflow";
+import type { FileBlock } from "../content/engineering-workflow";
+import { sprintFileReference } from "../content/sprint-file-reference";
+import { express } from "../content/tracks";
 import { FileTarget, WorkflowDetails } from "./engineering-workflow";
 import { useTabDraft } from "./tab-drafts";
 import { checkRecallStep, sprintRecall } from "../content/sprint-recall";
@@ -15,7 +17,16 @@ export function SprintTypingPractice({
 }) {
   const { kind, steps } = sprintRecall(id, syntax);
   const pool = id === "riPool";
-  const placement = lessonPlacement(0, id);
+  const { primary, related, placement } = sprintFileReference(
+    id,
+    (sourceId) => {
+      if (sourceId === id) return syntax;
+      const lesson = express.find((item) => item.id === sourceId);
+      if (!lesson)
+        throw new Error("Missing sprint reference lesson " + sourceId);
+      return lesson.syntax;
+    },
+  );
   const [raw, saveDraft, ready] = useTabDraft("sprint-recall", id);
   let current = 0;
   let draft = "";
@@ -40,6 +51,10 @@ export function SprintTypingPractice({
     );
   }
   const [error, setError] = useState("");
+  const [referencePath, setReferencePath] = useState(primary.file);
+  const reference: FileBlock =
+    related.find(({ file }) => file === referencePath) ?? primary;
+
   const editor = useRef<HTMLTextAreaElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
   const moved = useRef(false);
@@ -69,21 +84,42 @@ export function SprintTypingPractice({
             ? "Full implementation"
             : "Full reference"}
         </summary>
-        {placement && <FileTarget file={placement.file} />}
+        {related.length > 0 && (
+          <label className="my-2 block text-sm">
+            Reference file{" "}
+            <select
+              className="max-w-full"
+              value={reference.file}
+              onChange={(event) => setReferencePath(event.target.value)}
+            >
+              {[primary, ...related].map(({ file }) => (
+                <option key={file} value={file}>
+                  {file}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {reference.note && <p>{reference.note}</p>}
+        <FileTarget file={reference.file} />
         <pre
           data-sprint-reference=""
+          data-related-file={
+            reference.file !== primary.file ? reference.file : undefined
+          }
           aria-label={
             pool ? "Full openPool implementation" : "Full worked example"
           }
         >
-          <code>{syntax}</code>
+          <code>{reference.source}</code>
         </pre>
       </details>
-      {placement && <WorkflowDetails placement={placement} />}
+      <WorkflowDetails placement={{ ...placement, setup: undefined }} />
       <h2>Build it from memory</h2>
       <p>
-        Review the example above, then fold it away. Each step shows only the
-        new code. Start at line 1 again in every blank editor.
+        Read the complete file above, then fold it away. The drill practices
+        just the lesson’s lines, not the surrounding file setup. Start at the
+        first drill line again in every blank editor.
       </p>
       {kind === "yaml" && (
         <p>

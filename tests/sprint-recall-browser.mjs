@@ -63,10 +63,35 @@ try {
         const line = await drill
           .getByLabel("New code for this step")
           .textContent();
-        assert.ok(full.startsWith(line));
+        assert.ok(full.includes(line.trim()), title);
+        assert.equal(
+          await drill
+            .getByText("File setup and wiring", { exact: true })
+            .count(),
+          0,
+        );
+        assert.equal(await reference.count(), 1);
+        if (title === "Open and probe one local pool") {
+          assert.match(full, /^package db[\s\S]*import[\s\S]*func OpenPool/);
+        }
+        if (title === "Insert and read with bound parameters") {
+          assert.match(
+            full,
+            /^package store[\s\S]*func InsertAndRead[\s\S]*Scan/,
+          );
+          const files = drill.getByRole("combobox", { name: "Reference file" });
+          await files.selectOption("cmd/dbprobe/main.go");
+          assert.match(
+            await reference.textContent(),
+            /^package main[\s\S]*store\.InsertAndRead/,
+          );
+          assert.equal(await reference.count(), 1);
+          await files.selectOption("internal/store/player.go");
+          assert.match(await reference.textContent(), /^package store/);
+        }
         await editor.fill(line);
         await drill.getByRole("button", { name: "Check step 1" }).click();
-        if (full.split("\n").filter((l) => l.trim()).length > 1) {
+        if (await drill.getByRole("textbox", { name: "Step 2 code" }).count()) {
           const next = drill.getByRole("textbox", { name: "Step 2 code" });
           assert.equal(await next.inputValue(), "");
           const nextLine = await drill

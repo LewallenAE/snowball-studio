@@ -312,7 +312,7 @@ const sprint: Record<string, Placement> = {
   riPlayerLoad: go(
     "internal/store/player.go",
     "go run ./cmd/dbprobe",
-    "Put the snippet inside InsertAndRead. The runner is only a local smoke command; the web service does not seed data on boot.",
+    "InsertAndRead lives in the store. The separate dbprobe command is only a local smoke check; the web service does not seed data on boot.",
     [
       block(
         "internal/store/player.go",
@@ -348,7 +348,7 @@ const sprint: Record<string, Placement> = {
   riAtomic: go(
     "internal/store/claim.go",
     integration("TestGrantReplay"),
-    "Replace // claim work goes here AND the old commit line in Grant with this block. Build the next card's test before verifying.",
+    "Use this complete version of claim.go in place of the previous skeleton. Build the next lesson’s test before verifying.",
   ),
   riReplayTest: go(
     "internal/store/claim_test.go",
@@ -415,7 +415,7 @@ const sprint: Record<string, Placement> = {
   riTimestampRequest: go(
     "internal/store/elapsed.go",
     local,
-    "Append ClaimElapsed below creditThroughTx. Only the server's injected callback changes; the HTTP handler stays unchanged.",
+    "The complete elapsed.go now includes ClaimElapsed. Update the server wiring shown below it; the HTTP handler stays unchanged.",
     [
       block(
         "cmd/server/main.go",
@@ -477,7 +477,7 @@ group(
   go(
     "compose.yaml",
     compose,
-    "Merge this fragment into one Compose file under the db service; do not create a separate file for each fragment.",
+    "All four Compose lessons use this same complete compose.yaml. Each drill practices only its featured lines.",
   ),
 );
 sprint.health = {

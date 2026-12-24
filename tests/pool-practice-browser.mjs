@@ -32,9 +32,13 @@ try {
     const reference = drill.getByLabel("Full openPool implementation");
     await reference.waitFor();
     assert.equal(
-      (await reference.textContent()).replace(/^    /gm, "\t"),
+      (await reference.textContent())
+        .split("\n\n")
+        .at(-1)
+        .replace(/^    /gm, "\t"),
       expected.join("\n"),
     );
+    assert.match(await reference.textContent(), /^package db[\s\S]*import/);
     await drill.getByText("Full implementation", { exact: true }).click();
     await reference.waitFor({ state: "hidden" });
     assert.equal(await drill.getByText("Locked", { exact: false }).count(), 6);

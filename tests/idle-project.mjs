@@ -9,31 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import pg from "pg";
 import { express } from "../src/content/tracks/index.ts";
-import {
-  lessonPlacement,
-  fixtureFile,
-  fixedGrant,
-  timedGrant,
-  serverMain,
-  probeMain,
-  workerMain,
-  playerFunction,
-  claimFunction,
-  replayFixturePrefix,
-  raceFixturePrefix,
-  poolHeader,
-  playerHeader,
-  claimHeader,
-  replayTestHeader,
-  raceTestHeader,
-  workerTestHeader,
-  laterClaimHeader,
-  enqueueHeader,
-  workHeader,
-  loopHeader,
-  routeHeader,
-  handlerHeader,
-} from "../src/content/engineering-workflow.ts";
+import { sprintFileReference } from "../src/content/sprint-file-reference.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "idle-engine-workflow-"));
 const url = process.env.IDLE_WORKFLOW_DATABASE_URL;
@@ -63,7 +39,10 @@ const file = (path, text) => {
   mkdirSync(dirname(join(dir, path)), { recursive: true });
   writeFileSync(join(dir, path), text + "\n");
 };
-const source = (id, text = code(id)) => file(lessonPlacement(0, id).file, text);
+const source = (id) => {
+  const { primary, related } = sprintFileReference(id, code);
+  for (const part of [primary, ...related]) file(part.file, part.source);
+};
 const go = (...args) => {
   const result = spawnSync(process.env.GO_BIN || "go", args, {
     cwd: dir,
@@ -83,50 +62,21 @@ try {
   source("riMain");
   assert.match(go("run", "./cmd/server"), /engine ready/);
 
-  source("riReward", "package reward\n\n" + code("riReward"));
-  source("riTest", "package reward\n\n" + code("riTest"));
+  source("riReward");
+  source("riTest");
   go("test", "-race", "./internal/reward");
 
   go("mod", "edit", "-require=github.com/jackc/pgx/v5@v5.7.6");
-  source("riPool", poolHeader + "\n\n" + code("riPool"));
-  source(
-    "riPlayerLoad",
-    playerHeader +
-      "\n\n" +
-      playerFunction +
-      " {\n" +
-      code("riPlayerLoad") +
-      "\n}",
-  );
-  file("cmd/dbprobe/main.go", probeMain);
-
-  source(
-    "riTx",
-    claimHeader +
-      "\n\n" +
-      claimFunction +
-      " {\n" +
-      code("riTx").replace(
-        "// claim work goes here\nreturn tx.Commit(ctx)",
-        code("riAtomic"),
-      ) +
-      "\n}",
-  );
-  file("internal/store/testdb_test.go", fixtureFile);
-  source(
+  for (const id of ["riPool", "riPlayerLoad", "riTx"]) source(id);
+  go("test", "-mod=mod", "-run", "^$", "./internal/store");
+  for (const id of [
+    "riAtomic",
     "riReplayTest",
-    replayTestHeader +
-      "\n" +
-      replayFixturePrefix +
-      "\n" +
-      code("riReplayTest") +
-      "\n}",
-  );
-
-  source("riRoute", routeHeader + "\n\n" + code("riRoute"));
-  source("riHandle", handlerHeader + "\n\n" + code("riHandle"));
-  source("riHTTPTest");
-  file("cmd/server/main.go", serverMain);
+    "riRoute",
+    "riHandle",
+    "riHTTPTest",
+  ])
+    source(id);
   // Unit 05 needs to build before the Unit 06 callback exists.
   go("test", "-mod=mod", "-race", "./cmd/server", "./internal/http");
 
@@ -198,31 +148,17 @@ try {
     }
   }
 
-  source(
-    "riCreditThrough",
-    laterClaimHeader +
-      "\n\n" +
-      code("riCreditThrough") +
-      "\n\n" +
-      code("riTimestampRequest"),
-  );
-  source(
+  source("riCreditThrough");
+  go("test", "-mod=mod", "-run", "^$", "./internal/store");
+  for (const id of [
+    "riTimestampRequest",
     "riRace",
-    raceTestHeader + "\n" + raceFixturePrefix + "\n" + code("riRace") + "\n}",
-  );
-  file(
-    "cmd/server/main.go",
-    serverMain
-      .replace(fixedGrant, timedGrant)
-      .replace('    "idle-engine/internal/reward"\n', ""),
-  );
-
-  source("riJobEnqueue", enqueueHeader + "\n\n" + code("riJobEnqueue"));
-  source("riJobStep", workHeader + "\n\n" + code("riJobStep"));
-  source("riJobLoop", loopHeader + "\n\n" + code("riJobLoop"));
-  file("cmd/worker/main.go", workerMain);
-  source("riJobRecovery", workerTestHeader + "\n" + code("riJobRecovery"));
-
+    "riJobEnqueue",
+    "riJobStep",
+    "riJobLoop",
+    "riJobRecovery",
+  ])
+    source(id);
   go("vet", "-mod=mod", "./...");
   const all = go("test", "-mod=mod", "-race", "-count=1", "-v", "./...");
   if (pool)
