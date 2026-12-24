@@ -202,7 +202,7 @@ try {
     .getByText("Under the Hood / Interview Defense", { exact: true })
     .waitFor();
   assert.match(
-    await page.locator(".dsa-lesson-view > pre").first().innerText(),
+    await page.locator("[data-sprint-reference]").first().innerText(),
     /assertState\(27/,
   );
   await page
@@ -217,7 +217,7 @@ try {
     .getByText("Under the Hood / Interview Defense", { exact: true })
     .waitFor();
   assert.match(
-    await page.locator(".dsa-lesson-view > pre").first().innerText(),
+    await page.locator("[data-sprint-reference]").first().innerText(),
     /os\.Exit\(99\)/,
   );
   await page

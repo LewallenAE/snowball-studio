@@ -9,7 +9,7 @@ import { TeamReview } from "./team-review";
 import { useEffect, useState } from "react";
 import { mentorLocationKey, type MentorLocation } from "./mentor-thread-store";
 import { chunks, modules as baseModules } from "../content/tracks";
-import { PoolPractice } from "./pool-practice";
+import { SprintTypingPractice } from "./sprint-typing-practice";
 import { withInterviewDefense } from "../content/defense";
 import { grade } from "../lib/leak-validator";
 import type { InterviewDefenseEntry, IsolatedTemplate } from "../content/types";
@@ -393,8 +393,12 @@ export default function Review() {
                     ))}
                   </div>
                 )}
-                {active.id === "riPool" ? (
-                  <PoolPractice syntax={active.syntax} />
+                {track.id === 0 ? (
+                  <SprintTypingPractice
+                    key={"sprint-recall:" + active.id}
+                    id={active.id}
+                    syntax={active.syntax}
+                  />
                 ) : (
                   <pre>{active.syntax}</pre>
                 )}
