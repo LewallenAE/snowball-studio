@@ -36,6 +36,27 @@ export function WorkflowDetails({ placement }: { placement: Placement }) {
           ))}
         </details>
       )}
+      {placement.beforeVerify && (
+        <div
+          className="my-3 text-sm [overflow-wrap:anywhere]"
+          data-before-verify=""
+        >
+          <strong>Before you run</strong>
+          <ol className="list-decimal pl-5">
+            {placement.beforeVerify.map(({ text, code }) => (
+              <li key={text}>
+                {text}
+                {code && (
+                  <>
+                    {" "}
+                    <code>{code}</code>
+                  </>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       <p
         className="my-2 text-sm [overflow-wrap:anywhere]"
         data-verify-command=""

@@ -6,6 +6,7 @@ export type Placement = {
   verify: string;
   note?: string;
   setup?: readonly FileBlock[];
+  beforeVerify?: readonly { text: string; code?: string }[];
 };
 
 const root = "Terminal (repo root)";
@@ -245,7 +246,8 @@ const go = (
   verify: string,
   note?: string,
   setup?: readonly FileBlock[],
-): Placement => ({ file, verify, note, setup });
+  beforeVerify?: Placement["beforeVerify"],
+): Placement => ({ file, verify, note, setup, beforeVerify });
 const prepend = (file: string, source: string) =>
   block(file, source, "File header. Add the lesson code below it once.");
 const testNote =
@@ -325,9 +327,21 @@ const sprint: Record<string, Placement> = {
       block(
         "cmd/dbprobe/main.go",
         probeMain,
-        startupNote +
-          " Create cmd/dbprobe first; use a fresh unused ID on each run.",
+        "Use this local-only program to check that a row can be written and read. The example uses ID 101; use a fresh ID when repeating it.",
       ),
+    ],
+    [
+      {
+        text: "From the repo root, create the probe directory:",
+        code: "mkdir -p cmd/dbprobe",
+      },
+      {
+        text: "In the Reference file selector above, choose cmd/dbprobe/main.go. Save that full example at:",
+        code: "cmd/dbprobe/main.go",
+      },
+      {
+        text: "Keep the store code in internal/store/player.go. With local Postgres running, export DATABASE_URL and apply migrations/001_players.sql before running the probe. With an unused fixture ID, it should print 25.",
+      },
     ],
   ),
   riTx: go(
@@ -462,6 +476,19 @@ const sprint: Record<string, Placement> = {
         workerMain,
         startupNote + " Ctrl-C cancels the worker.",
       ),
+    ],
+    [
+      {
+        text: "From the repo root, create the worker command directory:",
+        code: "mkdir -p cmd/worker",
+      },
+      {
+        text: "In the Reference file selector above, choose cmd/worker/main.go. Save that full example at:",
+        code: "cmd/worker/main.go",
+      },
+      {
+        text: "Export DATABASE_URL for local Postgres and apply the four sprint migrations before starting the worker.",
+      },
     ],
   ),
   riJobRecovery: go(

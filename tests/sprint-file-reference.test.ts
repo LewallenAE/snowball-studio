@@ -58,3 +58,23 @@ test("complete claim and cursor files keep earlier code and keep server wiring s
   assert.match(end.related[0].source, /^package main[\s\S]*store.ClaimElapsed/);
   assert.doesNotMatch(end.related[0].source, /reward.Credits|internal\/reward/);
 });
+
+test("probe and worker creation are explicit prerequisites, not hidden in the other file", () => {
+  for (const [lesson, name] of [
+    ["riPlayerLoad", "dbprobe"],
+    ["riJobLoop", "worker"],
+  ]) {
+    const { placement, related } = sprintFileReference(lesson, code);
+    const directory = "cmd/" + name;
+    const entry = directory + "/main.go";
+    assert.equal(placement.beforeVerify?.[0]?.code, "mkdir -p " + directory);
+    assert.equal(placement.beforeVerify?.[1]?.code, entry);
+    assert(
+      related.some(
+        ({ file, source }) =>
+          file === entry && source.startsWith("package main"),
+      ),
+    );
+    assert.equal(placement.verify, "go run ./" + directory);
+  }
+});

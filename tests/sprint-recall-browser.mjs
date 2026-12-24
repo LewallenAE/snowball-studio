@@ -56,6 +56,18 @@ try {
             await label.getAttribute("data-file-target"),
             "internal/store/player.go",
           );
+          const before = drill.locator("[data-before-verify]");
+          await before.waitFor({ state: "visible" });
+          assert.match(
+            await before.innerText(),
+            /mkdir -p cmd\/dbprobe[\s\S]*cmd\/dbprobe\/main.go/,
+          );
+          assert.equal(
+            await before.evaluate((node) =>
+              node.nextElementSibling?.hasAttribute("data-verify-command"),
+            ),
+            true,
+          );
           assert((await verify.innerText()).includes("go run ./cmd/dbprobe"));
         }
         const editor = drill.getByRole("textbox", { name: "Step 1 code" });
