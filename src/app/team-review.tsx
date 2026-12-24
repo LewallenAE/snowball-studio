@@ -1,7 +1,16 @@
 import type { TeamReviewRep } from "../content/types";
 
 export function TeamReview({ rep }: { rep: TeamReviewRep }) {
-  const { branch, title, evidence, review, response, workedExample } = rep;
+  const {
+    branch,
+    stagePaths,
+    commitMessage,
+    title,
+    evidence,
+    review,
+    response,
+    workedExample,
+  } = rep;
   return (
     <article
       aria-label="Team Workflow: Git and Pull Requests"
@@ -77,34 +86,47 @@ git switch main`}</code>
             </p>
           </li>
           <li>
-            <h3>Review the diff and commit</h3>
+            <h3>Stage, review, commit, and push</h3>
             <p>
-              Use <code>git diff</code> and <code>git status --short</code> to
-              review edits and new files. Stage only the intended files, inspect{" "}
-              <code>git diff --staged</code>, and commit. Keep local credentials
-              and generated output out of the diff.
+              From your repo root, run these one line at a time after the checks
+              pass. Use your actual filenames if they differ, and skip the last
+              line if you’re practicing without a GitHub remote.
             </p>
-            {workedExample && (
-              <>
-                <p>
-                  For example, with a new <code>main.go</code> and{" "}
-                  <code>go.mod</code>:
-                </p>
-                <pre>
-                  <code>{`go run .
-git add -- main.go go.mod
+            <pre aria-label="Git commands for this ticket">
+              <code>{`git status -sb
+git add -- ${stagePaths.join(" ")}
 git diff --staged
-git commit -m "Boot the idle engine"`}</code>
-                </pre>
-              </>
-            )}
+git commit -m "${commitMessage}"
+git push -u origin ${branch}`}</code>
+            </pre>
+            <ul>
+              <li>
+                <code>git status -sb</code> shows your branch plus changed and
+                new files. Check you’re on your boss branch before committing.
+              </li>
+              <li>
+                <code>git add --</code> stages only the named paths for the next
+                commit. The <code>--</code> ends the options, so Git treats what
+                follows as paths. Don’t add your local <code>.env</code>.
+              </li>
+              <li>
+                <code>git diff --staged</code> shows exactly what the next
+                commit will contain. Stop and fix it if the diff includes
+                something unintended.
+              </li>
+              <li>
+                <code>git commit -m</code> saves the staged changes to your
+                current branch with the message you provided.
+              </li>
+              <li>
+                <code>git push -u origin</code> publishes the branch to GitHub
+                and sets its upstream. Use plain <code>git push</code> for later
+                commits on that branch.
+              </li>
+            </ul>
           </li>
           <li>
             <h3>Open a pull request</h3>
-            <p>On GitHub, push your branch:</p>
-            <pre>
-              <code>{`git push -u origin ${branch}`}</code>
-            </pre>
             <p>
               Open a pull request with <code>main</code> as the base and your
               boss branch as the compare branch.

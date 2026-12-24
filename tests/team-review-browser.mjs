@@ -65,6 +65,27 @@ try {
       await instructions
         .getByText(`git switch -c boss/${branch}`, { exact: true })
         .waitFor();
+      const git = instructions.locator(
+        'pre[aria-label="Git commands for this ticket"]',
+      );
+      const commands = await git.innerText();
+      const lines = commands.split("\n");
+      assert.equal(lines.length, 5);
+      assert.equal(lines[0], "git status -sb");
+      assert.match(lines[1], /^git add -- [a-zA-Z0-9_. /-]+$/);
+      assert.equal(lines[2], "git diff --staged");
+      assert.match(lines[3], /^git commit -m "[^"]+"$/);
+      assert.equal(lines[4], `git push -u origin boss/${branch}`);
+      if (i === 1) {
+        assert.equal(
+          commands,
+          `git status -sb
+git add -- reward.go reward_test.go
+git diff --staged
+git commit -m "Add capped offline rewards and boundary tests"
+git push -u origin boss/02-reward-boundaries`,
+        );
+      }
       await instructions
         .getByText("How I proved it", { exact: false })
         .waitFor();

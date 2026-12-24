@@ -21,6 +21,8 @@ export interface Chunk {
 }
 export interface TeamReviewRep {
   branch: string;
+  stagePaths: readonly string[];
+  commitMessage: string;
   title: string;
   evidence: string;
   review: string;

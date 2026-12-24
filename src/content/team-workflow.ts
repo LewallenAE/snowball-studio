@@ -4,6 +4,8 @@ import type { TeamReviewRep } from "./types";
 export const sprintTeamWorkflow: Partial<Record<string, TeamReviewRep>> = {
   riMain: {
     branch: "boss/01-boot-engine",
+    stagePaths: ["main.go", "go.mod"],
+    commitMessage: "Boot the idle engine",
     title: "Boot the idle engine from the module root",
     evidence: "Show the exact go run . command and its one-line output.",
     review:
@@ -14,6 +16,8 @@ export const sprintTeamWorkflow: Partial<Record<string, TeamReviewRep>> = {
   },
   riTest: {
     branch: "boss/02-reward-boundaries",
+    stagePaths: ["reward.go", "reward_test.go"],
+    commitMessage: "Add capped offline rewards and boundary tests",
     title: "Calculate capped offline rewards",
     evidence:
       "Run go test ./... -v; show named tests for negative, zero, typical, and over-cap input.",
@@ -24,6 +28,15 @@ export const sprintTeamWorkflow: Partial<Record<string, TeamReviewRep>> = {
   },
   riPlayerLoad: {
     branch: "boss/03-postgres-player",
+    stagePaths: [
+      "compose.yaml",
+      "db/001_players.sql",
+      "store.go",
+      "main.go",
+      "go.mod",
+      "go.sum",
+    ],
+    commitMessage: "Persist players with Postgres",
     title: "Persist and read a player in Postgres",
     evidence:
       "Show the local DB startup command and the balance printed after a SQL read. Redact credentials and connection strings.",
@@ -34,6 +47,8 @@ export const sprintTeamWorkflow: Partial<Record<string, TeamReviewRep>> = {
   },
   riReplayTest: {
     branch: "boss/04-claim-replay",
+    stagePaths: ["db/002_claims.sql", "claim.go", "claim_test.go"],
+    commitMessage: "Prevent duplicate reward claims",
     title: "Credit a replayed claim only once",
     evidence:
       "Show the real Postgres result: same key retried, 12 gold stored, then 24 after a separate claim.",
@@ -44,6 +59,8 @@ export const sprintTeamWorkflow: Partial<Record<string, TeamReviewRep>> = {
   },
   riHTTPTest: {
     branch: "boss/05-claim-http",
+    stagePaths: ["claim_http.go", "main.go", "claim_http_test.go", "README.md"],
+    commitMessage: "Serve and test the claim endpoint",
     title: "Serve and test the claim endpoint",
     evidence:
       "Show the router test result and the separate real-Postgres replay evidence; label which uses a fake grant.",
@@ -54,6 +71,13 @@ export const sprintTeamWorkflow: Partial<Record<string, TeamReviewRep>> = {
   },
   riRace: {
     branch: "boss/06-claim-concurrency",
+    stagePaths: [
+      "db/003_reward_cursor.sql",
+      "claim.go",
+      "main.go",
+      "claim_concurrency_test.go",
+    ],
+    commitMessage: "Prevent concurrent claims from double-paying",
     title: "Prevent double credit across competing claim keys",
     evidence:
       "Show both concurrent requests use distinct keys for one fixed cutoff and report the stored balance and cursor.",
@@ -64,6 +88,13 @@ export const sprintTeamWorkflow: Partial<Record<string, TeamReviewRep>> = {
   },
   riJobRecovery: {
     branch: "boss/07-worker-recovery",
+    stagePaths: [
+      "db/004_reward_jobs.sql",
+      "worker.go",
+      "worker_test.go",
+      "README.md",
+    ],
+    commitMessage: "Recover a crashed reward worker",
     title: "Recover a crashed reward worker",
     evidence:
       "Show a non-skipped subprocess test against a fresh test DB: exit 99, no committed credit, restart, then 12 gold and one completed job.",
