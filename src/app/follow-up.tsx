@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { FollowUpSelector } from "../lib/follow-ups";
+import { useTabDraft } from "./tab-drafts";
 import { useReceipts } from "./usage";
 
 export function FollowUp({
@@ -14,7 +15,13 @@ export function FollowUp({
   question: string;
   selector: FollowUpSelector;
 }) {
-  const [answer, setAnswer] = useState("");
+  const [answer, setAnswer, ready] = useTabDraft(
+    "follow-up",
+    sprint ? 1 : 0,
+    chunk,
+    JSON.stringify(selector),
+    question,
+  );
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{
     passed: boolean;
@@ -71,7 +78,7 @@ export function FollowUp({
             aria-label={"Answer: " + question}
             maxLength={2000}
             rows={3}
-            disabled={busy}
+            disabled={busy || !ready}
             value={answer}
             onChange={(e) => {
               setAnswer(e.target.value);

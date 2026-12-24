@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTabDraft } from "./tab-drafts";
 import { checkRecallStep, sprintRecall } from "../content/sprint-recall";
 
 export function SprintTypingPractice({
@@ -12,8 +13,29 @@ export function SprintTypingPractice({
 }) {
   const { kind, steps } = sprintRecall(id, syntax);
   const pool = id === "riPool";
-  const [current, setCurrent] = useState(0);
-  const [draft, setDraft] = useState("");
+  const [raw, saveDraft, ready] = useTabDraft("sprint-recall", id);
+  let current = 0;
+  let draft = "";
+  try {
+    const saved = JSON.parse(raw || "null");
+    if (
+      saved?.syntax === syntax &&
+      Number.isInteger(saved?.current) &&
+      saved.current >= 0 &&
+      saved.current <= steps.length &&
+      typeof saved.draft === "string"
+    ) {
+      current = saved.current;
+      draft = current === steps.length ? "" : saved.draft;
+    }
+  } catch {
+    // Ignore an unreadable or out-of-date checkpoint.
+  }
+  function save(current: number, draft: string) {
+    saveDraft(
+      current || draft ? JSON.stringify({ current, draft, syntax }) : "",
+    );
+  }
   const [error, setError] = useState("");
   const editor = useRef<HTMLTextAreaElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
@@ -30,8 +52,7 @@ export function SprintTypingPractice({
     setError(feedback ?? "");
     if (feedback) return;
     moved.current = true;
-    setDraft("");
-    setCurrent(current + 1);
+    save(current + 1, "");
   }
 
   return (
@@ -104,9 +125,10 @@ export function SprintTypingPractice({
                       spellCheck={false}
                       autoCapitalize="off"
                       autoCorrect="off"
+                      disabled={!ready}
                       value={draft}
                       onChange={(e) => {
-                        setDraft(e.target.value);
+                        save(current, e.target.value);
                         setError("");
                       }}
                       onKeyDown={(e) => {
@@ -139,7 +161,7 @@ export function SprintTypingPractice({
               ? "Step complete."
               : `All ${steps.length} steps complete.`}
           </p>
-          <button type="button" className="link" onClick={() => setCurrent(0)}>
+          <button type="button" className="link" onClick={() => save(0, "")}>
             Start over
           </button>
         </>

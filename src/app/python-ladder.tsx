@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { PythonChecker } from "./python-checker";
 import {
   ranks,
@@ -16,9 +15,11 @@ export const pythonFamilies = [
 
 function Walkthrough({
   rung,
+  draftId,
   onLesson,
 }: {
   rung: Rung;
+  draftId: string;
   onLesson: (id: string) => void;
 }) {
   return (
@@ -38,7 +39,11 @@ function Walkthrough({
           </li>
         ))}
       </ul>
-      <PythonChecker checks={rung.checks} anyPair={rung.anyPair} />
+      <PythonChecker
+        draftId={draftId}
+        checks={rung.checks}
+        anyPair={rung.anyPair}
+      />
       <details>
         <summary>Hint · what changed?</summary>
         <p>{rung.change}</p>
@@ -122,7 +127,11 @@ export function PythonLadder({
       </div>
       <article key={family + "-" + level}>
         <small>{ranks[level].toUpperCase()}</small>
-        <Walkthrough rung={current.rungs[level]} onLesson={onLesson} />
+        <Walkthrough
+          draftId={JSON.stringify([current.name, current.rungs[level].title])}
+          rung={current.rungs[level]}
+          onLesson={onLesson}
+        />
       </article>
       {level + 1 < current.rungs.length && (
         <button type="button" onClick={() => setLevel(level + 1)}>

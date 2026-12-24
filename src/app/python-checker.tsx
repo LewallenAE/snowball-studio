@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTabDraft } from "./tab-drafts";
 import {
   pythonCodeLimit,
   startPythonRun,
@@ -8,13 +9,15 @@ import {
 } from "../lib/python-runner";
 
 export function PythonChecker({
+  draftId,
   checks,
   anyPair = false,
 }: {
+  draftId: string;
   checks: readonly string[];
   anyPair?: boolean;
 }) {
-  const [code, setCode] = useState("");
+  const [code, setCode, ready] = useTabDraft("python-ladder", draftId);
   const [runStatus, setRunStatus] = useState<"loading" | "running" | null>(
     null,
   );
@@ -39,10 +42,10 @@ export function PythonChecker({
   return (
     <div className="python-checker">
       <label className="dsa-label">
-        Try it first <small>(runs locally; not saved)</small>
+        Try it first <small>(runs locally; draft stays in this tab)</small>
         <textarea
           value={code}
-          readOnly={!!runStatus}
+          readOnly={!!runStatus || !ready}
           onChange={(e) => {
             setCode(e.target.value);
             if (!runStatus) setResult(null);

@@ -9,6 +9,7 @@ import {
   type MentorTarget,
 } from "../lib/mentor-types";
 import { useReceipts } from "./usage";
+import { useTabDraft } from "./tab-drafts";
 
 export function MentorChat({
   title,
@@ -24,7 +25,10 @@ export function MentorChat({
   setMode: (mode: MentorMode) => void;
 }) {
   const transcript = useRef<HTMLDivElement>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft, draftReady] = useTabDraft(
+    "mentor-question",
+    JSON.stringify(target),
+  );
   const [messages, setMessages] = useState<
     (MentorMessage & { model?: string })[]
   >([]);
@@ -39,7 +43,7 @@ export function MentorChat({
 
   async function send(question: string) {
     question = question.trim();
-    if (!question || pending) return;
+    if (!question || pending || !draftReady) return;
     setPending(question);
     setError("");
     try {
@@ -133,7 +137,7 @@ export function MentorChat({
                   key={question}
                   type="button"
                   className="link"
-                  disabled={!!pending}
+                  disabled={!!pending || !draftReady}
                   onClick={() => {
                     setDraft(question);
                     void send(question);
@@ -179,7 +183,7 @@ export function MentorChat({
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            disabled={!!pending}
+            disabled={!!pending || !draftReady}
             maxLength={mentorQuestionLimit}
             placeholder="What does the semicolon in this if statement do?"
           />

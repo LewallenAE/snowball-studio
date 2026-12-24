@@ -8,18 +8,48 @@ import type { SavedProgress } from "../lib/levels";
 import { FollowUp } from "./follow-up";
 import { TeamReview } from "./team-review";
 import { useState } from "react";
+import { client } from "./login";
+import { DraftScope, useTabDraft } from "./tab-drafts";
 import { chunks, modules as baseModules } from "../content/tracks";
 import { withInterviewDefense } from "../content/defense";
 import { grade } from "../lib/leak-validator";
 import type { InterviewDefenseEntry, IsolatedTemplate } from "../content/types";
 const modules = baseModules.map(withInterviewDefense);
 
-function Drill({ rep, n }: { rep: IsolatedTemplate; n: number }) {
-  const [answer, set] = useState(""),
-    [msg, show] = useState("");
+function Drill({
+  rep,
+  n,
+  track,
+  lesson,
+}: {
+  rep: IsolatedTemplate;
+  n: number;
+  track: number;
+  lesson: string;
+}) {
+  const [answer, set, ready] = useTabDraft(
+    "isolated",
+    track,
+    lesson,
+    n,
+    rep.prompt,
+  );
+  const [checked, markChecked] = useTabDraft(
+    "isolated-check",
+    track,
+    lesson,
+    n,
+    rep.prompt,
+  );
+  const result =
+    checked && checked === answer ? grade(answer, rep.answer) : null;
+  const msg = result
+    ? result.passed
+      ? "Matches the reference."
+      : result.hint || "Try again"
+    : "";
   function check() {
-    const result = grade(answer, rep.answer);
-    show(result.passed ? "Matches the reference." : result.hint || "Try again");
+    if (answer.trim()) markChecked(answer);
   }
   return (
     <article>
@@ -28,10 +58,11 @@ function Drill({ rep, n }: { rep: IsolatedTemplate; n: number }) {
       <textarea
         aria-label={"Drill " + n}
         value={answer}
+        disabled={!ready}
         spellCheck={false}
         onChange={(e) => {
           set(e.target.value);
-          show("");
+          markChecked("");
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) check();
@@ -100,6 +131,13 @@ function InterviewDefense({
   );
 }
 export default function Review() {
+  const session = client.useSession();
+  const userId = session.data?.user.id;
+  const draftScope = userId
+    ? "user:" + userId
+    : session.isPending
+      ? null
+      : "guest";
   const [m, setModule] = useState(0),
     [u, setUnit] = useState(0),
     [step, setStep] = useState(0),
@@ -140,7 +178,7 @@ export default function Review() {
     );
   }
   return (
-    <>
+    <DraftScope.Provider value={draftScope}>
       <main>
         <aside>
           <small>PROJECT SPRINT</small>
@@ -341,7 +379,13 @@ export default function Review() {
                 )}
                 <h2>Stage 2 · Isolated Practice</h2>
                 {active.reps.map((rep, i) => (
-                  <Drill key={active.id + i} rep={rep} n={i + 1} />
+                  <Drill
+                    key={active.id + i}
+                    rep={rep}
+                    n={i + 1}
+                    track={track.id}
+                    lesson={active.id}
+                  />
                 ))}
               </>
             )}
@@ -382,6 +426,6 @@ export default function Review() {
               }
         }
       />
-    </>
+    </DraftScope.Provider>
   );
 }

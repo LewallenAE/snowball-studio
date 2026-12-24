@@ -1,5 +1,11 @@
 "use client";
 import { useReceipts } from "./usage";
+import {
+  draftKey,
+  readTabDraft,
+  writeTabDraft,
+  useTabDraft,
+} from "./tab-drafts";
 import { useState, useEffect } from "react";
 import type { SavedProgress } from "../lib/levels";
 type Drill = {
@@ -43,30 +49,59 @@ export default function Practice(props: Props) {
       <small>
         {props.boss ? "STAGE 4 · BOSS REVIEW" : "STAGE 3 · PRIVATE AI SNOWBALL"}
       </small>
-      {session.isPending ? (
+      {session.data?.user.id ? (
+        <Private
+          key={session.data.user.id}
+          userId={session.data.user.id}
+          {...props}
+        />
+      ) : session.isPending ? (
         <p>Checking sign-in…</p>
-      ) : session.data ? (
-        <Private {...props} />
       ) : (
         <p>Sign in or create an account in the header to save your progress.</p>
       )}
     </article>
   );
 }
-function Private({ chunk, boss, sprint, setSaved }: Props) {
+function Private({
+  chunk,
+  boss,
+  sprint,
+  setSaved,
+  userId,
+}: Props & { userId: string }) {
   const { record, view } = useReceipts();
   const [state, set] = useState<State>({ drills: [], deficiencies: [] }),
     [id, pick] = useState(""),
-    [answer, write] = useState(""),
     [message, show] = useState(""),
     [grading, setGrading] = useState(false),
     [busy, wait] = useState(true),
-    [code, edit] = useState(""),
-    [terminalOutput, output] = useState(""),
-    [explanation, explain] = useState(""),
     [model, choose] = useState(""),
     [models, setModels] = useState<string[]>([]);
-  const [drafts, saveDrafts] = useState<Record<string, string>>({});
+  const scope = sprint ? "sprint" : "skill";
+  const selectedKey = draftKey(
+    "user:" + userId,
+    "practice-selected",
+    scope,
+    chunk,
+  );
+  const [code, edit, codeReady] = useTabDraft("boss-code", scope, chunk);
+  const [terminalOutput, output, outputReady] = useTabDraft(
+    "boss-output",
+    scope,
+    chunk,
+  );
+  const [explanation, explain, explanationReady] = useTabDraft(
+    "practice-explanation",
+    scope,
+    chunk,
+  );
+  const [rawAnswer, saveAnswer, answerReady] = useTabDraft(
+    "practice-answer",
+    scope,
+    chunk,
+    id,
+  );
   const active = state.drills.find((d) => d.id === id),
     batch = state.drills.filter((d) => d.batch_key === active?.batch_key),
     index = batch.findIndex((d) => d.id === id),
@@ -76,11 +111,19 @@ function Private({ chunk, boss, sprint, setSaved }: Props) {
     p = state.progress,
     report = state.bossAssessment?.report;
   const canUseAI = state.canUseAI !== false;
+  let answer = active?.answer ?? "";
+  if (rawAnswer) {
+    try {
+      const draft = JSON.parse(rawAnswer);
+      if (typeof draft === "string") answer = draft;
+    } catch {
+      // A malformed local draft must not hide the server's saved answer.
+    }
+  }
   function load(d?: Drill) {
     if (id && id === d?.id) return;
-    if (id) saveDrafts((old) => ({ ...old, [id]: answer }));
     pick(d?.id || "");
-    write(d ? (drafts[d.id] ?? d.answer ?? "") : "");
+    if (d) writeTabDraft(selectedKey, d.id);
     show("");
     setGrading(false);
   }
@@ -129,7 +172,23 @@ function Private({ chunk, boss, sprint, setSaved }: Props) {
         }));
       }
       if (action === "state" || action === "generate_batch") {
-        load(r.drills.find((d: Drill) => d.passed == null) ?? r.drills[0]);
+        const drills: Drill[] = r.drills;
+        const selected = action === "state" ? readTabDraft(selectedKey) : "";
+        load(
+          drills.find((d) => {
+            if (d.id !== selected) return false;
+            const draft = readTabDraft(
+              draftKey("user:" + userId, "practice-answer", scope, chunk, d.id),
+            );
+            // Resume a queued or resubmission draft, otherwise continue the batch.
+            return (
+              d.passed == null ||
+              (!!draft && draft !== JSON.stringify(d.answer ?? ""))
+            );
+          }) ??
+            drills.find((d) => d.passed == null) ??
+            drills[0],
+        );
       }
       if (action === "explain" && r.advice)
         show((r.passed ? "Passed · " : "Retry · ") + r.advice);
@@ -189,6 +248,7 @@ function Private({ chunk, boss, sprint, setSaved }: Props) {
               Your IDE Code
               <textarea
                 rows={10}
+                disabled={!codeReady}
                 value={code}
                 onChange={(e) => edit(e.target.value)}
               />
@@ -197,6 +257,7 @@ function Private({ chunk, boss, sprint, setSaved }: Props) {
               Terminal / Test Output
               <textarea
                 rows={6}
+                disabled={!outputReady}
                 value={terminalOutput}
                 onChange={(e) => output(e.target.value)}
               />
@@ -297,9 +358,10 @@ function Private({ chunk, boss, sprint, setSaved }: Props) {
                 <p className="ticket">{active.prompt}</p>
                 <textarea
                   aria-label="Snowball answer"
+                  disabled={!answerReady}
                   value={answer}
                   onChange={(e) => {
-                    write(e.target.value);
+                    saveAnswer(JSON.stringify(e.target.value));
                     if (grading) {
                       setGrading(false);
                       show("");
@@ -359,6 +421,7 @@ function Private({ chunk, boss, sprint, setSaved }: Props) {
             <label>
               Explain It Out Loud
               <textarea
+                disabled={!explanationReady}
                 value={explanation}
                 onChange={(e) => explain(e.target.value)}
                 maxLength={2000}
