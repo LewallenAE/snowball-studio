@@ -1,5 +1,6 @@
 "use client";
 import Practice from "./practice";
+import { SprintTypingPractice } from "./sprint-typing-practice";
 import { FloatingMentor } from "./floating-mentor";
 import { PythonLadder, pythonFamilies } from "./python-ladder";
 import { LearningProgress } from "./learning-progress";
@@ -295,7 +296,15 @@ export default function Review() {
                     ))}
                   </div>
                 )}
-                <pre>{active.syntax}</pre>
+                {track.id === 0 ? (
+                  <SprintTypingPractice
+                    key={"sprint-recall:" + active.id}
+                    id={active.id}
+                    syntax={active.syntax}
+                  />
+                ) : (
+                  <pre>{active.syntax}</pre>
+                )}
                 <div className="risk">
                   <strong>What Breaks in Production</strong>
                   <p>{active.failureMode}</p>
