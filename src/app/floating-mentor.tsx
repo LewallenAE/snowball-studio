@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { client } from "./login";
+import { mentorLocationKey, type MentorLocation } from "./mentor-thread-store";
+import { useMentorSize } from "./use-mentor-size";
 import { MentorChat } from "./ask-mentor";
 import type { MentorMode, MentorTarget } from "../lib/mentor-types";
 
@@ -8,7 +11,6 @@ type Point = { x: number; y: number };
 type Bounds = Point & { width: number; height: number };
 const size = 48;
 const margin = 12;
-const gap = 10;
 const positionKey = "snowball.mentor.position.v1";
 
 function viewport(): Bounds {
@@ -30,34 +32,16 @@ function fit(p: Point, box: Bounds): Point {
   };
 }
 
-function panelPosition(dot: Point, box: Bounds) {
-  const width = Math.min(360, box.width - 2 * margin);
-  const above = dot.y - box.y - margin - gap;
-  const below = box.y + box.height - dot.y - size - margin - gap;
-  const height = Math.min(455, Math.max(above, below));
-  const useWholeViewport = height < 285;
-  return {
-    left: clamp(
-      dot.x + size - width,
-      box.x + margin,
-      box.x + box.width - width - margin,
-    ),
-    top: useWholeViewport
-      ? box.y + margin
-      : above >= below
-        ? dot.y - gap - height
-        : dot.y + size + gap,
-    width,
-    height: useWholeViewport ? Math.min(455, box.height - 2 * margin) : height,
-  };
-}
-
 export function FloatingMentor({
   title,
   target,
+  scope,
+  location,
 }: {
   title: string;
   target: MentorTarget;
+  scope: string;
+  location: MentorLocation;
 }) {
   const [box, setBox] = useState<Bounds | null>(null);
   const [position, setPosition] = useState<Point | null>(null);
@@ -78,6 +62,10 @@ export function FloatingMentor({
   const point = box
     ? fit(position ?? { x: box.x + box.width, y: box.y + box.height }, box)
     : null;
+
+  const session = client.useSession();
+  const userId = session.data?.user.id;
+  const { panelStyle, handleProps } = useMentorSize(point, box);
 
   useEffect(() => {
     const update = () => setBox(viewport());
@@ -101,6 +89,14 @@ export function FloatingMentor({
   useEffect(() => {
     if (open) panel.current?.focus({ preventScroll: true });
   }, [open]);
+
+  const resume = JSON.stringify(location);
+  useEffect(() => {
+    if (!open) return;
+    try {
+      sessionStorage.setItem(mentorLocationKey, resume);
+    } catch {}
+  }, [open, resume]);
 
   function storePosition(p: Point) {
     try {
@@ -139,6 +135,9 @@ export function FloatingMentor({
     if (p.moved) storePosition(p.latest);
   }
   function close() {
+    try {
+      sessionStorage.removeItem(mentorLocationKey);
+    } catch {}
     setOpen(false);
     dot.current?.focus({ preventScroll: true });
   }
@@ -226,16 +225,32 @@ export function FloatingMentor({
         tabIndex={-1}
         className="mentor-panel"
         hidden={!open}
-        style={point && box ? panelPosition(point, box) : undefined}
+        style={panelStyle}
       >
         <MentorChat
-          key={JSON.stringify(target)}
+          key={userId ? "account:" + userId : "guest"}
+          scope={scope}
+          account={!!userId}
+          enabled={open && !session.isPending}
           title={title}
           target={target}
           close={close}
           mode={mode}
           setMode={setMode}
         />
+        {handleProps && (
+          <button {...handleProps}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+              <path
+                d="M3 13 13 3M8 13l5-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        )}
       </section>
     </div>
   );

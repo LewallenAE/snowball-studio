@@ -1,6 +1,7 @@
 import { AccountHeader } from "./login";
 import { publicAccounts } from "../lib/accounts";
 import "./style.css";
+import "./mentor-size.css";
 export const metadata = { title: "Snowball Studio · Curriculum review" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

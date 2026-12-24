@@ -1,0 +1,99 @@
+.mentor-widget .mentor-resize {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #8fa0b5;
+  touch-action: none;
+  user-select: none;
+}
+
+.mentor-widget .mentor-resize:hover,
+.mentor-widget .mentor-resize:focus-visible {
+  background: var(--line);
+  color: var(--mint);
+}
+
+.mentor-resize svg {
+  color: inherit;
+  pointer-events: none;
+}
+
+.mentor-resize-top {
+  top: 2px;
+}
+
+.mentor-resize-bottom {
+  bottom: 2px;
+}
+
+.mentor-resize-left {
+  left: 2px;
+}
+
+.mentor-resize-right {
+  right: 2px;
+}
+
+.mentor-resize-top.mentor-resize-left,
+.mentor-resize-bottom.mentor-resize-right {
+  cursor: nwse-resize;
+}
+
+.mentor-resize-top.mentor-resize-right,
+.mentor-resize-bottom.mentor-resize-left {
+  cursor: nesw-resize;
+}
+
+.mentor-resize-top.mentor-resize-right svg,
+.mentor-resize-bottom.mentor-resize-left svg {
+  transform: scaleX(-1);
+}
+
+/* Keep the corner affordance clear of controls adjacent to that corner. */
+.mentor-panel:has(.mentor-resize-top.mentor-resize-right) .mentor-top {
+  padding-inline-end: 32px;
+}
+
+.mentor-panel:has(.mentor-resize-top.mentor-resize-left) .mentor-top {
+  padding-inline-start: 32px;
+}
+
+.mentor-panel:has(.mentor-resize-bottom.mentor-resize-left) .mentor-form {
+  padding-inline-start: 32px;
+}
+
+.mentor-panel:has(.mentor-resize-bottom.mentor-resize-right) .mentor-form {
+  padding-inline-end: 32px;
+}
+
+@media (max-width: 640px) {
+  .mentor-widget > .mentor-panel {
+    border-inline: 0;
+    border-bottom: 0;
+  }
+
+  .mentor-widget .mentor-resize {
+    display: none;
+  }
+
+  .mentor-panel .mentor-layout {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .mentor-panel .mentor-transcript {
+    min-height: min(4rem, 15dvh);
+  }
+
+  .mentor-panel .mentor-form {
+    padding-bottom: max(9px, env(safe-area-inset-bottom));
+  }
+}

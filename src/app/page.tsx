@@ -6,7 +6,8 @@ import { LearningProgress } from "./learning-progress";
 import type { SavedProgress } from "../lib/levels";
 import { FollowUp } from "./follow-up";
 import { TeamReview } from "./team-review";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { mentorLocationKey, type MentorLocation } from "./mentor-thread-store";
 import { chunks, modules as baseModules } from "../content/tracks";
 import { poolWalkthrough } from "../content/pool-walkthrough";
 import { withInterviewDefense } from "../content/defense";
@@ -17,6 +18,7 @@ const skillGroups = [
   { title: "Golang", ids: [0, 1, 3, 6], numbered: true },
   { title: "Databases", ids: [2] },
   { title: "AI", ids: [5] },
+  { title: "Interview Preparation", ids: [4] },
 ];
 
 function SkillTracks({
@@ -38,7 +40,7 @@ function SkillTracks({
         {number !== undefined && (
           <span aria-hidden="true">{String(number).padStart(2, "0")}</span>
         )}
-        {modules[index].title}
+        {id === 4 ? "Python DSA" : modules[index].title}
       </button>
     );
   }
@@ -57,7 +59,6 @@ function SkillTracks({
           </div>
         </details>
       ))}
-      {trackButton(4)}
     </div>
   );
 }
@@ -157,6 +158,40 @@ export default function Review() {
     ),
     [pythonFamily, setPythonFamily] = useState(0),
     [pythonLevel, setPythonLevel] = useState(0);
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(mentorLocationKey);
+      if (!raw) return;
+      sessionStorage.removeItem(mentorLocationKey);
+      const location = JSON.parse(raw) as MentorLocation;
+      if (
+        !Number.isInteger(location.track) ||
+        !Number.isInteger(location.unit) ||
+        !Number.isInteger(location.step)
+      )
+        return;
+      const index = modules.findIndex(
+        (candidate) => candidate.id === location.track,
+      );
+      const ticket = modules[index]?.units[location.unit];
+      if (!ticket || location.step < 0 || location.step > ticket.chunks.length)
+        return;
+      setModule(index);
+      setUnit(location.unit);
+      setStep(location.step);
+      if (
+        location.track === 4 &&
+        location.lane === "interview" &&
+        Number.isInteger(location.family) &&
+        Number.isInteger(location.level) &&
+        pythonFamilies[location.family]?.rungs[location.level]
+      ) {
+        setPythonLane("interview");
+        setPythonFamily(location.family);
+        setPythonLevel(location.level);
+      }
+    } catch {}
+  }, []);
   const locked = saved?.locked ?? [];
   const completeBosses = new Set(saved?.qualifiedBosses ?? []);
   const track = modules[m],
@@ -447,6 +482,19 @@ export default function Review() {
         </section>
       </main>
       <FloatingMentor
+        location={{
+          track: track.id,
+          unit: u,
+          step,
+          lane: pythonLane,
+          family: pythonFamily,
+          level: pythonLevel,
+        }}
+        scope={
+          showLadder
+            ? `t4:problem:${pythonFamily}:${pythonLevel}`
+            : `t${track.id}:ticket:${unit.chunks.at(-1)!.id}`
+        }
         title={
           showLadder
             ? pythonFamilies[pythonFamily].rungs[pythonLevel].title

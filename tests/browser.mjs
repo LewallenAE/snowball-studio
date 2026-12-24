@@ -120,6 +120,7 @@ try {
     "Golang",
     "Databases",
     "AI",
+    "Interview Preparation",
   ]);
   assert.deepEqual(await groups.first().getByRole("button").allTextContents(), [
     "01Go Backend Sprint: Idle Engine",
@@ -280,7 +281,7 @@ try {
     await page.getByText("Interview Follow-Up", { exact: true }).count(),
     0,
   );
-  await chooseTrack(modules.filter({ hasText: "Python & DSA" }));
+  await chooseTrack(modules.filter({ hasText: "Python DSA" }));
   assert.equal(await page.locator("nav details").count(), 9);
   assert.equal(await page.locator("nav details button").count(), 72);
   await page

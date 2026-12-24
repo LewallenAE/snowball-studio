@@ -31,8 +31,12 @@ try {
   }
   await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle" });
   await page
+    .locator(".skill-tracks summary")
+    .filter({ hasText: "Interview Preparation" })
+    .click();
+  await page
     .locator(".skill-tracks .skill-track")
-    .filter({ hasText: "Python & DSA" })
+    .filter({ hasText: "Python DSA" })
     .click();
   await page.getByRole("button", { name: "Interview Problem Ladder" }).click();
   const editor = page.getByRole("textbox", { name: /Python editor/ });

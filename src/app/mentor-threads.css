@@ -1,0 +1,62 @@
+.mentor-threadbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.mentor-threadbar label {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.mentor-threadbar select {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  padding: 4px 6px;
+  margin: 2px 0 0;
+  text-overflow: ellipsis;
+}
+.mentor-thread-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+}
+.mentor-thread-actions button {
+  padding: 4px 5px;
+  font-size: 0.75rem;
+}
+.mentor-chat-notice {
+  padding: 6px 12px;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.mentor-chat-notice button {
+  padding: 4px 6px;
+}
+.mentor-top .mentor-thread-actions {
+  flex-shrink: 0;
+}
+.mentor-top h2 {
+  font-size: 1rem;
+}
+.mentor-model {
+  margin: 0;
+}
+.mentor-form label {
+  margin: 0;
+}
+.mentor-submit {
+  padding-right: 27px;
+}
+@media (max-width: 640px) {
+  .mentor-submit {
+    padding-right: 0;
+  }
+}
