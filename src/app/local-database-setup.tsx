@@ -1,7 +1,10 @@
 import {
   bashCopyLocalEnv,
+  bashCreateLocalEnvExample,
   bashExportLocalEnv,
   localDatabaseUrl,
+  localEnvExample,
+  localGitignore,
   powerShellLocalEnv,
   testDatabases,
   type DatabaseSetup,
@@ -21,11 +24,38 @@ export function LocalDatabaseSetup({ mode }: { mode: DatabaseSetup }) {
       <h2>Local database setup</h2>
       <ol className="list-decimal pl-5">
         <li>
-          <strong>Create the file.</strong> In{" "}
-          <strong>Wait for readiness</strong>, save <code>.env.example</code>{" "}
-          and <code>.gitignore</code> in the repo root beside{" "}
-          <code>compose.yaml</code>. Copy the example in WSL2 or any Bash
-          terminal:
+          <strong>Create the file.</strong> In your project repo root, beside
+          <code> compose.yaml</code>, create a file named{" "}
+          <code>.env.example</code> (include the leading dot) with these exact
+          contents:
+          <pre data-env-example="">
+            <code>{localEnvExample}</code>
+          </pre>
+          <details>
+            <summary>Or create .env.example from your WSL2 terminal</summary>
+            <p>
+              Run this in the repo root. It writes the file only if it does not
+              already exist.
+            </p>
+            <pre data-create-env-example="">
+              <code>{bashCreateLocalEnvExample}</code>
+            </pre>
+          </details>
+          <p>
+            Do not run <code>.env.example</code> itself. It is a template.
+          </p>
+          <p>
+            Create or update <code>.gitignore</code> in the same directory. Keep
+            any existing rules and add these if missing:
+          </p>
+          <pre data-env-ignore="">
+            <code>{localGitignore}</code>
+          </pre>
+          <p>
+            Once <code>.env.example</code> exists on disk, copy it to{" "}
+            <code>.env</code> in WSL2 or Bash. This keeps an existing{" "}
+            <code>.env</code> untouched:
+          </p>
           <pre>
             <code>{bashCopyLocalEnv}</code>
           </pre>

@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium } from "playwright";
 
 const migrationByLesson = {
@@ -88,6 +92,71 @@ try {
           assert((await setup.innerText()).includes("cp .env.example .env"));
           assert((await setup.innerText()).includes(". ./.env"));
           assert((await setup.innerText()).includes("DB_PASSWORD"));
+          const template = setup.locator("[data-env-example]");
+          assert(await template.isVisible());
+          assert.match(
+            await template.innerText(),
+            /^DATABASE_URL=postgresql:/m,
+          );
+          assert.match(
+            await setup.locator("[data-env-ignore]").innerText(),
+            /^\.env$/m,
+          );
+          assert.match(
+            await setup.innerText(),
+            /DB_PASSWORD=change-me-local-only[\s\S]*DATABASE_URL=postgresql:[\s\S]*cp \.env.example \.env/,
+          );
+          if (width === 1280) {
+            await setup
+              .getByText("Or create .env.example from your WSL2 terminal", {
+                exact: true,
+              })
+              .click();
+            const create = await setup
+              .locator("[data-create-env-example]")
+              .innerText();
+            const cwd = mkdtempSync(join(tmpdir(), "studio-env-create-"));
+            try {
+              const codes = await setup
+                .locator("ol > li > pre")
+                .allTextContents();
+              const copy = codes.find((s) =>
+                s.includes("cp .env.example .env"),
+              );
+              const load = codes.find((s) => s.includes(". ./.env"));
+              assert(copy && load);
+              const result = spawnSync(
+                "bash",
+                [
+                  "-ec",
+                  create +
+                    "\n" +
+                    copy +
+                    "\n" +
+                    load +
+                    "\nprintenv DATABASE_URL",
+                ],
+                { cwd, encoding: "utf8" },
+              );
+              assert.equal(result.status, 0, result.stderr);
+              assert.equal(
+                readFileSync(join(cwd, ".env.example"), "utf8"),
+                (await template.textContent()) + "\n",
+              );
+              await setup
+                .getByText("Or create .env.example from your WSL2 terminal", {
+                  exact: true,
+                })
+                .click();
+              assert.equal(
+                new URL(result.stdout.trim()).password,
+                "change-me-local-only",
+              );
+            } finally {
+              rmSync(cwd, { recursive: true, force: true });
+            }
+          }
+
           assert.match(
             await setup.innerText(),
             /Create the file[\s\S]*cp \.env.example \.env[\s\S]*No existing password is needed[\s\S]*existing password in both places[\s\S]*Load your \.env/,

@@ -47,8 +47,9 @@ The typing drill still uses only the lesson’s lines.
 If you started with a root `main.go`, move it to `cmd/server/main.go` instead of
 creating a second copy. Existing progress IDs are unchanged.
 
-In the Unit 03 database lesson, save the placeholder `.env.example` and add the
-`.gitignore` rules. With Bash or Git Bash at the Idle Engine repo root:
+Unit 03 shows the contents of `.env.example` and `.gitignore` above the copy
+command. Create `.env.example` in the Idle Engine repo root beside
+`compose.yaml` and add the ignore rules. Then, in WSL2 or Bash:
 
 ```sh
 test -e .env || cp .env.example .env

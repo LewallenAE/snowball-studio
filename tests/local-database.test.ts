@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   bashLoadLocalEnv,
+  bashCreateLocalEnvExample,
   localEnvExample,
   localGitignore,
 } from "../src/content/local-database";
@@ -21,7 +22,11 @@ test("clean checkout can copy and export the matching local-only samples without
     return r.stdout;
   };
   try {
-    writeFileSync(join(cwd, ".env.example"), localEnvExample + "\n");
+    bash(bashCreateLocalEnvExample);
+    assert.equal(
+      readFileSync(join(cwd, ".env.example"), "utf8"),
+      localEnvExample + "\n",
+    );
     writeFileSync(join(cwd, ".gitignore"), localGitignore);
     const [pass, address] = bash(
       bashLoadLocalEnv +

@@ -9,6 +9,13 @@ export const localEnvExample = [
   `DATABASE_URL=${localDatabaseUrl("postgres")}`,
 ].join("\n");
 
+export const bashCreateLocalEnvExample = [
+  "if [ ! -e .env.example ]; then",
+  "  cat > .env.example <<'ENV_EXAMPLE'",
+  localEnvExample,
+  "ENV_EXAMPLE",
+  "fi",
+].join("\n");
 export const bashCopyLocalEnv = "test -e .env || cp .env.example .env";
 export const bashExportLocalEnv = "set -a\n. ./.env\nset +a";
 export const bashLoadLocalEnv = bashCopyLocalEnv + "\n" + bashExportLocalEnv;
