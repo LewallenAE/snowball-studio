@@ -82,6 +82,17 @@ export function LocalDatabaseSetup({ mode }: { mode: DatabaseSetup }) {
         </li>
       </ol>
       <details>
+        <summary>Host port already in use?</summary>
+        <p>
+          Change only the host-side port in <code>compose.yaml</code>, for
+          example
+          <code> 127.0.0.1:5433:5432</code>. Change the port in your private
+          <code> DATABASE_URL</code> to <code>5433</code>, then reload
+          <code> .env</code>. The right-hand port stays <code>5432</code>
+          because Postgres inside the container still listens there.
+        </p>
+      </details>
+      <details>
         <summary>PowerShell or custom passwords</summary>
         <p>
           If you change the local password, update both values in{" "}

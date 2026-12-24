@@ -101,3 +101,20 @@ test("boss evidence keeps test results but masks pasted passwords and connection
   assert.match(result, /--- PASS: TestGrantReplay/);
   assert.match(result, /ok   idle-engine\/internal\/store/);
 });
+
+test("redaction keeps loopback port evidence through both client and server but hides secrets and remote targets", () => {
+  const output = [
+    'export DATABASE_URL="postgresql://fake-user:fake-password@127.0.0.1:5433/private-db?sslmode=disable"',
+    "psql connected using postgres://user:fake-password@private.example.test:5433/private-db",
+    "PGPASSWORD: fake-env-secret",
+    "--- PASS: TestGrantReplay",
+  ].join("\n");
+  const masked = redactBossOutput(output);
+  assert.equal(redactBossOutput(masked), masked);
+  assert.match(
+    masked,
+    /DATABASE_URL=\[REDACTED DATABASE URL; local endpoint 127\.0\.0\.1:5433\]/,
+  );
+  assert.doesNotMatch(masked, /fake-|private\.example|private-db|sslmode/);
+  assert.match(masked, /--- PASS: TestGrantReplay/);
+});

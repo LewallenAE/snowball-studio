@@ -109,7 +109,7 @@ export default [
         "Returning the requested value instead of reading it back does not verify persistence.",
       ),
     ],
-    "Build ticket: local database storage. Use a fixed test ID and an empty local database to verify the first insert.",
+    "Build ticket: local database storage. Use a fixed test ID and an empty local database to verify the first insert. Your published host port can differ from the example as long as DATABASE_URL targets it. Any finite Ping deadline is acceptable. An earlier failed attempt does not invalidate a successful retry.",
     "Bring Postgres up with the password supplied by the environment and apply the players table DDL.",
     "From Go, use a bounded pool probe, then insert and read back the same player balance with bound SQL values. Print the read value locally.",
   ),

@@ -171,10 +171,6 @@ export async function POST(req: Request) {
       const report = await verifyBoss(
         unit.title,
         unit.boss,
-        plan(
-          unit.chunks.map((c) => c.id),
-          catalog,
-        ),
         code,
         safeTerminalOutput,
         model,

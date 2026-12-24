@@ -294,20 +294,12 @@ test("fast explanations and grading, independent review model and strict evidenc
     },
   };
   assert(
-    !(
-      await verifyBoss(
-        "Go",
-        boss,
-        [chunks[0]],
-        "code",
-        "output",
-        "anthropic/fast",
-      )
-    ).qualified,
+    !(await verifyBoss("Go", boss, "code", "output", "anthropic/fast"))
+      .qualified,
   );
   assert.deepEqual(seen, ["fast/500", "fast/400", "review/1800"]);
   await assert.rejects(
-    verifyBoss("Go", { ...boss, criteria: ["different"] }, [], "code", "out"),
+    verifyBoss("Go", { ...boss, criteria: ["different"] }, "code", "out"),
     /Incomplete/,
   );
 });
@@ -690,4 +682,76 @@ test("interview grading resolves trusted lesson and boss questions without progr
     true,
   );
   assert.equal(calls.length, 2);
+});
+
+test("Unit 03 Boss Review sends the published criteria, not example ports or timeouts", async (t) => {
+  const { verifyBoss } = await import("../src/lib/instructor");
+  const { milestones } = await import("../src/content/tracks");
+  const { redactBossOutput } = await import("../src/lib/boss-evidence");
+  const unit = milestones[2];
+  assert.match(unit.title, /Persist a player/);
+  const original = global.fetch,
+    env = { ...process.env };
+  t.after(() => {
+    global.fetch = original;
+    process.env = env;
+  });
+  Object.assign(process.env, {
+    LLM_PROVIDER: "anthropic",
+    LLM_REVIEW_MODEL: "review",
+    ANTHROPIC_API_KEY: "fake",
+  });
+  const sample = [
+    "Earlier attempt: bind 5432 failed (already in use)",
+    "Final compose db is healthy",
+    "DATABASE_URL=postgresql://postgres:fake-secret@127.0.0.1:5433/postgres",
+    "psql -f migrations/001_players.sql",
+    "CREATE TABLE",
+    "go run ./cmd/dbprobe",
+    "25",
+  ].join("\n");
+  global.fetch = async (_, init) => {
+    const req = JSON.parse(String(init?.body));
+    const system = req.system[0].text;
+    assert.doesNotMatch(system, /5432:5432|3\*time.Second|"scope":/);
+    assert.match(system, /Grade only the listed acceptance criteria/);
+    assert.match(system, /different host port or any finite timeout/);
+    assert.match(
+      system,
+      /earlier error that was fixed is not a reason to fail/,
+    );
+    for (const criterion of unit.boss.criteria)
+      assert(system.includes(criterion));
+    const submission = JSON.parse(req.messages[0].content);
+    assert.match(submission.code, /5433:5432/);
+    assert.match(submission.code, /5\*time.Second/);
+    assert.match(submission.terminalOutput, /local endpoint 127\.0\.0\.1:5433/);
+    assert.match(submission.terminalOutput, /CREATE TABLE[\s\S]*25/);
+    assert.doesNotMatch(submission.terminalOutput, /fake-secret/);
+    return Response.json({
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({
+            qualified: false,
+            summary:
+              "Both published criteria demonstrated by the successful retry.",
+            criteria: unit.boss.criteria.map((criterion) => ({
+              criterion,
+              passed: true,
+              note: "Final successful evidence.",
+            })),
+          }),
+        },
+      ],
+    });
+  };
+  const report = await verifyBoss(
+    unit.title,
+    unit.boss,
+    'ports: ["127.0.0.1:5433:5432"]\nprobe, cancel := context.WithTimeout(ctx, 5*time.Second)',
+    redactBossOutput(sample),
+  );
+  assert(report.qualified);
+  assert.equal(report.summary, "All published criteria passed.");
 });

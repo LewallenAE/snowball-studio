@@ -536,7 +536,6 @@ export async function gradeFollowUp(
 export async function verifyBoss(
   unitTitle: string,
   boss: BossTicket,
-  scope: Chunk[],
   code: string,
   terminalOutput: string,
   modelId?: string,
@@ -550,11 +549,10 @@ export async function verifyBoss(
     {
       system:
         secure +
-        "Review the pasted code and terminal evidence. You did not execute it. Require supporting evidence. Report each criterion verbatim in order and qualify only if all pass. Unit Boss criteria are authoritative; worked examples are context, not a second rubric. Use the submitted schema, route and function names consistently when checking the evidence. Do not require incidental example identifiers not named by the criteria. " +
+        "Review the submitted code and terminal evidence; you did not execute it. Grade only the listed acceptance criteria. Do not import requirements from course examples or your own preferences. Accept equivalent working variants, including a different host port or any finite timeout when no exact value is specified; check submitted settings against each other, not against a default. Evaluate the final successful run: an earlier error that was fixed is not a reason to fail. Do not require unredacted secrets or exact evidence formatting. Fail a criterion only if the evidence actually contradicts it or lacks evidence needed to establish it; name the concrete missing proof, not an incidental difference. Report each criterion verbatim in order and qualify only if all pass. " +
         JSON.stringify({
           unitTitle,
           boss: { incident: boss.incident, criteria: boss.criteria },
-          scope: examples(scope),
         }),
       maxTokens: 1800,
       schema: obj({
@@ -579,9 +577,15 @@ export async function verifyBoss(
     throw new PracticeError("Incomplete boss review. Retry.");
   const criteria: { criterion: string; passed: boolean; note: string }[] =
     data.criteria;
+  const qualified = criteria.every((c) => c.passed);
   return {
-    qualified: Boolean(data.qualified && criteria.every((c) => c.passed)),
-    summary: data.summary,
+    qualified,
+    summary:
+      data.qualified === qualified
+        ? data.summary
+        : qualified
+          ? "All published criteria passed."
+          : "Review the criteria below for what still needs evidence.",
     criteria,
   };
 }
