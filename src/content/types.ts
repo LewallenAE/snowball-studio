@@ -27,10 +27,19 @@ export interface TeamReviewRep {
   response: string;
   workedExample?: boolean;
 }
+export interface BossFileGuide {
+  entries: readonly {
+    path: string;
+    action: "Add" | "Edit" | "Keep" | "Add or edit";
+    purpose: string;
+  }[];
+  note?: string;
+}
 export interface BossTicket {
   incident: string;
   criteria: string[];
   teamReview?: TeamReviewRep;
+  fileGuide?: BossFileGuide;
   interviewFollowUp?: {
     question: string;
     answer: string;

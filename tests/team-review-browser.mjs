@@ -11,6 +11,16 @@ const branches = [
   "07-worker-recovery",
 ];
 
+const files = [
+  "main.go",
+  "reward_test.go",
+  "db/001_players.sql",
+  "db/002_claims.sql",
+  "claim_http_test.go",
+  "claim_concurrency_test.go",
+  "worker_test.go",
+];
+
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN,
 });
@@ -26,6 +36,9 @@ try {
     const card = page.getByRole("article", {
       name: "Team Workflow: Git and Pull Requests",
     });
+    const guide = page.getByRole("article", {
+      name: "Suggested files and folders",
+    });
     const nav = page.getByRole("navigation", { name: "Unit steps" });
     assert.equal(
       await card.count(),
@@ -39,6 +52,13 @@ try {
       }
       await unit.getByRole("button", { name: "Unit Boss →" }).click();
       await card.waitFor();
+      await guide.getByText(files[i], { exact: true }).waitFor();
+      if (i === 1) {
+        for (const file of ["reward.go", "main.go"]) {
+          await guide.getByText(file, { exact: true }).waitFor();
+        }
+        await guide.getByText(/you do not import reward.go/).waitFor();
+      }
       const instructions = card.locator(":scope > details").first();
       assert.equal(await instructions.evaluate((e) => e.open), i === 0);
       if (i !== 0) await instructions.locator(":scope > summary").click();
@@ -96,6 +116,7 @@ try {
       0,
       "Other skill track bosses remain unchanged",
     );
+    assert.equal(await guide.count(), 0);
     assert.deepEqual(errors, []);
     await page.close();
   }

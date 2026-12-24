@@ -1,3 +1,4 @@
+import { sprintFiles } from "../sprint-files";
 import { sprintTeamWorkflow } from "../team-workflow";
 import { rewardFixture } from "../reward-test";
 import { lesson as l, unit } from "../build";
@@ -359,6 +360,8 @@ export default [
     "Show a non-skipped verbose test run and record the exact command in the README.",
   ),
 ].map((entry) => {
-  const teamReview = sprintTeamWorkflow[entry.chunks.at(-1)?.id ?? ""];
-  return teamReview ? { ...entry, boss: { ...entry.boss, teamReview } } : entry;
+  const id = entry.chunks.at(-1)?.id ?? "";
+  const teamReview = sprintTeamWorkflow[id];
+  const fileGuide = sprintFiles[id];
+  return { ...entry, boss: { ...entry.boss, teamReview, fileGuide } };
 });

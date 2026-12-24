@@ -258,6 +258,33 @@ export default function Review() {
                     <li key={c}>{c}</li>
                   ))}
                 </ul>
+                {unit.boss.fileGuide && (
+                  <article
+                    className="boss-file-guide"
+                    aria-label="Suggested files and folders"
+                  >
+                    <h2>Suggested files and folders</h2>
+                    <p>
+                      Paths are relative to your project root. Reuse equivalent
+                      files if you already have them.
+                    </p>
+                    <dl>
+                      {unit.boss.fileGuide.entries.map(
+                        ({ path, action, purpose }) => (
+                          <div key={path}>
+                            <dt>
+                              {action}: <code>{path}</code>
+                            </dt>
+                            <dd>{purpose}</dd>
+                          </div>
+                        ),
+                      )}
+                    </dl>
+                    {unit.boss.fileGuide.note && (
+                      <p>{unit.boss.fileGuide.note}</p>
+                    )}
+                  </article>
+                )}
                 {unit.boss.teamReview && (
                   <TeamReview key={unit.title} rep={unit.boss.teamReview} />
                 )}

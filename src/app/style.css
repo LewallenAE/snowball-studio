@@ -740,3 +740,17 @@ nav[hidden] {
 .team-workflow-evidence > span {
   font: inherit;
 }
+
+.boss-file-guide dl {
+  display: grid;
+  gap: 12px;
+}
+
+.boss-file-guide dt {
+  font-weight: 600;
+}
+
+.boss-file-guide dd {
+  color: #b1bfd2;
+  margin: 3px 0 0;
+}
