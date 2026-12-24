@@ -235,7 +235,7 @@ try {
     .getByRole("button", { name: "Grade interview answer" })
     .click();
   await openFollow.getByText("Correct mechanism", { exact: false }).waitFor();
-  await modules.filter({ hasText: /Go Backend$/ }).click();
+  await chooseTrack(modules.filter({ hasText: /Go Backend$/ }));
   assert.equal(await page.locator("nav details").count(), 8);
   assert.equal(await page.locator("nav details button").count(), 104);
   const defense = page.getByText("Under the Hood / Interview Defense", {
@@ -264,7 +264,7 @@ try {
       .first()
       .waitFor();
   }
-  await modules.first().click();
+  await chooseTrack(modules.first());
   await page
     .locator("nav summary")
     .filter({ hasText: "Persist a player in Postgres" })
@@ -280,7 +280,7 @@ try {
     await page.getByText("Interview Follow-Up", { exact: true }).count(),
     0,
   );
-  await modules.filter({ hasText: "Python & DSA" }).click();
+  await chooseTrack(modules.filter({ hasText: "Python & DSA" }));
   assert.equal(await page.locator("nav details").count(), 9);
   assert.equal(await page.locator("nav details button").count(), 72);
   await page
@@ -319,7 +319,7 @@ try {
       );
       await defense.click();
     }
-    await modules.first().click();
+    await chooseTrack(modules.first());
     await page.getByLabel("Drill 1").fill("mkdir -p internal/ledger");
     await page.getByLabel("Drill 1").press("Control+Enter");
     assert.match(await page.locator("output").first().innerText(), /Matches/);
