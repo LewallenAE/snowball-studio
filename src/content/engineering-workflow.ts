@@ -1,3 +1,8 @@
+import {
+  localEnvExample,
+  localGitignore,
+  type DatabaseSetup,
+} from "./local-database";
 import { applySprintSql, sprintSqlTargets } from "./sprint-file-targets";
 
 export type FileBlock = { file: string; source: string; note?: string };
@@ -7,6 +12,7 @@ export type Placement = {
   note?: string;
   setup?: readonly FileBlock[];
   beforeVerify?: readonly { text: string; code?: string }[];
+  databaseSetup?: DatabaseSetup;
 };
 
 const root = "Terminal (repo root)";
@@ -278,7 +284,7 @@ const sprint: Record<string, Placement> = {
     [
       block(
         ".gitignore",
-        ".env\n.env.*\n!.env.example\n/bin/",
+        localGitignore,
         "Keep local secrets and binaries out of version control.",
       ),
     ],
@@ -652,13 +658,16 @@ place(
 );
 backend.leaseJobSchema = go(
   "migrations/001_lease_queue.sql",
-  applySprintSql("migrations/001_lease_queue.sql"),
+  applySprintSql("migrations/001_lease_queue.sql").replace(
+    "$DATABASE_URL",
+    "$LEASE_TEST_DB_URL",
+  ),
   "Dedicated lease lab. Apply the players test fixture first; seed demo rows separately.",
   [
     block(
       "testdata/lease_players.sql",
       "CREATE TABLE players (id bigint PRIMARY KEY, gold bigint NOT NULL DEFAULT 0);",
-      'Apply only in the disposable lease DB: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f testdata/lease_players.sql',
+      'Apply only in the disposable lease DB: psql "$LEASE_TEST_DB_URL" -v ON_ERROR_STOP=1 -f testdata/lease_players.sql',
     ),
   ],
 );
@@ -742,10 +751,76 @@ export function lessonPlacement(
   track: number,
   id: string,
 ): Placement | undefined {
-  return (
+  const placement = (
     { 0: sprint, 3: backend, 6: platform } as Record<
       number,
       Record<string, Placement>
     >
   )[track]?.[id];
+  if (!placement) return undefined;
+
+  const composeLesson = [
+    "compose",
+    "password",
+    "ports",
+    "health",
+    "startDB",
+  ].includes(id);
+  const envFiles = id === "password" || id === "startDB";
+  let databaseSetup: DatabaseSetup | undefined;
+  if (track === 0) {
+    if (["riReplayTest", "riAtomic", "riRace"].includes(id))
+      databaseSetup = "integration";
+    else if (id === "riJobRecovery") databaseSetup = "worker";
+    else if (
+      composeLesson ||
+      sprintSqlTargets[id] ||
+      [
+        "riPool",
+        "riPlayerLoad",
+        "riHandle",
+        "riSmoke",
+        "riTimestampRequest",
+        "riJobLoop",
+      ].includes(id)
+    )
+      databaseSetup = "local";
+  } else if (track === 3) {
+    if (id.startsWith("leaseJob")) databaseSetup = "lease";
+    else if (["ci", "service", "steps"].includes(id)) databaseSetup = "ci";
+    else if (
+      composeLesson ||
+      [
+        "env",
+        "fallback",
+        "close",
+        "serve",
+        "shutdown",
+        "contention",
+        "benchcmd",
+      ].includes(id)
+    )
+      databaseSetup = "local";
+  }
+
+  if (!databaseSetup) return placement;
+  return {
+    ...placement,
+    databaseSetup,
+    setup: envFiles
+      ? [
+          ...(placement.setup ?? []),
+          block(
+            ".env.example",
+            localEnvExample,
+            "Commit this placeholder-only template. Your .env copy stays local.",
+          ),
+          block(
+            ".gitignore",
+            localGitignore,
+            "Add these rules if they are not already present; keep your other ignore rules.",
+          ),
+        ]
+      : placement.setup,
+  };
 }

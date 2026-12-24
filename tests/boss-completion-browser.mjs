@@ -36,6 +36,9 @@ try {
       if (data.action === "boss") {
         assert.equal(data.chunk, "riMain");
         assert.equal(data.sprint, true);
+        assert.doesNotMatch(data.terminalOutput, /fake-review-secret/);
+        assert.match(data.terminalOutput, /REDACTED/);
+        assert.match(data.terminalOutput, /engine ready/);
         const qualified = submissions.shift();
         assert.equal(typeof qualified, "boolean");
         completed ||= qualified;
@@ -69,7 +72,11 @@ try {
       .click();
     const submit = page.getByRole("button", { name: "Verify Boss Ticket" });
     await page.getByLabel("Your IDE Code").fill("package main");
-    await page.getByLabel("Terminal / Test Output").fill("go run .");
+    await page
+      .getByLabel("Terminal / Test Output")
+      .fill(
+        "DATABASE_URL=postgres://postgres:fake-review-secret@localhost/postgres\nengine ready",
+      );
     await submit.click();
     await page.getByRole("heading", { name: "Needs work" }).waitFor();
     assert.equal(await check.count(), 0);

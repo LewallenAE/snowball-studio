@@ -27,11 +27,11 @@ export const sprintTeamWorkflow: Partial<Record<string, TeamReviewRep>> = {
     branch: "boss/03-postgres-player",
     title: "Persist and read a player in Postgres",
     evidence:
-      "Show the local DB startup command and the balance printed after a SQL read. Redact credentials and connection strings.",
+      "Show healthy database status and the balance printed by the probe. Redact every credential and database URL; do not paste .env or environment dumps.",
     review:
       "This works with your local setup. What do I need to supply and run on a clean checkout, without copying your password?",
     response:
-      "Document the environment variable names, schema setup, and the launch command you already ran. Include no values from your actual .env.",
+      "Commit .env.example with only sample values and .gitignore, never .env. Document how to load DB_PASSWORD and DATABASE_URL, apply the migration, and run the probe. Include no values from your actual .env.",
   },
   riReplayTest: {
     branch: "boss/04-claim-replay",

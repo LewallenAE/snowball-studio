@@ -47,6 +47,23 @@ The typing drill still uses only the lesson’s lines.
 If you started with a root `main.go`, move it to `cmd/server/main.go` instead of
 creating a second copy. Existing progress IDs are unchanged.
 
+In the Unit 03 database lesson, save the placeholder `.env.example` and add the
+`.gitignore` rules. With Bash or Git Bash at the Idle Engine repo root:
+
+```sh
+test -e .env || cp .env.example .env
+set -a
+. ./.env
+set +a
+docker compose up -d --wait db
+```
+
+Compose maps `DB_PASSWORD` to the container’s `POSTGRES_PASSWORD`. Exported
+`DATABASE_URL` is consumed by local Go commands and `psql`. Load it again in a new
+terminal. Use a separate disposable URL for each integration fixture. Commit only
+the placeholder template and ignore rules, never `.env`; remove passwords and
+connection strings from PR and Boss evidence.
+
 Apply numbered SQL files against a disposable local Postgres with `psql` before
 running the app. Use `DATABASE_URL` locally; keep credentials out of Git and
 terminal evidence. In a production release, use migration tooling with a

@@ -1,4 +1,5 @@
 "use client";
+import { redactBossOutput } from "../lib/boss-evidence";
 import { useReceipts } from "./usage";
 import {
   draftKey,
@@ -144,7 +145,7 @@ function Private({
           ...(action === "submit"
             ? { id, answer }
             : action === "boss"
-              ? { code, terminalOutput }
+              ? { code, terminalOutput: redactBossOutput(terminalOutput) }
               : action === "explain"
                 ? { explanation }
                 : {}),
@@ -241,8 +242,10 @@ function Private({
         {boss ? (
           <>
             <p>
-              Remove secrets before submitting. The reviewer reads your pasted
-              code and output without running them.
+              Never paste .env, real passwords, or unredacted connection
+              strings. We mask common credentials in terminal output before
+              review; check both fields yourself. The reviewer reads, but does
+              not run, your submission.
             </p>
             <label>
               Your IDE Code

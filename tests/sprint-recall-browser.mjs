@@ -83,6 +83,29 @@ try {
           0,
         );
         assert.equal(await reference.count(), 1);
+        if (title === "Wait for readiness") {
+          const setup = drill.locator("[data-local-database-setup]");
+          assert((await setup.innerText()).includes("cp .env.example .env"));
+          assert((await setup.innerText()).includes(". ./.env"));
+          assert((await setup.innerText()).includes("DB_PASSWORD"));
+          assert.equal(
+            await setup.evaluate((el) => el.nextElementSibling?.tagName),
+            "DETAILS",
+          );
+          const files = drill.getByRole("combobox", { name: "Reference file" });
+          await files.selectOption(".env.example");
+          assert.match(
+            await reference.textContent(),
+            /DB_PASSWORD=change-me-local-only/,
+          );
+          assert.match(
+            await reference.textContent(),
+            /DATABASE_URL=postgresql:/,
+          );
+          await files.selectOption(".gitignore");
+          assert.match(await reference.textContent(), /(^|\n)\.env(\n|$)/);
+          await files.selectOption("Terminal (repo root)");
+        }
         if (title === "Open and probe one local pool") {
           assert.match(full, /^package db[\s\S]*import[\s\S]*func OpenPool/);
         }
@@ -129,6 +152,25 @@ try {
         .getByRole("heading", { name: "Unit Boss", exact: true })
         .waitFor();
       assert.equal(await page.locator("[data-sprint-reference]").count(), 0);
+      if (u === 2) {
+        await page.getByText("Files for this PR", { exact: true }).click();
+        const files = page
+          .getByText("Files for this PR", { exact: true })
+          .locator("..");
+        assert(
+          await files.getByText(".env.example", { exact: true }).isVisible(),
+        );
+        assert(
+          await files.getByText(".gitignore", { exact: true }).isVisible(),
+        );
+        assert.equal(
+          await files
+            .locator("li")
+            .filter({ hasText: /^\.env$/ })
+            .count(),
+          0,
+        );
+      }
     }
     assert.equal(lessonCount, 32);
     await page.getByRole("button", { name: /Go Core & Concurrency/ }).click();

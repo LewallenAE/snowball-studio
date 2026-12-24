@@ -1,3 +1,4 @@
+import { redactBossOutput } from "../../../lib/boss-evidence";
 import type { Call } from "../../../lib/cost";
 import { resolveFollowUp } from "../../../lib/follow-ups";
 import { profiles } from "../../../lib/providers";
@@ -166,6 +167,7 @@ export async function POST(req: Request) {
         recordExplanation(db, subject, cid, explanation, g),
       );
     } else if (action === "boss") {
+      const safeTerminalOutput = redactBossOutput(terminalOutput);
       const report = await verifyBoss(
         unit.title,
         unit.boss,
@@ -174,12 +176,20 @@ export async function POST(req: Request) {
           catalog,
         ),
         code,
-        terminalOutput,
+        safeTerminalOutput,
         model,
         calls,
       );
       await withStudent(subject, (db) =>
-        recordBoss(db, subject, cid, unit.title, code, terminalOutput, report),
+        recordBoss(
+          db,
+          subject,
+          cid,
+          unit.title,
+          code,
+          safeTerminalOutput,
+          report,
+        ),
       );
     }
     return reply({

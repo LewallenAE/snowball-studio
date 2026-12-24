@@ -1,6 +1,7 @@
 "use client";
 import Practice from "./practice";
 import { lessonPlacement } from "../content/engineering-workflow";
+import { LocalDatabaseSetup } from "./local-database-setup";
 import { FileTarget, WorkflowDetails } from "./engineering-workflow";
 import { SprintTypingPractice } from "./sprint-typing-practice";
 import { FloatingMentor } from "./floating-mentor";
@@ -99,6 +100,9 @@ function WorkedLesson({
     id === "leaseJobSchema" ? syntax.lastIndexOf("\nINSERT INTO") : -1;
   return (
     <>
+      {placement?.databaseSetup && (
+        <LocalDatabaseSetup mode={placement.databaseSetup} />
+      )}
       {placement && <FileTarget file={placement.file} />}
       <pre>{split < 0 ? syntax : syntax.slice(0, split)}</pre>
       {split >= 0 && (
@@ -112,7 +116,7 @@ function WorkedLesson({
           <p>
             <code>
               {
-                'psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f testdata/lease_seed.sql'
+                'psql "$LEASE_TEST_DB_URL" -v ON_ERROR_STOP=1 -f testdata/lease_seed.sql'
               }
             </code>
           </p>
@@ -367,7 +371,8 @@ export default function Review() {
                     <p>
                       Stage these paths after verifying your changes. Stage
                       go.mod or go.sum too if your dependency commands changed
-                      them.
+                      them. Never stage <code>.env</code>. Redact passwords and
+                      database URLs from review evidence.
                     </p>
                   </details>
                 )}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FileBlock } from "../content/engineering-workflow";
 import { sprintFileReference } from "../content/sprint-file-reference";
 import { express } from "../content/tracks";
+import { LocalDatabaseSetup } from "./local-database-setup";
 import { FileTarget, WorkflowDetails } from "./engineering-workflow";
 import { useTabDraft } from "./tab-drafts";
 import { checkRecallStep, sprintRecall } from "../content/sprint-recall";
@@ -78,6 +79,9 @@ export function SprintTypingPractice({
       aria-label={pool ? "Open pool walkthrough" : "Build ticket walkthrough"}
       className="my-4"
     >
+      {placement.databaseSetup && (
+        <LocalDatabaseSetup mode={placement.databaseSetup} />
+      )}
       <details open>
         <summary>
           {kind === "go" || kind === "yaml"
