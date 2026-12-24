@@ -101,13 +101,34 @@ try {
     });
   });
   await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle" });
-  const modules = page.locator("aside > button");
+  const skillTracks = page.getByRole("navigation", { name: "SKILL TRACKS" });
+  const modules = skillTracks.locator(".skill-track");
+  async function chooseTrack(track) {
+    const group = track.locator("xpath=ancestor::details[1]");
+    if ((await group.count()) && !(await group.evaluate((e) => e.open))) {
+      await group.locator(":scope > summary").click();
+    }
+    await track.click();
+  }
   assert.equal(await modules.count(), 7);
   assert.match(
     await modules.first().innerText(),
     /Go Backend Sprint: Idle Engine/,
   );
-  await page.getByText("PROJECT SPRINT", { exact: true }).waitFor();
+  const groups = skillTracks.locator("details");
+  assert.deepEqual(await groups.locator("summary").allTextContents(), [
+    "Golang",
+    "Databases",
+    "AI",
+  ]);
+  assert.deepEqual(await groups.first().getByRole("button").allTextContents(), [
+    "01Go Backend Sprint: Idle Engine",
+    "02Go Core & Concurrency",
+    "03Go Backend",
+    "04Go Platform",
+  ]);
+  assert.equal(await groups.nth(1).getByRole("button").count(), 0);
+  assert.equal(await groups.nth(2).getByRole("button").count(), 0);
   await page.getByText("SKILL TRACKS", { exact: true }).waitFor();
   const heading = page.locator("h1");
   assert.equal(await page.locator("nav details").count(), 7);
@@ -275,7 +296,7 @@ try {
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 850 });
     for (let i = 0; i < 7; i++) {
-      await modules.nth(i).click();
+      await chooseTrack(modules.nth(i));
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth),
         width,
@@ -378,7 +399,7 @@ try {
       bosses = 0;
     const httpLessons = new Set();
     for (let i = 0; i < (await modules.count()); i++) {
-      await modules.nth(i).click();
+      await chooseTrack(modules.nth(i));
       while (true) {
         if ((await heading.innerText()) === "Unit Boss") {
           assert.equal(await defense.count(), 0);

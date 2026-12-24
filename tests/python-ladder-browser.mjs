@@ -12,7 +12,7 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle" });
     await page
-      .locator("aside > button")
+      .locator(".skill-tracks .skill-track")
       .filter({ hasText: "Python & DSA" })
       .click();
     const lanes = page.getByRole("group", { name: "Python and DSA lanes" });

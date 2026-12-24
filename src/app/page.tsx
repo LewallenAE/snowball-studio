@@ -13,6 +13,54 @@ import { withInterviewDefense } from "../content/defense";
 import { grade } from "../lib/leak-validator";
 import type { InterviewDefenseEntry, IsolatedTemplate } from "../content/types";
 const modules = baseModules.map(withInterviewDefense);
+const skillGroups = [
+  { title: "Golang", ids: [0, 1, 3, 6], numbered: true },
+  { title: "Databases", ids: [2] },
+  { title: "AI", ids: [5] },
+];
+
+function SkillTracks({
+  selected,
+  onSelect,
+}: {
+  selected: number;
+  onSelect: (index: number) => void;
+}) {
+  function trackButton(id: number, number?: number) {
+    const index = modules.findIndex((track) => track.id === id);
+    return (
+      <button
+        className="skill-track"
+        key={id}
+        aria-pressed={selected === id}
+        onClick={() => onSelect(index)}
+      >
+        {number !== undefined && (
+          <span aria-hidden="true">{String(number).padStart(2, "0")}</span>
+        )}
+        {modules[index].title}
+      </button>
+    );
+  }
+
+  return (
+    <div
+      role="navigation"
+      aria-labelledby="skill-tracks-label"
+      className="skill-tracks"
+    >
+      {skillGroups.map(({ title, ids, numbered }) => (
+        <details key={title} open={ids.includes(selected)}>
+          <summary>{title}</summary>
+          <div className="skill-track-items">
+            {ids.map((id, i) => trackButton(id, numbered ? i + 1 : undefined))}
+          </div>
+        </details>
+      ))}
+      {trackButton(4)}
+    </div>
+  );
+}
 
 function Drill({ rep, n }: { rep: IsolatedTemplate; n: number }) {
   const [answer, set] = useState(""),
@@ -143,21 +191,8 @@ export default function Review() {
     <>
       <main>
         <aside>
-          <small>PROJECT SPRINT</small>
-          <button aria-pressed={m === 0} onClick={() => go(0)}>
-            <span>01</span>
-            {modules[0].title}
-          </button>
-          <small>SKILL TRACKS</small>
-          {modules.slice(1).map((t, index) => {
-            const i = index + 1;
-            return (
-              <button key={t.id} aria-pressed={m === i} onClick={() => go(i)}>
-                <span>{String(i + 1).padStart(2, "0")}</span>
-                {t.title}
-              </button>
-            );
-          })}
+          <small id="skill-tracks-label">SKILL TRACKS</small>
+          <SkillTracks selected={track.id} onSelect={go} />
           <nav key={m} aria-label="Unit steps" hidden={showLadder}>
             <small>{m === 0 ? "BUILD TICKETS · ONE GO REPO" : "UNITS"}</small>
             {track.units.map((v, j) => (

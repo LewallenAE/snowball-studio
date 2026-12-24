@@ -126,7 +126,7 @@ try {
     assert.equal(await panel.getByText(response, { exact: true }).count(), 2);
     await panel.getByRole("button", { name: "Close mentor" }).click();
     const python = page
-      .locator("aside > button")
+      .locator(".skill-tracks .skill-track")
       .filter({ hasText: "Python & DSA" });
     await python.click();
     await page

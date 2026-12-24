@@ -333,8 +333,44 @@ th {
 aside > small {
   display: block;
 }
-aside > button + small {
-  margin-top: 22px;
+.skill-tracks {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.skill-tracks > details {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #101722;
+}
+.skill-tracks summary {
+  padding: 9px 11px;
+  color: #dbe3ee;
+  font-weight: 650;
+}
+.skill-tracks summary:focus-visible,
+.skill-tracks button:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+.skill-track-items {
+  padding: 0 5px 5px;
+}
+.skill-tracks .skill-track {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  margin: 0;
+  font-size: 13px;
+  white-space: normal;
+  border-radius: 6px;
+}
+.skill-track > span {
+  flex: 0 0 auto;
+  margin: 0;
 }
 
 .learning-progress {
