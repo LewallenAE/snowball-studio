@@ -1,5 +1,5 @@
 export const rewardBuildFixture =
-  "Assume the same package already provides credits, which takes elapsed minutes as int64 and returns int64 (zero for nonpositive minutes, otherwise three gold per minute capped at 60 minutes). Write only the test.";
+  "Assume the same package already provides Credits, which takes elapsed minutes as int64 and returns int64 (zero for nonpositive minutes, otherwise three gold per minute capped at 60 minutes). Write only the test.";
 
 // The test targets an existing fixture, not a function from another snippet.
 export const rewardFixture =

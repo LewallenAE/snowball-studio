@@ -37,10 +37,6 @@ export const recall0607 = {
       "Return any receipt update error.",
       "Commit the receipt and player effects together and return the commit error.",
       "Close the claim operation.",
-      "Mark where the existing handler receives the replacement service callback.",
-      "Bind a callback matching the old handler shape while ignoring its fixed reward argument.",
-      "Call the claim operation with the server’s current time, not client input.",
-      "Close the callback and handler construction.",
     ],
   },
   riRace: {

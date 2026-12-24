@@ -21,8 +21,22 @@ export function legacyPlayerTable(chunk: string, prompt: string) {
   return match && match[1] !== match[2] ? match[1] : null;
 }
 
-export function playerTableTicket(schema: Chunk, load: Chunk, table: string) {
+export function playerTableTicket(
+  schema: Chunk,
+  load: Chunk,
+  table: string,
+  legacy = false,
+) {
   const fill = (value: string) => value.replaceAll("@0", table);
+  const legacyTask =
+    "Assume pool, ctx, id and initial are in scope. Inside a function returning error, insert id and initial into @0, then read the stored gold into a local int64.";
+  const legacyGo = [
+    'tag, err := pool.Exec(ctx, "INSERT INTO @0 (id, gold) VALUES ($1, $2)", id, initial)',
+    "if err != nil { return err }",
+    "_ = tag",
+    "var gold int64",
+    'return pool.QueryRow(ctx, "SELECT gold FROM @0 WHERE id = $1", id).Scan(&gold)',
+  ].join("\n");
   return {
     prompt: [
       "Write a SQL snippet followed by a Go snippet, separated by a blank line. Both snippets must use the same table, " +
@@ -32,10 +46,10 @@ export function playerTableTicket(schema: Chunk, load: Chunk, table: string) {
       "2. " +
         load.name +
         " · Use the same table from step 1. " +
-        fill(load.pattern.task),
+        fill(legacy ? legacyTask : load.pattern.task),
     ].join("\n"),
-    solution: [schema, load]
-      .map((part) => fill(part.pattern.syntax))
+    solution: [schema.pattern.syntax, legacy ? legacyGo : load.pattern.syntax]
+      .map(fill)
       .join("\n\n"),
   };
 }

@@ -101,11 +101,11 @@ export const recall0103 = {
   riPlayerLoad: {
     kind: "go",
     instructions: [
-      "Insert id and initial gold into players using positional SQL parameters, and capture the command tag and error.",
+      "Insert id and initial gold into players using positional SQL parameters, discard the command tag and save the error.",
       "Stop immediately if the insert failed instead of proceeding to a read that could mask the original error.",
-      "Explicitly discard the unused command tag so the local declaration compiles.",
-      "Declare an int64 destination that can hold a Postgres bigint balance.",
-      "Look up the row by its bound ID, scan gold through the destination pointer, and return the scan error if there was one.",
+      "Declare a local int64 for the bigint gold balance.",
+      "Look up the row by its bound ID and scan gold into the local variable using its address.",
+      "Return the stored balance and any scan error to the caller.",
     ],
   },
 } as const;

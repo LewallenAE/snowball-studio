@@ -5,9 +5,10 @@ export const sprintTeamWorkflow: Partial<Record<string, TeamReviewRep>> = {
   riMain: {
     branch: "boss/01-boot-engine",
     title: "Boot the idle engine from the module root",
-    evidence: "Show the exact go run . command and its one-line output.",
+    evidence:
+      "Show the exact go run ./cmd/server command and its one-line output.",
     review:
-      "I cloned this and found main.go, but I don’t know where to run it or what a successful boot looks like. Can you document both?",
+      "I cloned this and found cmd/server/main.go, but I don’t know where to run it or what a successful boot looks like. Can you document both?",
     response:
       "Run it from the module root. Add the command and the actual output to README.md; push that change to the same branch.",
     workedExample: true,

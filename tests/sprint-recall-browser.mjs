@@ -38,16 +38,25 @@ try {
         const full = await reference.textContent();
         const title = await page.getByRole("heading", { level: 1 }).innerText();
         const migration = migrationByLesson[title];
+        const verify = drill.locator("[data-verify-command]");
+        const label = reference.locator("xpath=preceding-sibling::p[1]");
+        assert(await label.getAttribute("data-file-target"), title);
+        assert((await verify.innerText()).includes("Run / verify"), title);
         if (migration) {
-          const label = reference.locator("xpath=preceding-sibling::p[1]");
-          const file = "migrations/" + migration + ".sql";
-          assert.match(await label.innerText(), /File:.*local Postgres/s);
-          assert((await label.innerText()).includes(file));
-          assert((await label.innerText()).includes("psql -X"));
+          assert.equal(
+            await label.getAttribute("data-file-target"),
+            "migrations/" + migration + ".sql",
+          );
+          assert(
+            (await verify.innerText()).includes('psql -X "$DATABASE_URL"'),
+          );
         }
         if (title === "Insert and read with bound parameters") {
-          const label = await reference.locator("xpath=preceding-sibling::p[1]").innerText();
-          assert.match(label, /probe\.go.*pool\.Exec.*pool\.QueryRow/s);
+          assert.equal(
+            await label.getAttribute("data-file-target"),
+            "internal/store/player.go",
+          );
+          assert((await verify.innerText()).includes("go run ./cmd/dbprobe"));
         }
         const editor = drill.getByRole("textbox", { name: "Step 1 code" });
         assert.equal(await editor.inputValue(), "");

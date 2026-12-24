@@ -34,3 +34,26 @@ Use the collapsed section after a worked example to rehearse why it works: answe
 Compose reference: [networking and service names](https://docs.docker.com/compose/how-tos/networking/), [startup order](https://docs.docker.com/compose/how-tos/startup-order/), [environment interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/), [port publishing](https://docs.docker.com/engine/network/port-publishing/), [the official Postgres image and PGDATA](https://hub.docker.com/_/postgres), [pg_isready](https://www.postgresql.org/docs/17/app-pg-isready.html), and [compose up --wait](https://docs.docker.com/reference/cli/docker/compose/up/).
 
 Idle Engine reliability references: [Postgres row-level locks](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS) and [queue selection with SKIP LOCKED](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE). The sprint worker keeps all work inside one short Postgres transaction. It is not a recipe for exactly-once external side effects. The Go Backend lease unit separates claim, idempotent payout, and fenced completion. To execute its exact authored examples with a real worker crash, create a **fresh disposable PostgreSQL database only**, install Go 1.24+ and run `LEASE_TEST_DB_URL=postgres://... node --import tsx tests/lease-worker.mjs` (optionally set `GO_BIN`). The runner creates fixture tables and requires a non-skipped race-enabled test; recreate that database for every run. Do not point it at your studio database.
+
+### Idle Engine project workflow
+
+The sprint builds one Go module. Keep runnable commands in `cmd/server`,
+`cmd/dbprobe`, and `cmd/worker`; put the connection helper in `internal/db`,
+pure calculations in `internal/reward`, SQL operations in `internal/store`,
+and HTTP parsing and status mapping in `internal/http`. The file label above
+each worked block tells you where to put it. File setup and wiring shows the
+caller, imports, or surrounding function when the typing block is only a fragment.
+If you started with a root `main.go`, move it to `cmd/server/main.go` instead of
+creating a second copy. Existing progress IDs are unchanged.
+
+Apply numbered SQL files against a disposable local Postgres with `psql` before
+running the app. Use `DATABASE_URL` locally; keep credentials out of Git and
+terminal evidence. In a production release, use migration tooling with a
+migration history and a separate migration identity. App startup only opens
+and probes the pool. It does not create tables or insert fixture data.
+
+Run `node --import tsx tests/idle-project.mjs` with Go 1.24+ to assemble the
+authored snippets and compile and race-test their actual packages. To exercise
+the migrations, pool, and non-skipped transaction, concurrency, and subprocess
+crash tests, set `IDLE_WORKFLOW_DATABASE_URL` to a **fresh disposable PostgreSQL
+database only**. Never point this runner at any existing app or Studio database.

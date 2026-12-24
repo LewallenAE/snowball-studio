@@ -1,3 +1,4 @@
+import { lessonPlacement } from "../src/content/engineering-workflow";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
@@ -101,7 +102,8 @@ test("all standalone Idle Engine SQL is labeled, and the exact migrations apply 
       assert.match(file, new RegExp("^migrations/00" + (i + 1) + "_"));
       assert.equal(
         applySprintSql(file),
-        'psql -X "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -f ' + file,
+        'psql -X "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction -f ' +
+          file,
       );
       await db.exec("BEGIN; " + c.syntax + " COMMIT;");
     }
@@ -158,4 +160,30 @@ test("Postgres parent keys and Platform limiter maps agree through the named var
     assert.equal(evictedFrom, registry);
   }
   assert.equal(completeBatch([], plan(["riJobLoop"]).reverse()).length, 5);
+});
+
+test("every Sprint, Go Backend and Go Platform lesson has a file target and verification command", () => {
+  for (const id of [0, 3, 6]) {
+    const module = modules.find((m) => m.id === id)!;
+    for (const unit of module.units) {
+      for (const lesson of unit.chunks) {
+        const placement = lessonPlacement(id, lesson.id);
+        assert(
+          placement?.file && placement.verify,
+          `${module.title}: ${lesson.id}`,
+        );
+        if (id === 0 && /^\s*(CREATE|ALTER) TABLE\b/.test(lesson.syntax))
+          assert.match(placement.file, /^migrations\/\d+_.+\.sql$/);
+      }
+    }
+  }
+  const pool = card("riPool").syntax;
+  assert.match(
+    pool,
+    /pgxpool\.New\(ctx, url\)[\s\S]*context\.WithTimeout\(ctx, 3\*time.Second\)[\s\S]*pool\.Ping\(probe\)/,
+  );
+  assert.doesNotMatch(pool, /(?:CREATE TABLE|Exec\()/);
+  assert.doesNotMatch(card("riHandle").syntax, /(?:pgxpool|pool\.|Credits\()/);
+  assert.match(card("riTimestampRequest").syntax, /^func ClaimElapsed/);
+  assert.doesNotMatch(card("pageQuery").syntax, /r\.Context/);
 });

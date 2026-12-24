@@ -681,7 +681,7 @@ export default {
       "misconception": "Every file in the package does not need its own main function.",
       "answer": "I split the executable entry point from reusable code. The package is named main and one no-argument main function owns process startup.",
       "followUps": [
-        "Why use go run . instead of listing one file?"
+        "Why run go run ./cmd/server rather than naming one Go file?"
       ]
     }
   ],

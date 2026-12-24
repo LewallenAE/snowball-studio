@@ -8,5 +8,5 @@ export const sprintSqlTargets: Readonly<Partial<Record<string, string>>> = {
 };
 
 export function applySprintSql(file: string) {
-  return `psql -X "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction -f ${file}`;
+  return `psql -X "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction -f ${file}`;
 }

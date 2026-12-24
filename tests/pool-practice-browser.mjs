@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
 const expected = [
-  "func openPool(ctx context.Context, url string) (*pgxpool.Pool, error) {",
+  "func OpenPool(ctx context.Context, url string) (*pgxpool.Pool, error) {",
+  "\tpool, err := pgxpool.New(ctx, url)",
+  "\tif err != nil { return nil, err }",
   "\tprobe, cancel := context.WithTimeout(ctx, 3*time.Second)",
   "\tdefer cancel()",
-  "\tpool, err := pgxpool.New(probe, url)",
-  "\tif err != nil { return nil, err }",
   "\tif err := pool.Ping(probe); err != nil { pool.Close(); return nil, err }",
   "\treturn pool, nil\n}",
 ];

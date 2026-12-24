@@ -17,20 +17,19 @@ try {
     return chunk.syntax;
   };
   const route = code("riRoute").split("\n// In main,")[0];
-  const reward = code("riReward");
   writeFileSync(
     join(dir, "go.mod"),
     "module snowball-http-fixture\n\ngo 1.22\n",
   );
   writeFileSync(
     join(dir, "http.go"),
-    'package main\nimport ("context"; "log"; "net/http"; "strconv"; "time")\n' +
-      [reward, route, code("riHandle"), code("httpRequestLog")].join("\n\n"),
+    'package httpapi\nimport ("context"; "log"; "net/http"; "strconv"; "time")\n' +
+      [route, code("riHandle"), code("httpRequestLog")].join("\n\n"),
   );
   writeFileSync(join(dir, "claim_http_test.go"), code("riHTTPTest"));
   writeFileSync(
     join(dir, "logging_test.go"),
-    `package main
+    `package httpapi
 import ("bytes"; "log"; "net/http"; "net/http/httptest"; "strings"; "testing")
 
 func TestRequestLogging(t *testing.T) {

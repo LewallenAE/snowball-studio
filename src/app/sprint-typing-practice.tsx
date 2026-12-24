@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  applySprintSql,
-  sprintSqlTargets,
-} from "../content/sprint-file-targets";
+import { lessonPlacement } from "../content/engineering-workflow";
+import { FileTarget, WorkflowDetails } from "./engineering-workflow";
 import { useTabDraft } from "./tab-drafts";
 import { checkRecallStep, sprintRecall } from "../content/sprint-recall";
 
@@ -17,7 +15,7 @@ export function SprintTypingPractice({
 }) {
   const { kind, steps } = sprintRecall(id, syntax);
   const pool = id === "riPool";
-  const sqlFile = sprintSqlTargets[id];
+  const placement = lessonPlacement(0, id);
   const [raw, saveDraft, ready] = useTabDraft("sprint-recall", id);
   let current = 0;
   let draft = "";
@@ -71,23 +69,7 @@ export function SprintTypingPractice({
             ? "Full implementation"
             : "Full reference"}
         </summary>
-        {sqlFile && (
-          <p className="my-2 text-sm">
-            <strong>File:</strong> <code>{sqlFile}</code>. Apply once, in
-            migration order, from the repo root against local Postgres:{" "}
-            <code>{applySprintSql(sqlFile)}</code>. Set <code>DB_URL</code> to
-            your local connection string first. This is SQL, not Go.
-          </p>
-        )}
-        {id === "riPlayerLoad" && (
-          <p className="my-2 text-sm">
-            <strong>File:</strong> <code>probe.go</code> (same{" "}
-            <code>package main</code> as <code>main.go</code>). Put this inside
-            your Go function returning <code>error</code>. It runs through{" "}
-            <code>pool.Exec</code> and <code>pool.QueryRow</code> after the
-            players migration has been applied.
-          </p>
-        )}
+        {placement && <FileTarget file={placement.file} />}
         <pre
           data-sprint-reference=""
           aria-label={
@@ -97,6 +79,7 @@ export function SprintTypingPractice({
           <code>{syntax}</code>
         </pre>
       </details>
+      {placement && <WorkflowDetails placement={placement} />}
       <h2>Build it from memory</h2>
       <p>
         Review the example above, then fold it away. Each step shows only the
@@ -121,6 +104,7 @@ export function SprintTypingPractice({
                   <h3>
                     <strong>Step {i + 1}.</strong> {instruction}
                   </h3>
+                  {placement && <FileTarget file={placement.file} />}
                   <pre aria-label="New code for this step">
                     <code>{code}</code>
                   </pre>

@@ -19,7 +19,7 @@ function request(body: unknown, headers: Record<string, string> = {}) {
 
 test("mentor resolves the exact trusted example without including hidden answers or editor drafts", () => {
   const r = parseMentorRequest({ ...input, draft: "DO NOT SEND ME" });
-  assert.match(JSON.stringify(r), /if got := credits\(60\); got != 180/);
+  assert.match(JSON.stringify(r), /if got := Credits\(60\); got != 180/);
   assert.doesNotMatch(JSON.stringify(r), /DO NOT SEND ME/);
   const problem = parseMentorRequest({
     ...input,
@@ -114,7 +114,7 @@ test("the Go if statement question gets curriculum context and a follow-up gets 
     const received = JSON.parse(payload.messages[0].content);
     assert.match(
       received.context.example,
-      /if got := credits\(60\); got != 180/,
+      /if got := Credits\(60\); got != 180/,
     );
     assert.match(payload.system[0].text, /exact mechanics/);
     if (calls === 2) {

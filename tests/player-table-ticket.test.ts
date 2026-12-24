@@ -52,15 +52,18 @@ test("the saved heroes/miners ticket uses heroes for display, grading and retrie
   for (const file of ["001", "002"])
     await pg.exec(readFileSync("db/" + file + ".sql", "utf8"));
   await pg.exec("set studio.uid='studio-owner'");
-  const drills = await generateSnowballBatch(target, [], []);
-  const heroes = drills.find((d) => d.prompt.includes("same table, heroes."))!;
-  const submitted = heroes.solution;
+  const submitted = [
+    "CREATE TABLE heroes (id bigint PRIMARY KEY, gold bigint NOT NULL CHECK (gold >= 0));",
+    "",
+    'tag, err := pool.Exec(ctx, "INSERT INTO heroes (id, gold) VALUES ($1, $2)", id, initial)',
+    "if err != nil { return err }",
+    "_ = tag",
+    "var gold int64",
+    'return pool.QueryRow(ctx, "SELECT gold FROM heroes WHERE id = $1", id).Scan(&gold)',
+  ].join("\n");
   await save(db, "studio-owner", target.id, {
     prompt: legacy,
-    solution: heroes.solution.replace(
-      /(INSERT INTO |FROM )heroes/g,
-      "$1miners",
-    ),
+    solution: submitted.replace(/(INSERT INTO |FROM )heroes/g, "$1miners"),
     model: "curriculum",
   });
   const initial = (

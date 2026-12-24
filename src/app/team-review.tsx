@@ -74,11 +74,11 @@ git switch main`}</code>
           </li>
           {workedExample && (
             <li>
-              For example, with a new <code>main.go</code> and{" "}
+              For example, with a new <code>cmd/server/main.go</code> and{" "}
               <code>go.mod</code>:
               <pre>
-                <code>{`go run .
-git add -- main.go go.mod
+                <code>{`go run ./cmd/server
+git add -- cmd/server/main.go go.mod
 git diff --staged
 git commit -m "Boot the idle engine"`}</code>
               </pre>
@@ -97,7 +97,7 @@ git commit -m "Boot the idle engine"`}</code>
             {workedExample
               ? `What broke / was missing: No runnable entry point.
 What changed: Add the Go module and main command.
-How I proved it: Ran go run . → engine ready (substitute your actual output).`
+How I proved it: Ran go run ./cmd/server → engine ready (substitute your actual output).`
               : `What broke / was missing:
 What changed:
 How I proved it (command and observed result):`}
@@ -141,8 +141,9 @@ git push`}</code>
               </pre>
               <p>
                 Example reply: “Updated the README. From the module root,
-                <code> go run .</code> printed <code>engine ready</code>.” For
-                local-only practice, skip the push.
+                <code> go run ./cmd/server</code> printed{" "}
+                <code>engine ready</code>.” For local-only practice, skip the
+                push.
               </p>
             </>
           )}

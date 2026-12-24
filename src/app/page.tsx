@@ -1,5 +1,7 @@
 "use client";
 import Practice from "./practice";
+import { lessonPlacement } from "../content/engineering-workflow";
+import { FileTarget, WorkflowDetails } from "./engineering-workflow";
 import { SprintTypingPractice } from "./sprint-typing-practice";
 import { FloatingMentor } from "./floating-mentor";
 import { PythonLadder, pythonFamilies } from "./python-ladder";
@@ -27,6 +29,7 @@ function Drill({
   track: number;
   lesson: string;
 }) {
+  const placement = lessonPlacement(track, lesson);
   const [answer, set, ready] = useTabDraft(
     "isolated",
     track,
@@ -74,9 +77,49 @@ function Drill({
       <output>{msg}</output>
       <details>
         <summary>Reference answer</summary>
+        {placement && <FileTarget file={placement.file} practice />}
         <pre>{rep.answer}</pre>
       </details>
     </article>
+  );
+}
+function WorkedLesson({
+  track,
+  id,
+  syntax,
+}: {
+  track: number;
+  id: string;
+  syntax: string;
+}) {
+  const placement = lessonPlacement(track, id);
+  // The focused lease lesson has a schema and a local-only seed. Only DDL is
+  // applied as a migration; never execute demonstration data in a deployment.
+  const split =
+    id === "leaseJobSchema" ? syntax.lastIndexOf("\nINSERT INTO") : -1;
+  return (
+    <>
+      {placement && <FileTarget file={placement.file} />}
+      <pre>{split < 0 ? syntax : syntax.slice(0, split)}</pre>
+      {split >= 0 && (
+        <>
+          <p>
+            Optional local seed only, after inserting the fixture player. Do not
+            ship this as a production migration.
+          </p>
+          <FileTarget file="testdata/lease_seed.sql" />
+          <pre>{syntax.slice(split + 1)}</pre>
+          <p>
+            <code>
+              {
+                'psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f testdata/lease_seed.sql'
+              }
+            </code>
+          </p>
+        </>
+      )}
+      {placement && <WorkflowDetails placement={placement} />}
+    </>
   );
 }
 function InterviewDefense({
@@ -297,6 +340,37 @@ export default function Review() {
                     <li key={c}>{c}</li>
                   ))}
                 </ul>
+                {track.id === 0 && (
+                  <details>
+                    <summary>Files for this PR</summary>
+                    <ul>
+                      {[
+                        ...new Set(
+                          unit.chunks.flatMap(({ id }) => {
+                            const item = lessonPlacement(track.id, id);
+                            return item
+                              ? [
+                                  item.file,
+                                  ...(item.setup ?? []).map(({ file }) => file),
+                                ]
+                              : [];
+                          }),
+                        ),
+                      ]
+                        .filter((file) => !file.startsWith("Terminal"))
+                        .map((file) => (
+                          <li key={file}>
+                            <code>{file}</code>
+                          </li>
+                        ))}
+                    </ul>
+                    <p>
+                      Stage these paths after verifying your changes. Stage
+                      go.mod or go.sum too if your dependency commands changed
+                      them.
+                    </p>
+                  </details>
+                )}
                 {unit.boss.teamReview && (
                   <TeamReview key={unit.title} rep={unit.boss.teamReview} />
                 )}
@@ -341,7 +415,11 @@ export default function Review() {
                     syntax={active.syntax}
                   />
                 ) : (
-                  <pre>{active.syntax}</pre>
+                  <WorkedLesson
+                    track={track.id}
+                    id={active.id}
+                    syntax={active.syntax}
+                  />
                 )}
                 <div className="risk">
                   <strong>What Breaks in Production</strong>
@@ -377,7 +455,11 @@ export default function Review() {
                     sprint={m === 0}
                   />
                 )}
-                <h2>Stage 2 · Isolated Practice</h2>
+                <h2>
+                  {lessonPlacement(track.id, active.id)
+                    ? "Stage 2 · Practice the pattern"
+                    : "Stage 2 · Isolated Practice"}
+                </h2>
                 {active.reps.map((rep, i) => (
                   <Drill
                     key={active.id + i}

@@ -1,11 +1,11 @@
 import { lex } from "../lib/leak-validator";
 
 const instructions = [
-  "Declare openPool with a context and database URL, returning a pool pointer and an error.",
-  "Give startup and the connection probe one shared three-second timeout.",
-  "Defer cancel so the timeout’s resources are released on every return.",
-  "Create the pool from the URL; creating it alone does not prove Postgres is reachable.",
+  "Declare db.OpenPool with a context and database URL, returning a pool pointer and an error.",
+  "Create the pool with the caller’s context. A constructed pool is not proof that Postgres is reachable.",
   "Return early if creating the pool failed.",
+  "Start a fresh three-second timeout specifically for the ping.",
+  "Defer cancel so the timeout’s resources are released on every return.",
   "Ping Postgres; if the probe fails, close the pool and return the error.",
   "Return the healthy pool and a nil error, then close the function body.",
 ] as const;

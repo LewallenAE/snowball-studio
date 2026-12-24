@@ -18,6 +18,7 @@ function repairedPlayerTicket(chunk: string, prompt: string) {
     express.find((c) => c.id === playerSchemaId)!,
     express.find((c) => c.id === playerLoadId)!,
     table,
+    true,
   );
 }
 

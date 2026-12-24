@@ -25,8 +25,8 @@ test("reward boundary batch is five distinct tests of a supplied fixture", async
   for (const drill of drills) {
     assert.equal(drill.model, "curriculum");
     assert.ok(drill.prompt.includes(rewardBuildFixture));
-    assert.match(drill.solution, /got := credits\(/);
-    assert.doesNotMatch(drill.solution, /func credits/);
+    assert.match(drill.solution, /got := Credits\(/);
+    assert.doesNotMatch(drill.solution, /func Credits/);
   }
 });
 

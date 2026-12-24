@@ -13,11 +13,11 @@ test("the seven openPool steps add exactly one new piece and rebuild the referen
   assert.deepEqual(
     steps.map(({ code }) => code.trim()),
     [
-      "func openPool(ctx context.Context, url string) (*pgxpool.Pool, error) {",
+      "func OpenPool(ctx context.Context, url string) (*pgxpool.Pool, error) {",
+      "pool, err := pgxpool.New(ctx, url)",
+      "if err != nil { return nil, err }",
       "probe, cancel := context.WithTimeout(ctx, 3*time.Second)",
       "defer cancel()",
-      "pool, err := pgxpool.New(probe, url)",
-      "if err != nil { return nil, err }",
       "if err := pool.Ping(probe); err != nil { pool.Close(); return nil, err }",
       "return pool, nil\n}",
     ],
@@ -47,7 +47,7 @@ test("typing steps require the full prefix and tolerate normal Go indent styles"
   assert.equal(steps[6].expected, lesson.syntax);
   assert.match(
     checkPoolStep(
-      steps[1].expected.replace("3*time", "4*time"),
+      steps[1].expected.replace("pgxpool.New(ctx", "pgxpool.New(probe"),
       steps[1].expected,
     )!,
     /Check line 2/,
