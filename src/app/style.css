@@ -671,3 +671,7 @@ nav[hidden] {
     right: auto;
   }
 }
+
+.boss-complete {
+  color: var(--mint);
+}

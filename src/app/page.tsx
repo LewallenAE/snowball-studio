@@ -109,6 +109,7 @@ export default function Review() {
     [pythonFamily, setPythonFamily] = useState(0),
     [pythonLevel, setPythonLevel] = useState(0);
   const locked = saved?.locked ?? [];
+  const completeBosses = new Set(saved?.qualifiedBosses ?? []);
   const track = modules[m],
     unit = track.units[u],
     active = unit.chunks[step],
@@ -173,8 +174,18 @@ export default function Review() {
                 ))}
                 <button
                   aria-pressed={u === j && boss}
+                  aria-label={
+                    completeBosses.has(v.title)
+                      ? "Unit Boss, complete"
+                      : undefined
+                  }
                   onClick={() => go(m, j, v.chunks.length)}
                 >
+                  {completeBosses.has(v.title) && (
+                    <span className="boss-complete" aria-hidden="true">
+                      ✓{" "}
+                    </span>
+                  )}
                   Unit Boss →
                 </button>
               </details>
@@ -234,6 +245,13 @@ export default function Review() {
             {boss ? (
               <>
                 <h1>Unit Boss</h1>
+                <div role="status">
+                  {completeBosses.has(unit.title) && (
+                    <strong className="boss-complete">
+                      <span aria-hidden="true">✓ </span>Boss complete
+                    </strong>
+                  )}
+                </div>
                 <p>{unit.boss.incident}</p>
                 <ul>
                   {unit.boss.criteria.map((c) => (
