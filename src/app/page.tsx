@@ -9,7 +9,7 @@ import { TeamReview } from "./team-review";
 import { useEffect, useState } from "react";
 import { mentorLocationKey, type MentorLocation } from "./mentor-thread-store";
 import { chunks, modules as baseModules } from "../content/tracks";
-import { poolWalkthrough } from "../content/pool-walkthrough";
+import { PoolPractice } from "./pool-practice";
 import { withInterviewDefense } from "../content/defense";
 import { grade } from "../lib/leak-validator";
 import type { InterviewDefenseEntry, IsolatedTemplate } from "../content/types";
@@ -394,29 +394,7 @@ export default function Review() {
                   </div>
                 )}
                 {active.id === "riPool" ? (
-                  <section aria-label="Open pool walkthrough" className="my-4">
-                    <p>
-                      Type each new piece into the same function before opening
-                      the next step.
-                    </p>
-                    {poolWalkthrough(active.syntax).map(
-                      ({ instruction, code }, i) => (
-                        <details
-                          className="my-2"
-                          key={i}
-                          name="open-pool-walkthrough"
-                          open={i === 0}
-                        >
-                          <summary>
-                            <strong>Step {i + 1}.</strong> {instruction}
-                          </summary>
-                          <pre>
-                            <code>{code}</code>
-                          </pre>
-                        </details>
-                      ),
-                    )}
-                  </section>
+                  <PoolPractice syntax={active.syntax} />
                 ) : (
                   <pre>{active.syntax}</pre>
                 )}
