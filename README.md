@@ -1,87 +1,126 @@
 # Snowball Studio
 
-**Go Backend Sprint: Idle Engine** is the default seven-ticket Go build sprint: boot a repo, calculate rewards, persist a player, apply a claim once per request, expose one endpoint, make elapsed-time claims safe under concurrency, and recover a crashed Postgres worker. Each ticket builds on the same repo. Go Backend is a separate skill track; the five-lesson lease-worker capstone follows the introductory queue lessons without expanding the sprint. External side effects, feed pagination and benchmarking remain deeper topics. Python & DSA is the Python-only interview track, with separate manipulation and full-pattern practice. Neither track requires completing the other. The Python Interview Problem Ladder has five eight-rung families: Two Sum, stacks, sliding windows, heaps and graphs. Each goes from Tutorial to Motherfucking Wizard with prerequisites, a worked trace, line-by-line Python and runnable tests.
+Snowball Studio is a practice lab for building software from a blank editor. Study a working example, close it, rebuild it from memory, then prove what works with a test or a short explanation.
 
-## Practice and data
+**[Open Snowball Studio](https://snowball-studio-two.vercel.app/)**
 
-1. In the Idle Engine build sprint, review the full worked example, then fold it away. Each step shows only new code and checks the whole prefix in a fresh editor. Read the failure mode and the construct table. Treat snippets as fragments in the stated context. Package imports, surrounding functions, fixtures and existing inputs may be supplied.
-2. Try both isolated prompts. Cmd/Ctrl + Enter checks tokens and indentation locally. These checks do not compile or execute code.
-3. Sign in from the header with an email code. Learners can save their own lesson progress and use the local syntax and Python checks. On the hosted instance, paid AI features are reserved for the configured owner. For that account, Generate Batch requests five tickets. The server filters out leaks and duplicates, retries small sets twice, and fills remaining slots with distinct exercises from the lesson material. Numbered buttons reopen any drill in the batch. Unsubmitted drafts and sprint typing checkpoints are kept when you navigate or reload the same tab. Drafts are separate for each exercise and account (including guests) and are not synced. Submitted practice and boss results are saved to your account. Next Queued Drill works from local state. The selected practice LLM grades every batch answer against the saved ticket. It receives a reference solution and concept names without lesson examples. The ticket takes precedence over the reference. New feedback identifies the scorer. A pass with blank feedback is preserved. An incomplete grade triggers one automatic retry with the same model, which may incur another provider charge. A ticket flagged as ungradable or a second incomplete grade records no attempt or miss. Explanations count as attempts. A miss schedules review in ten minutes. Success increases the interval from one day up to 32 days. Lock-in is a manual marker.
-4. For the configured owner, paste code and test output for a unit boss. Other learners can use the visible boss checklist without AI grading. The review provider assesses the submitted evidence without executing code. Remove secrets and sensitive data first. The database stores the code, terminal output, per-criterion report and verdict. Reopen the boss to see the latest saved review.
+## Choose a starting point
 
-## Vercel configuration
+| If you want to… | Start here |
+| --- | --- |
+| Build a Go backend from scratch | **Go Backend Sprint: Idle Engine.** Seven tickets in one repo: create a runnable Go module, test reward calculations, persist player state, make claims safe to retry, expose an HTTP endpoint, handle concurrent claims, and recover a crashed PostgreSQL worker. |
+| Go deeper on a specific skill | **Go Core & Concurrency**, **PostgreSQL**, **Go Backend**, **Go Platform**, or **Applied AI & Post-Training**. The Go Backend track takes the sprint's short-transaction worker further with a five-lesson lease-worker capstone. |
+| Prepare for coding interviews in Python | **Interview Preparation → Python DSA.** Use Manipulation Reps to practice one operation at a time, or work through the Interview Problem Ladder: Two Sum, stacks, sliding windows, heaps, and graphs. Each family has eight rungs, from Tutorial to Motherfucking Wizard, with prerequisites, a worked trace, a line-by-line solution, and runnable tests. |
 
-Use the Next.js project and server-only environment variables: DATABASE_URL (pooled Neon URL), NEON_AUTH_BASE_URL, NEON_AUTH_COOKIE_SECRET and STUDIO_OWNER_EMAIL. For a new database, apply db/001.sql and db/002.sql and use a dedicated non-superuser application role without BYPASSRLS. Existing deployments need no schema migration. The verified owner retains the existing studio-owner progress partition; other verified users have separate partitions keyed by Neon Auth user ID.
+The Go sprint and Python interview practice are independent. You don't have to finish one to start the other.
 
-Public accounts use Neon Auth email-code sign-in. Enable email sign-in and new sign-ups on the target Neon Auth branch, and configure the trusted origin for the site. Follow Neon's [Auth production checklist](https://neon.com/docs/auth/production-checklist), including custom SMTP for reliable public email delivery. Use only test email addresses when exercising preview signup. Set STUDIO_PUBLIC_SIGNUP=false and redeploy to keep the app owner-only. This setting does not change the upstream Neon Auth configuration. For a private installation, disable public sign-ups in Neon as well. The hosted AI keys are never exposed to the browser and non-owners cannot call the paid endpoints. Self-hosters can set their own owner email and provider keys.
+## How to practice
 
-Set LLM_PROVIDER to anthropic, openai, gemini or compatible. Set the corresponding ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY or LLM_API_KEY. For compatible providers also set LLM_BASE_URL to the trusted HTTPS API root before /chat/completions.
+1. **Read the full implementation.** The file label tells you where it belongs. Use the construct table and production failure notes to understand why the code is written that way.
+2. **Fold the example away and type it.** Each sprint step reveals only the new lines. Type those lines and everything before them into the blank editor. The two isolated reps use fresh examples. Press **Ctrl/Cmd + Enter** to check your work.
+3. **Verify in the right place.** The local syntax checker matches tokens and indentation; it doesn't build or run Go. Use each Build Ticket's terminal commands to verify the real project. Python exercises with a runner execute their tests.
+4. **Finish the Unit Boss.** Run the named checks and compare the output with the visible criteria. Boss criteria come from the unit's lessons. Optional Git/PR practice and interview follow-ups are not pass requirements. **Under the Hood / Interview Defense** is for rehearsing how the code works, what breaks, and what you would say in a review or interview.
 
-LLM_FAST_MODEL selects generation, code grading and explanations. LLM_REVIEW_MODEL selects the boss reviewer independently. Use a bare model name for the primary provider or provider/model to route across providers. Configure keys for both providers when mixing. Choose model IDs available to the account. Optional comma-separated lists ANTHROPIC_MODELS, OPENAI_MODELS, GEMINI_MODELS and LLM_MODELS populate additional choices. LLM_MODEL remains a legacy fallback. Without a review tier the selected practice model handles reviews. Rates in src/lib/cost.ts are estimates. Unknown rates remain unpriced.
+Sign in from the header with an email code to save progress to your account. Unsubmitted drafts and sprint typing checkpoints survive navigation and reload in the **same browser tab**. They're separated by exercise and account and don't sync to other tabs or devices.
 
-## Run and test
+### What AI does (and doesn't do)
 
-Use Node 22 or 24 and npm ci. Run npm run dev for development. Run npm run check and npm run build for verification. Start the production build with npm start -- -H 127.0.0.1 and run node tests/browser.mjs in another terminal with Playwright Chromium installed or CHROME_BIN set. Browser tests stub sessions and practice responses. Run node tests/draft-resume-browser.mjs to check same-tab draft recovery in all seven tracks and isolation between accounts. Unit tests use PGlite and provider fixtures. For a live smoke test check /api/health/db, sign in, generate a batch, submit, reload and review a boss with sanitized evidence.
+On the hosted instance, paid AI features are reserved for the configured owner. Other learners can use the local checks and visible Boss criteria without a paid model.
 
-## Authoring
+- **Practice batches:** Generate Batch returns five distinct drills, using authored fallback exercises if generation comes up short. The grader scores against the saved ticket. A flagged or repeatedly incomplete grade records no attempt; an incomplete response may be retried once at provider cost. A miss schedules review in ten minutes. Passing reviews increase the interval from one day up to 32 days. Lock-in is manual.
+- **Boss review:** The model grades the pasted evidence; **it does not run your code**. Code, terminal output, criterion feedback, and the verdict are stored with the review. Remove credentials and other sensitive data before submitting.
+- **Interview follow-ups:** Answer out loud, reveal the model answer, or use optional written grading when available. This doesn't affect progress.
 
-Edit src/content/tracks. Each lesson supplies a stable ID, name, earlier prerequisites, example and prompt templates, three substitution sets, an interview line, hand-authored construct~role~consequence triples and a production failure. The first substitution set drives the worked example. The next two drive the isolated reps. The sprint is authored explicitly in raven.ts; it does not expand the backend prerequisite graph. Later unit bosses expect only the concepts in the worked build path. Go snippets are contextual examples and syntax drills are not execution tests. Tests check graph closure, card structure, selected SQL behavior, RLS, model routing, retries and pricing. Lexical scope checks are a filter. Review lesson sequencing and generated feedback for semantic correctness.
+## Run Snowball Studio locally
 
-### Under the Hood / Interview Defense
+Use Node.js 22 or 24. From the **Snowball Studio** repository root:
 
-Use the collapsed section after a worked example to rehearse why it works: answer the follow-ups out loud or submit a short written answer for optional AI grading, then reveal the mechanics, concrete failure mode, misconception, and model answer. Follow-up feedback uses the configured default model and the server-owned question and rubric. It does not affect practice scores or progress. The content is keyed by lesson ID in `src/content/defense/`, so shared lessons reuse the same defense. New lessons can omit it until they have been written; cards without entries and boss tickets render no panel.
-
-Compose reference: [networking and service names](https://docs.docker.com/compose/how-tos/networking/), [startup order](https://docs.docker.com/compose/how-tos/startup-order/), [environment interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/), [port publishing](https://docs.docker.com/engine/network/port-publishing/), [the official Postgres image and PGDATA](https://hub.docker.com/_/postgres), [pg_isready](https://www.postgresql.org/docs/17/app-pg-isready.html), and [compose up --wait](https://docs.docker.com/reference/cli/docker/compose/up/).
-
-Idle Engine reliability references: [Postgres row-level locks](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS) and [queue selection with SKIP LOCKED](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE). The sprint worker keeps all work inside one short Postgres transaction. It is not a recipe for exactly-once external side effects. The Go Backend lease unit separates claim, idempotent payout, and fenced completion. To execute its exact authored examples with a real worker crash, create a **fresh disposable PostgreSQL database only**, install Go 1.24+ and run `LEASE_TEST_DB_URL=postgres://... node --import tsx tests/lease-worker.mjs` (optionally set `GO_BIN`). The runner creates fixture tables and requires a non-skipped race-enabled test; recreate that database for every run. Do not point it at your studio database.
-
-### Idle Engine project workflow
-
-The sprint builds one Go module. Keep runnable commands in `cmd/server`,
-`cmd/dbprobe`, and `cmd/worker`; put the connection helper in `internal/db`,
-pure calculations in `internal/reward`, SQL operations in `internal/store`,
-and HTTP parsing and status mapping in `internal/http`. The file label above
-each worked block tells you where to put it. Full implementation shows the complete file, including its package, imports,
-and surrounding function. Separate caller files are labeled in the same panel.
-The typing drill still uses only the lesson’s lines.
-If you started with a root `main.go`, move it to `cmd/server/main.go` instead of
-creating a second copy. Existing progress IDs are unchanged.
-
-Unit 03 shows the contents of `.env.example` and `.gitignore` above the copy
-command. Create `.env.example` in the Idle Engine repo root beside
-`compose.yaml` and add the ignore rules. Then, in WSL2 or Bash:
-
-```sh
-test -e .env || cp .env.example .env
+```bash
+npm ci
+npm run dev
 ```
 
-No existing password is required for a fresh Compose database. Leave the
-sample as-is for disposable local development or choose a local password and
-use it in both `DB_PASSWORD` and `DATABASE_URL`. Postgres initializes its
-password from this setting only when the database volume is empty. If the
-volume already exists, use its existing password in both settings.
+Open <http://localhost:3000>. You can review the curriculum without setting up a database or an LLM. For sign-in, synced progress, or paid AI, copy [`.env.example`](.env.example) to `.env.local` and configure the relevant settings below. Keep real values out of Git.
 
-```sh
-set -a
-. ./.env
-set +a
-docker compose up -d --wait db
+### Sign-in, storage, and Vercel
+
+Set these server-side variables for the target environment:
+
+| Variable | What it configures |
+| --- | --- |
+| `DATABASE_URL` | Pooled Neon connection for Studio data. |
+| `NEON_AUTH_BASE_URL` | Neon Auth URL for the target branch. |
+| `NEON_AUTH_COOKIE_SECRET` | Server-side session cookie secret. |
+| `STUDIO_OWNER_EMAIL` | Verified account allowed to use the hosted paid AI features. |
+
+For a **new Studio database**, apply [`db/001.sql`](db/001.sql) then [`db/002.sql`](db/002.sql) with a migration role. The app should connect as a dedicated non-superuser without `BYPASSRLS`.
+
+For public sign-in, enable email sign-in and account creation on the Neon Auth branch and configure the site's trusted origin. Follow [Neon's production checklist](https://neon.com/docs/auth/production-checklist), including custom SMTP. Use test email addresses on preview deployments. To keep Studio owner-only, set `STUDIO_PUBLIC_SIGNUP=false` and redeploy; also disable signup in Neon Auth if the installation is private. The Studio flag does not change Neon settings.
+
+### Optional LLM configuration
+
+| Setting | What to put there |
+| --- | --- |
+| `LLM_PROVIDER` | `anthropic`, `openai`, `gemini`, or `compatible`. |
+| Provider credential | Set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `LLM_API_KEY` respectively. Keep it server-side. |
+| `LLM_BASE_URL` | For a compatible provider, use the trusted HTTPS API root, without the trailing `/chat/completions`. |
+| `LLM_FAST_MODEL` / `LLM_REVIEW_MODEL` | Default practice model and optional independent Boss reviewer. Use a model name or `provider/model`. Configure credentials for both providers if you mix them. Without a review tier, Boss review uses the selected practice model. |
+| Optional model settings | `LLM_MODEL` is a legacy fallback. Comma-separated `ANTHROPIC_MODELS`, `OPENAI_MODELS`, `GEMINI_MODELS`, or `LLM_MODELS` populate the selector. |
+
+Cost estimates are in [`src/lib/cost.ts`](src/lib/cost.ts). Models with unknown rates are left unpriced.
+
+## Build Idle Engine in its own repository
+
+The **learner's Go repo is not this Next.js app**. Follow the file paths in the tickets. Keep the entry points in `cmd/server`, `cmd/dbprobe`, and `cmd/worker`; put connection setup in `internal/db`, reward math in `internal/reward`, queries in `internal/store`, and HTTP parsing/status mapping in `internal/http`. If you started with a root `main.go`, move it when the ticket introduces `cmd/server/main.go` instead of keeping two copies.
+
+Before running a database command in Bash or WSL2:
+
+1. In the **Idle Engine** repo root, create `.env.example` using the contents shown in Unit 03 and add the supplied `.gitignore` rules. Keep `.env.example` beside `compose.yaml`.
+2. Copy the template and load it into the current shell:
+
+   ```bash
+   test -e .env || cp .env.example .env
+   set -a
+   . ./.env
+   set +a
+   docker compose up -d --wait db
+   ```
+
+3. A fresh local volume accepts the development password you set. Use the same password in `DB_PASSWORD` and `DATABASE_URL`; Compose passes `DB_PASSWORD` into the container as `POSTGRES_PASSWORD`. If the volume already exists, use its original password. Editing `.env` does not reset it. Load the file again in each new terminal.
+4. Apply the ticket's numbered migrations with `psql` before running the app. App startup opens and probes the pool; it doesn't alter the schema. Use a **separate disposable test database** for integration tests. Check the named test actually reports `PASS`, not `SKIP`. Never commit `.env` or paste a connection string into Boss or PR evidence.
+
+The sprint worker commits its payout and job acknowledgment in one short PostgreSQL transaction. That does not make external calls exactly-once. The Go Backend lease-worker capstone introduces short claims, idempotent execution, and fenced completion.
+
+## Verify changes
+
+From the **Snowball Studio** repository root:
+
+```bash
+npm run check
+npm run build
 ```
 
-Compose maps `DB_PASSWORD` to the container’s `POSTGRES_PASSWORD`. Exported
-`DATABASE_URL` is consumed by local Go commands and `psql`. Load it again in a new
-terminal. Use a separate disposable URL for each integration fixture. Commit only
-the placeholder template and ignore rules, never `.env`; remove passwords and
-connection strings from PR and Boss evidence.
+For browser tests, install Playwright Chromium with `npx playwright install chromium` or set `CHROME_BIN` to your existing executable. Start the build with `npm start -- -H 127.0.0.1`, then run these in a second terminal:
 
-Apply numbered SQL files against a disposable local Postgres with `psql` before
-running the app. Use `DATABASE_URL` locally; keep credentials out of Git and
-terminal evidence. In a production release, use migration tooling with a
-migration history and a separate migration identity. App startup only opens
-and probes the pool. It does not create tables or insert fixture data.
+```bash
+node tests/browser.mjs
+node tests/draft-resume-browser.mjs
+```
 
-Run `node --import tsx tests/idle-project.mjs` with Go 1.24+ to assemble the
-authored snippets and compile and race-test their actual packages. To exercise
-the migrations, pool, and non-skipped transaction, concurrency, and subprocess
-crash tests, set `IDLE_WORKFLOW_DATABASE_URL` to a **fresh disposable PostgreSQL
-database only**. Never point this runner at any existing app or Studio database.
+The browser suite stubs session and practice responses. For a configured deployment, check `/api/health/db`, then smoke-test sign-in, batch generation, answer submission, draft reload, and Boss review with sanitized evidence.
+
+The Go verification runners use Go 1.24+ and accept an optional `GO_BIN` override:
+
+- `node --import tsx tests/idle-project.mjs` assembles and race-tests authored Go packages. To exercise the database-backed path, supply `IDLE_WORKFLOW_DATABASE_URL` for a **fresh disposable PostgreSQL database**.
+- `node --import tsx tests/lease-worker.mjs` requires `LEASE_TEST_DB_URL` for a **different fresh disposable PostgreSQL database**. It creates fixture tables and checks the race-enabled crash/recovery test. Recreate the fixture database for each run.
+
+Never point either runner at an existing application or Studio database.
+
+## Contribute to the curriculum
+
+- **Lessons:** [`src/content/tracks/`](src/content/tracks) defines stable lesson IDs, prerequisites, worked examples, prompts, substitution sets, construct notes, and production failure cases. The first substitution drives the worked example; the next two drive the isolated reps.
+- **Sprint:** [`src/content/tracks/raven.ts`](src/content/tracks/raven.ts) defines the seven-ticket build path. Keep each Boss requirement traceable to a preceding lesson and keep existing IDs stable so saved progress still resolves.
+- **Interview defense:** [`src/content/defense/`](src/content/defense) is keyed by lesson ID so shared lessons reuse the same explanation. New lessons can omit it. Write concrete mechanics, one failure case, a misconception, and a follow-up grounded in the code.
+- **Review:** Run structure and graph checks, then read the lessons in order. Make sure file paths, schema names, reference answers, and grading criteria agree. Structural checks don't replace reviewing the learner's actual build path.
+
+References: [Compose networking](https://docs.docker.com/compose/how-tos/networking/), [startup order](https://docs.docker.com/compose/how-tos/startup-order/), [environment interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/), [port publishing](https://docs.docker.com/engine/network/port-publishing/), [Postgres image and PGDATA](https://hub.docker.com/_/postgres), [`pg_isready`](https://www.postgresql.org/docs/17/app-pg-isready.html), [`compose up --wait`](https://docs.docker.com/reference/cli/docker/compose/up/), [Postgres row locks](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS), and [`SKIP LOCKED`](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE).
