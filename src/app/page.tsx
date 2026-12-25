@@ -2,6 +2,7 @@
 import Practice from "./practice";
 import { AiProject } from "./ai-project";
 import { AiEvalLane } from "./ai-eval-lane";
+import { CaissonQualifications } from "./caisson-qualifications";
 import { lessonPlacement } from "../content/engineering-workflow";
 import { LocalDatabaseSetup } from "./local-database-setup";
 import { FileTarget, WorkflowDetails } from "./engineering-workflow";
@@ -14,7 +15,7 @@ import { LearningProgress } from "./learning-progress";
 import type { SavedProgress } from "../lib/levels";
 import { FollowUp } from "./follow-up";
 import { TeamReview } from "./team-review";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { client } from "./login";
 import { DraftScope, useTabDraft } from "./tab-drafts";
 import { chunks, modules as baseModules } from "../content/tracks";
@@ -198,6 +199,20 @@ export default function Review() {
     ),
     [pythonFamily, setPythonFamily] = useState(0),
     [pythonLevel, setPythonLevel] = useState(0);
+  useEffect(() => {
+    function chooseCaissonFromHash() {
+      if (!/^#caisson(?:-Q0[12])?$/.test(window.location.hash)) return;
+      const index = modules.findIndex((module) => module.id === 5);
+      if (index >= 0) {
+        setModule(index);
+        setUnit(0);
+        setStep(0);
+      }
+    }
+    chooseCaissonFromHash();
+    window.addEventListener("hashchange", chooseCaissonFromHash);
+    return () => window.removeEventListener("hashchange", chooseCaissonFromHash);
+  }, []);
   const locked = saved?.locked ?? [];
   const completeBosses = new Set(saved?.qualifiedBosses ?? []);
   const track = modules[m],
@@ -209,6 +224,16 @@ export default function Review() {
   const showLadder = python && pythonLane === "interview";
   const defense = active && unit.interviewDefense?.[active.id];
   function go(i: number, j = 0, k = 0) {
+    if (
+      modules[i].id !== 5 &&
+      /^#caisson(?:-Q0[12])?$/.test(window.location.hash)
+    ) {
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search,
+      );
+    }
     setModule(i);
     setUnit(j);
     setStep(k);
@@ -321,6 +346,7 @@ export default function Review() {
               onLesson={jump}
             />
           )}
+          {track.id === 5 && <CaissonQualifications key={draftScope ?? "loading"} />}
           <div hidden={showLadder} className="dsa-lesson-view">
             {python && (
               <p className="dsa-intro">
@@ -335,6 +361,7 @@ export default function Review() {
             </small>
             {track.id === 5 && (
               <>
+                <p><strong>Supplementary build workbook:</strong> use these project lessons to go deeper; start the qualification track above for interview reps.</p>
                 {(step === 0 || boss) && <AiEvalLane key={u} unit={u} />}
                 <AiProject key={u + ":" + step} index={u} open={boss || step === 0} />
               </>
