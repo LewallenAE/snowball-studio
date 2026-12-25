@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { FileBlock } from "../content/engineering-workflow";
 import { sprintFileReference } from "../content/sprint-file-reference";
 import { express } from "../content/tracks";
+import { SprintTestSetup } from "./sprint-test-setup";
+import { isSprintTestLesson } from "../content/sprint-test-setup";
 import { LocalDatabaseSetup } from "./local-database-setup";
 import { FileTarget, WorkflowDetails } from "./engineering-workflow";
 import { useTabDraft } from "./tab-drafts";
@@ -79,8 +81,15 @@ export function SprintTypingPractice({
       aria-label={pool ? "Open pool walkthrough" : "Build ticket walkthrough"}
       className="my-4"
     >
-      {placement.databaseSetup && (
-        <LocalDatabaseSetup mode={placement.databaseSetup} />
+      {isSprintTestLesson(id) ? (
+        <details open>
+          <summary>Set up and run the required database test</summary>
+          <SprintTestSetup lesson={id} />
+        </details>
+      ) : placement.databaseSetup && (
+        <LocalDatabaseSetup
+          mode={id === "riAtomic" ? "local" : placement.databaseSetup}
+        />
       )}
       <details open>
         <summary>

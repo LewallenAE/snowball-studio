@@ -37,7 +37,7 @@ export const sprintTeamWorkflow: Partial<Record<string, TeamReviewRep>> = {
     branch: "boss/04-claim-replay",
     title: "Credit a replayed claim only once",
     evidence:
-      "Show the real Postgres result: same key retried, 12 gold stored, then 24 after a separate claim.",
+      "Show the real Postgres replay result: the same key is used twice and the final stored balance is 12.",
     review:
       "‘Exactly once’ sounds like different keys can’t claim the same elapsed interval. Does this test establish that, or only what happens when the request key is reused?",
     response:

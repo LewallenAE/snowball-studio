@@ -46,8 +46,24 @@ export function unit(
   title: string,
   chunks: Chunk[],
   ticket: string | Pick<BossTicket, "incident" | "interviewFollowUp">,
-  ...criteria: string[]
+  ...checks: (string | { criterion: string; lessons: string[] })[]
 ): Unit {
   const details = typeof ticket === "string" ? { incident: ticket } : ticket;
-  return { title, chunks, boss: { ...details, criteria } };
+  const criteria = checks.map((check) =>
+    typeof check === "string" ? check : check.criterion,
+  );
+  const criterionLessons = checks.map((check) =>
+    typeof check === "string" ? [] : check.lessons,
+  );
+  return {
+    title,
+    chunks,
+    boss: {
+      ...details,
+      criteria,
+      ...(criterionLessons.some((ids) => ids.length)
+        ? { criterionLessons }
+        : {}),
+    },
+  };
 }

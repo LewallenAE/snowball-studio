@@ -3,6 +3,10 @@ import { sprintTeamWorkflow } from "../team-workflow";
 import { lesson as l, unit } from "../build";
 import backend from "./backend";
 const [setup, startup, crud, http] = backend;
+const check = (criterion: string, ...lessons: string[]) => ({
+  criterion,
+  lessons,
+});
 const pick = (id: string, deps: string[]) => {
   const card = [setup, startup, crud, http]
     .flatMap((u) => u.chunks)
@@ -32,8 +36,15 @@ export default [
       ),
     ],
     "Build ticket: start one repository. The worked main example is complete; run it with go run ./cmd/server from the module root.",
-    "Initialize the module and add cmd/server/main.go with a line identifying your engine.",
-    "From the module root, go run ./cmd/server exits successfully and prints that line once.",
+    check(
+      "Initialize the Go module and add cmd/server/main.go as the entry point.",
+      "mod",
+      "riMain",
+    ),
+    check(
+      "From the module root, run go run ./cmd/server and show that it prints one engine-ready line. The exact wording is up to you.",
+      "riMain",
+    ),
   ),
   unit(
     "02 · Calculate offline rewards",
@@ -63,8 +74,14 @@ export default [
       ),
     ],
     "Build ticket: offline reward is a pure function. Use the sample test shape from this unit.",
-    "Write a reward function awarding 3 gold per minute with a 60-minute cap.",
-    "Write named tests for -1 → 0, 0 → 0, 4 → 12, and 75 → 180; go test ./... passes.",
+    check(
+      "Write a pure reward function that awards 3 gold per minute, caps eligible time at 60 minutes, and returns zero for nonpositive input.",
+      "riReward",
+    ),
+    check(
+      "Reuse the unit’s test assertion for -1 → 0, 0 → 0, 4 → 12, and 75 → 180. Show go test ./... passing. Separate tests, subtests, or a table are all fine.",
+      "riTest",
+    ),
   ),
   unit(
     "03 · Persist a player in Postgres",
@@ -110,8 +127,16 @@ export default [
       ),
     ],
     "Build ticket: local database storage. Use a fixed test ID and an empty local database to verify the first insert. Your published host port can differ from the example as long as DATABASE_URL targets it. Any finite Ping deadline is acceptable. An earlier failed attempt does not invalidate a successful retry.",
-    "Bring Postgres up with the password supplied by the environment and apply the players table DDL.",
-    "From Go, use a bounded pool probe, then insert and read back the same player balance with bound SQL values. Print the read value locally.",
+    check(
+      "Start local Postgres with the environment-supplied password and apply migrations/001_players.sql. Show the healthy service and successful migration without sharing credentials.",
+      "startDB",
+      "riPlayerSchema",
+    ),
+    check(
+      "Use the pool helper with a bounded Ping and the store’s parameterized insert and read. Run go run ./cmd/dbprobe and show that the printed balance matches the fixture you inserted.",
+      "riPool",
+      "riPlayerLoad",
+    ),
   ),
   unit(
     "04 · Credit a claim exactly once",
@@ -171,8 +196,15 @@ export default [
           "The ledger and gold commit atomically; the composite primary key, foreign key and nonnegative gold check protect valid state, while the unique index and winning-insert guard isolate competing retries and allow only one committed credit per pair. With default synchronous_commit and fsync, commit flushes WAL to durable storage; I use a persistent volume so it survives container replacement. That is ACID consistency, not CAP consistency, and it does not mean the request only ran once.",
       },
     },
-    "Seed a player at zero. Award 12 gold for four minutes, replay the same request, and assert stored gold is 12.",
-    "Claim another four minutes using a different request key and check that gold becomes 24. This verifies per-request idempotency, not prevention of new claims for the same play interval.",
+    check(
+      "Apply the claims migration. In one transaction, insert a receipt keyed by player and request, then increment the balance only if that insert wins.",
+      "riLedger",
+      "riAtomic",
+    ),
+    check(
+      "Run the worked replay test against local Postgres: seed a player at zero, send the same request key twice for a 12-gold award, and assert that stored gold is 12. A second key or a clock-based claim is not required.",
+      "riReplayTest",
+    ),
   ),
   unit(
     "05 · Expose one claim endpoint and prove it",
@@ -223,8 +255,17 @@ export default [
       ),
     ],
     "Build ticket: publish one locally runnable vertical slice. This is a dev fixture, not a game economy or a deployable public API.",
-    "Wire POST /claims/{id} to the claim function using the reward for a fixed four-minute fixture. Show two 204 responses for the same key, with gold increasing once.",
-    "Show 400 when the id is invalid or the key is missing. Add a README with the exact commands you already used to start the DB, run the service, run the tests and replay the smoke test.",
+    check(
+      "Wire POST /claims/{id} to the claim function. With the local four-minute fixture, show two 204 responses for the same key and confirm that stored gold increased only once.",
+      "riRoute",
+      "riHandle",
+      "riSmoke",
+    ),
+    check(
+      "Show that an invalid player ID and a missing idempotency key each return 400. The router’s httptest assertions or equivalent local HTTP evidence count; a README is not required.",
+      "riHandle",
+      "riHTTPTest",
+    ),
   ),
   unit(
     "06 · Claim elapsed time once under concurrency",
@@ -284,9 +325,20 @@ export default [
           "A 204 does not prove anything about the award; The race test checks the player row for a balance of 12 and a single cursor advance; to check how the award was split, inspect the two claims receipts for one award of 12 and one of zero. Read Committed uses a new MVCC snapshot per statement, so two plain reads can still see the same cursor; SELECT ... FOR NO KEY UPDATE serializes that read-modify-write. The non-null cursor and nonnegative gold are state constraints, but only the locked transition and atomic receipt, cursor and gold commit preserve the no-overlap invariant (ACID consistency, not CAP).",
       },
     },
-    "Apply the cursor migration and replace the fixed-award handler call using the worked examples. Keep the ledger; expiry, batching, authentication and activity tracking are outside this ticket.",
-    "Seed zero gold and a cursor four minutes before the fixed cutoff. Concurrent different keys both return without error, the final balance is 12, and the cursor equals that cutoff.",
-    "Replay either key with a later cutoff and prove the balance and cursor do not move. A new key with a five-minute-later cutoff earns only 15 additional gold.",
+    check(
+      "Apply the cursor migration and switch the server callback to the elapsed-claim store function. Keep request-key deduplication and take the cutoff from the server.",
+      "riCursor",
+      "riCreditThrough",
+      "riTimestampRequest",
+    ),
+    check(
+      "Run the unit’s race test: seed zero gold and a cursor four minutes before a fixed cutoff; submit two distinct keys concurrently. Both calls succeed, stored gold is 12, and the cursor equals the cutoff.",
+      "riRace",
+    ),
+    check(
+      "In the same test, replay an old key at a later cutoff and show that nothing changes. Use a fresh key at a cutoff five minutes later and show that only 15 more gold is credited.",
+      "riRace",
+    ),
   ),
   unit(
     "07 · Recover a crashed reward worker",
@@ -357,9 +409,16 @@ export default [
           "The job foreign key and required cutoff keep job data valid, but the single transaction on cursor, gold and job marker preserves one committed database effect across retries, with no separate worker ledger (ACID consistency, not CAP). I target under 10 ms, not as a correctness boundary: longer transactions hold locks and a pool slot and can hold back the xmin horizon if they retain an old snapshot or transaction ID, delaying VACUUM removal of dead rows. Commit flushes WAL under default synchronous_commit and fsync on persistent storage, but cannot undo an external call; use a lease and downstream idempotency for slow work, or a transactional outbox for notification intent.",
       },
     },
-    "Apply the reward_jobs schema, enqueue one fixture with a trusted cutoff four minutes after the seeded player cursor, and use the shown store.WorkOne transaction in the worker.",
-    "Run the shown subprocess recovery test against a fresh Postgres test DB. Exit 99 after the writes and before commit, verify zero gold, unchanged cursor and pending job, then start a new process and verify 12 gold, one done row and no further work.",
-    "Show a non-skipped verbose test run and record the exact command in the README.",
+    check(
+      "Apply the reward_jobs migration, enqueue a fixture four minutes past the player’s cursor, and keep reward credit and job acknowledgment in the same transaction.",
+      "riJobSchema",
+      "riJobEnqueue",
+      "riJobStep",
+    ),
+    check(
+      "Run the worked subprocess recovery test against a fresh local test database. Show a non-skipped PASS. The test must prove that an abrupt exit before commit leaves gold and cursor unchanged and the job pending, and that restart credits 12 gold, completes the job once, and leaves no further work.",
+      "riJobRecovery",
+    ),
   ),
 ].map((entry) => {
   const teamReview = sprintTeamWorkflow[entry.chunks.at(-1)?.id ?? ""];

@@ -30,6 +30,8 @@ export interface TeamReviewRep {
 export interface BossTicket {
   incident: string;
   criteria: string[];
+  /** Lesson IDs for each acceptance criterion, in the same order. */
+  criterionLessons?: string[][];
   teamReview?: TeamReviewRep;
   interviewFollowUp?: {
     question: string;

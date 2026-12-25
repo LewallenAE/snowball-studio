@@ -3,6 +3,8 @@ import Practice from "./practice";
 import { lessonPlacement } from "../content/engineering-workflow";
 import { LocalDatabaseSetup } from "./local-database-setup";
 import { FileTarget, WorkflowDetails } from "./engineering-workflow";
+import { SprintTestSetup } from "./sprint-test-setup";
+import { isSprintTestLesson } from "../content/sprint-test-setup";
 import { SprintTypingPractice } from "./sprint-typing-practice";
 import { FloatingMentor } from "./floating-mentor";
 import { PythonLadder, pythonFamilies } from "./python-ladder";
@@ -200,6 +202,7 @@ export default function Review() {
     unit = track.units[u],
     active = unit.chunks[step],
     boss = !active;
+  const lastLessonId = unit.chunks.at(-1)?.id ?? "";
   const python = track.id === 4;
   const showLadder = python && pythonLane === "interview";
   const defense = active && unit.interviewDefense?.[active.id];
@@ -339,14 +342,47 @@ export default function Review() {
                   )}
                 </div>
                 <p>{unit.boss.incident}</p>
-                <ul>
-                  {unit.boss.criteria.map((c) => (
-                    <li key={c}>{c}</li>
+                {unit.boss.criterionLessons && (
+                  <>
+                    <h2>What counts toward passing</h2>
+                    <p>
+                      Use the code you built in this unit. The checks below are
+                      the whole grading rubric. Git/PR practice and interview
+                      questions are optional and don’t affect Boss completion.
+                    </p>
+                  </>
+                )}
+                <ul aria-label="Boss acceptance criteria">
+                  {unit.boss.criteria.map((criterion, index) => (
+                    <li key={criterion}>
+                      {criterion}
+                      {unit.boss.criterionLessons?.[index]?.length ? (
+                        <div>
+                          <small>Review the lesson: </small>
+                          {unit.boss.criterionLessons[index].map((id) => (
+                            <button
+                              type="button"
+                              className="link"
+                              key={id}
+                              onClick={() => jump(id)}
+                            >
+                              {unit.chunks.find((lesson) => lesson.id === id)?.name}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </li>
                   ))}
                 </ul>
+                {track.id === 0 && isSprintTestLesson(lastLessonId) && (
+                  <details open>
+                    <summary>Set up and run the required database test</summary>
+                    <SprintTestSetup lesson={lastLessonId} />
+                  </details>
+                )}
                 {track.id === 0 && (
                   <details>
-                    <summary>Files for this PR</summary>
+                    <summary>Files for this PR (optional)</summary>
                     <ul>
                       {[
                         ...new Set(

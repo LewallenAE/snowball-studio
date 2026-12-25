@@ -22,7 +22,9 @@ try {
     await page.route("**/api/auth/**", (route) =>
       route.fulfill({ json: null }),
     );
-    await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle" });
+    await page.goto(process.env.STUDIO_BASE_URL || "http://127.0.0.1:3000/", {
+      waitUntil: "networkidle",
+    });
     const card = page.getByRole("article", {
       name: "Team Workflow: Git and Pull Requests",
     });
@@ -39,6 +41,38 @@ try {
       }
       await unit.getByRole("button", { name: "Unit Boss →" }).click();
       await card.waitFor();
+      const rubric = page.getByRole("heading", {
+        name: "What counts toward passing",
+      });
+      await rubric.waitFor();
+      if (i === 3) {
+        const checks = page.getByRole("list", {
+          name: "Boss acceptance criteria",
+        });
+        assert.doesNotMatch(await checks.innerText(), /24 gold/);
+        const setup = page.getByRole("region", {
+          name: "Run the real Postgres test",
+        });
+        for (const part of [
+          "IDLE_TEST_DATABASE_URL",
+          "migrations/001_players.sql",
+          "migrations/002_claims.sql",
+          "go test -race ./internal/store",
+          "--- PASS: TestGrantReplay",
+        ])
+          assert.ok((await setup.innerText()).includes(part), part);
+        await checks
+          .getByRole("button", { name: "Verify replay against stored gold" })
+          .click();
+        await page
+          .getByRole("heading", {
+            level: 1,
+            name: "Verify replay against stored gold",
+          })
+          .waitFor();
+        await setup.waitFor();
+        await unit.getByRole("button", { name: "Unit Boss →" }).click();
+      }
       const instructions = card.locator(":scope > details").first();
       assert.equal(await instructions.evaluate((e) => e.open), i === 0);
       if (i !== 0) await instructions.locator(":scope > summary").click();
