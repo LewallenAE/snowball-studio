@@ -18,7 +18,7 @@ try {
     assert.equal((await candidateDownload).suggestedFilename(), "candidate.zip");
     const drills = await page.request.get(new URL("/caisson/eval-drills.md", base).href);
     assert.equal(drills.status(), 200);
-    assert.match(await drills.text(), /Change one thing and rerun/);
+    assert.match(await drills.text(), /Pin the comparison and rerun/);
 
     const panel = page.locator("details").filter({
       has: page.getByText(/Caisson Build Path/, { exact: false }),
