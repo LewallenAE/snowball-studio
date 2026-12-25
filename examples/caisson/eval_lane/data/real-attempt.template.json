@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "kind": "manual",
+  "sanitized": false,
+  "attempt_id": "replace-with-attempt-id",
+  "run_id": "replace-with-run-id",
+  "task_id": "replace-with-task-id",
+  "fixture_sha256": "replace-with-64-hex-digest",
+  "solution_sha256": "replace-with-64-hex-digest",
+  "budget": {
+    "max_steps": 8,
+    "timeout_seconds": 30
+  },
+  "revisions": {
+    "environment": "replace-with-revision",
+    "instructions": "replace-with-revision",
+    "runner": "replace-with-revision",
+    "verifier": "replace-with-revision"
+  },
+  "events": [
+    {
+      "id": "A1",
+      "phase": "task",
+      "observation": "Replace with your observed, redacted evidence."
+    },
+    {
+      "id": "A2",
+      "phase": "artifact",
+      "observation": "Replace with your observed, redacted evidence."
+    },
+    {
+      "id": "A3",
+      "phase": "verifier",
+      "observation": "Replace with your observed, redacted evidence."
+    }
+  ],
+  "outcome": {
+    "status": "pass",
+    "score": 1
+  },
+  "diagnosis": {
+    "category": "clean",
+    "evidence": [
+      "A1",
+      "A2",
+      "A3"
+    ],
+    "reason": "The run-bound evidence meets the published schema and two-row contract."
+  },
+  "change": null
+}

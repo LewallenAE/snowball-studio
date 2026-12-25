@@ -10,6 +10,16 @@ try {
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(base, { waitUntil: "domcontentloaded" });
     await page.getByRole("button", {name: /Applied AI & Post-Training/}).click();
+    const lane = page.getByRole("region", {name: "RL Environment and Eval Engineering core lane"});
+    await lane.getByRole("heading", {name: /Core lane/}).waitFor();
+    assert.equal(await lane.locator("details").count(), 4);
+    const candidateDownload = page.waitForEvent("download");
+    await lane.getByRole("link", {name: "Download the blind agent task"}).click();
+    assert.equal((await candidateDownload).suggestedFilename(), "candidate.zip");
+    const drills = await page.request.get(new URL("/caisson/eval-drills.md", base).href);
+    assert.equal(drills.status(), 200);
+    assert.match(await drills.text(), /Change one thing and rerun/);
+
     const panel = page.locator("details").filter({
       has: page.getByText(/Caisson Build Path/, { exact: false }),
     }).filter({ has: page.getByRole("link", { name: "Download complete local starter" }) });
@@ -40,6 +50,7 @@ try {
       assert.ok(await rubric.getByRole("button").count() > 0, title);
       await panel.getByRole("link", {name:"Open build guide"}).waitFor();
     }
+    await lane.getByText(/Post-training extension/).waitFor();
     await page.getByRole("button", {name:/Go Backend Sprint: Idle Engine/}).click();
     assert.equal(await page.getByText(/Caisson Build Path/).count(), 0);
     assert.deepEqual(errors, []);

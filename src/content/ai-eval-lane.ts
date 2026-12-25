@@ -1,0 +1,46 @@
+export const aiEvalReps = [
+  {
+    title: "1 · Prove the verifier",
+    prerequisite: "Run Caisson’s preflight. Know how to insert a row and query it in SQLite.",
+    file: "eval_lane/grade.py",
+    worked: "Start with an empty database. Run the Oracle once and inspect the final rows. Now run the unchanged candidate on a fresh database. Both runs may return normally; only the one that persisted the requested state gets credit.",
+    drill: "Before each run, predict pass, fail, or unscored. Rebuild one check against a fresh database. Make the grader reject a candidate that returns the right count but leaves the wrong state.",
+    command: [
+      "python3 -m eval_lane.grade --candidate oracle",
+      "python3 -m eval_lane.grade --candidate starter",
+      "python3 -m eval_lane.grade --candidate verifier_fault",
+    ].join("\n"),
+    pass: "The Oracle earns 1, the unchanged candidate earns 0, and a verifier fault has null reward.",
+  },
+  {
+    title: "2 · Make it fair to different solutions",
+    prerequisite: "Rep 1. Know what an exact retry means and what must roll back on a rejected batch.",
+    file: "eval_lane/grade.py and eval_lane/fixtures/",
+    worked: "A row-by-row solution and a validation-first solution can both produce the same committed state. Grade rows and return values, not the number of statements they run or whether they call executemany.",
+    drill: "Predict which check rejects the near miss. Then add another input that exercises the same requirement without naming an implementation. Rerun both valid fixtures.",
+    command: [
+      "python3 -m eval_lane.grade --candidate alternate",
+      "python3 -m eval_lane.grade --candidate near_miss",
+      "python3 -m unittest discover -s tests -p test_eval_grade.py -v",
+    ].join("\n"),
+    pass: "Two distinct valid solutions pass, the partial fix fails, and a rejected batch preserves prior rows.",
+  },
+  {
+    title: "3 · Diagnose the failed attempt",
+    prerequisite: "Reps 1–2. Read a traceback and identify which process produced an error.",
+    file: "eval_lane/review.py and eval_lane/data/",
+    worked: "If the candidate never ran because the worker failed to start, a zero score does not tell you anything about the model. Find the first failed step and cite that evidence before assigning a label.",
+    drill: "Use the synthetic prompts before opening the key. Then run one coding-agent attempt on the candidate-only task in a disposable workspace. Record the trace, show where the evidence comes from, and distinguish a model mistake, unclear instructions, a grader flaw, and infrastructure failure.",
+    command: "python3 -m eval_lane.review drill\npython3 -m eval_lane.review key",
+    pass: "Each diagnosis cites evidence from the trace. A synthetic example is labeled synthetic, never presented as a real model run.",
+  },
+  {
+    title: "4 · Change one thing and rerun",
+    prerequisite: "Rep 3 and one reproducible attempt with an explicit task and candidate revision.",
+    file: "eval_lane/review.py and eval_lane/data/",
+    worked: "Freeze the candidate and fixture. If a grader demanded a specific SQL technique that the spec never required, replace only that check with a state assertion. The verdict may change; the candidate did not.",
+    drill: "Write down one change and your prediction before rerunning. Compare like for like, and explain what changed, what stayed fixed, and whether the new verdict reflects a changed grader or changed model behavior.",
+    command: "python3 -m eval_lane.review compare --before eval_lane/data/before.json --after eval_lane/data/after.json",
+    pass: "The paired record names the one change and preserves the same candidate and fixture. A changed verdict is not misreported as a model improvement.",
+  },
+] as const;

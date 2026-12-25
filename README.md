@@ -12,7 +12,7 @@ Snowball Studio is a practice lab for building software from a blank editor. Stu
 | Go deeper on a specific skill | **Go Core & Concurrency**, **PostgreSQL**, **Go Backend**, **Go Platform**, or **Applied AI & Post-Training**. The Go Backend track takes the sprint's short-transaction worker further with a five-lesson lease-worker capstone. |
 | Prepare for coding interviews in Python | **Interview Preparation → Python DSA.** Use Manipulation Reps to practice one operation at a time, or work through the Interview Problem Ladder: Two Sum, stacks, sliding windows, heaps, and graphs. Each family has eight rungs, from Tutorial to Motherfucking Wizard, with prerequisites, a worked trace, a line-by-line solution, and runnable tests. |
 
-The Applied AI track also has a six-unit [Caisson build path](examples/caisson/README.md): a real CSV-to-SQLite verifier, crash-recoverable rollout queue, judge calibration fixture, and checkpointed CPU policy training with paired held-out evaluation. It runs locally without credentials or a GPU.
+The Applied AI track starts with [RL Environment & Eval Engineering drills](examples/caisson/EVAL-DRILLS.md): make a verifier fair, read failure traces, and rerun a controlled comparison. The six-unit [Caisson build path](examples/caisson/README.md) adds a CSV-to-SQLite verifier, crash-recoverable rollout queue, judge calibration fixture, and checkpointed CPU policy training with paired held-out evaluation. It runs locally without credentials or a GPU.
 
 The Go sprint and Python interview practice are independent. You don't have to finish one to start the other.
 

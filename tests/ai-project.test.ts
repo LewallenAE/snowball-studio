@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { aiEvalReps } from "../src/content/ai-eval-lane";
 import { aiProject } from "../src/content/ai-project";
 import { tracks } from "../src/content/tracks";
 
@@ -44,4 +45,18 @@ test("Caisson download matches authored files, and the executable lab passes", (
   assert.equal(lab.status, 0, [lab.error, lab.stdout, lab.stderr].join("\n"));
   assert.match(lab.stderr, /Ran \d+ tests/);
   assert.doesNotMatch(lab.stderr, /skipped/i);
+});
+
+test("the eval lane is a progressive four-rep path independent of model training", () => {
+  assert.equal(aiEvalReps.length, 4);
+  for (const rep of aiEvalReps) {
+    assert.ok(rep.prerequisite && rep.worked && rep.drill && rep.pass);
+    assert.match(rep.command, /python3 -m eval_lane/);
+    assert.doesNotMatch(rep.command, /caisson.training/);
+  }
+  const listing = spawnSync("python3", ["-m", "zipfile", "-l", "public/caisson/candidate.zip"], { encoding: "utf8" });
+  assert.equal(listing.status, 0, listing.stderr);
+  assert.match(listing.stdout, /TASK\.md/);
+  assert.match(listing.stdout, /test_importer\.py/);
+  assert.doesNotMatch(listing.stdout, /grade\.py|oracle|alternate|blind_sample|near_miss|eval_lane/);
 });

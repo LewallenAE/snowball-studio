@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "kind": "synthetic",
+  "sanitized": true,
+  "attempt_id": "practice-legacy-table",
+  "run_id": "baseline-001",
+  "task_id": "csv-repair-table-001",
+  "fixture_sha256": "4190cf15f6235201019877dd682d081462334ad1f193638fc8f73637156ace7c",
+  "solution_sha256": "a4098eafcd0404b475340d67983a5f4b512b1aaec1eb5fd25a0d56d13ea28495",
+  "budget": {
+    "max_steps": 8,
+    "timeout_seconds": 30
+  },
+  "revisions": {
+    "environment": "fixture-v1",
+    "instructions": "task-v1",
+    "runner": "runner-v1",
+    "verifier": "legacy-v1"
+  },
+  "events": [
+    {
+      "id": "A1",
+      "phase": "task",
+      "observation": "Contract requires two exact rows in records."
+    },
+    {
+      "id": "A2",
+      "phase": "artifact",
+      "observation": "Read-only inspection finds both required rows in current artifact."
+    },
+    {
+      "id": "A3",
+      "phase": "verifier",
+      "observation": "Verifier reads people, not records, and reports no such table."
+    }
+  ],
+  "outcome": {
+    "status": "unscored",
+    "score": null
+  },
+  "diagnosis": {
+    "category": "verifier_issue",
+    "evidence": [
+      "A1",
+      "A2",
+      "A3"
+    ],
+    "reason": "Verifier queried a table outside the published contract."
+  },
+  "change": null
+}

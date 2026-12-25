@@ -2,6 +2,10 @@
 
 One local Python project for all six **Applied AI & Post-Training** units. No Harbor, API keys, GPU, or model download required for the core lab. The learned model selects one of four CSV parsing recipes. It is a real, checkpointed policy, **not** an LLM, a complete GRPO implementation, or a benchmark of general coding ability.
 
+## Choose your path
+
+Start with the [RL Environment & Eval Engineering core reps](EVAL-DRILLS.md) for task authoring, deterministic grading, trace diagnosis, and paired reruns. This build guide supplies the packaging, worker and verification foundations they use. Unit 06 is the post-training extension.
+
 ## Before the first rep
 
 Use Bash, WSL2, or a macOS terminal with Python 3.11–3.14 and SQLite support in that Python build. From a Snowball Studio checkout, enter `examples/caisson`. If you downloaded the ZIP, extract it and enter the extracted folder (the one containing `pyproject.toml`). None of these commands need a Studio account or database.

@@ -1,0 +1,187 @@
+{
+  "kind": "synthetic",
+  "cases": [
+    {
+      "title": "Worked trace: the red score was not the agent's mistake",
+      "worked": true,
+      "events": [
+        [
+          "A1",
+          "Task requires a SQLite records table with two specified rows."
+        ],
+        [
+          "A2",
+          "A read-only query against the candidate artifact returns both required rows from records."
+        ],
+        [
+          "A3",
+          "Verifier queries the renamed-away legacy table people. SQLite reports no such table."
+        ],
+        [
+          "A4",
+          "No valid score was recorded."
+        ]
+      ],
+      "category": "verifier_issue",
+      "evidence": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "reason": "The artifact satisfies the published contract; the verifier queried a different table.",
+      "rerun": "Use the exact artifact and fixture again, changing only the verifier query."
+    },
+    {
+      "title": "Trace 1",
+      "worked": false,
+      "events": [
+        [
+          "B1",
+          "Task states the CSV separator is semicolon and requires two records."
+        ],
+        [
+          "B2",
+          "The agent selects the comma parser despite the declared separator."
+        ],
+        [
+          "B3",
+          "The resulting SQLite artifact contains zero records; a read-only check confirms it."
+        ],
+        [
+          "B4",
+          "A known-good semicolon recipe passes on the same fixture and runner."
+        ]
+      ],
+      "category": "agent_mistake",
+      "evidence": [
+        "B1",
+        "B2",
+        "B3",
+        "B4"
+      ],
+      "reason": "The requirement was explicit, the decision contradicts it, and the reference rules out a general harness failure.",
+      "rerun": "Keep the same fixture and runner and replay the known-good recipe as a diagnostic control, not as the original candidate's rerun."
+    },
+    {
+      "title": "Trace 2",
+      "worked": false,
+      "events": [
+        [
+          "C1",
+          "Task says import CSV names, but does not say whether leading spaces are significant."
+        ],
+        [
+          "C2",
+          "The candidate preserves a leading space from the supplied input."
+        ],
+        [
+          "C3",
+          "The verifier requires the trimmed value without referencing an instruction."
+        ],
+        [
+          "C4",
+          "The fixture and runner completed normally."
+        ]
+      ],
+      "category": "underspecified_task",
+      "evidence": [
+        "C1",
+        "C2",
+        "C3"
+      ],
+      "reason": "Both preserve and trim are plausible from the instructions; the hidden choice cannot be treated as a clear agent error.",
+      "rerun": "Record the ambiguity, clarify the system contract, then run a new attempt under the revised prompt; keep the original result labeled ambiguous."
+    },
+    {
+      "title": "Trace 3",
+      "worked": false,
+      "events": [
+        [
+          "D1",
+          "The scheduled job was recorded with a fixture identity."
+        ],
+        [
+          "D2",
+          "The worker host stops responding before the harness hands any task input to the agent."
+        ],
+        [
+          "D3",
+          "No candidate artifact and no verifier result were produced."
+        ],
+        [
+          "D4",
+          "The checkpointed worker resumes later and the health check reports lease recovery."
+        ]
+      ],
+      "category": "infra_failure",
+      "evidence": [
+        "D2",
+        "D3",
+        "D4"
+      ],
+      "reason": "The host failed before any model behavior was observed; no score is supported.",
+      "rerun": "Retry the scheduled job on a healthy worker with the same fixture and budgets. Record a separate attempt; do not count the failed start as an agent sample."
+    },
+    {
+      "title": "Trace 4",
+      "worked": false,
+      "events": [
+        [
+          "E1",
+          "Task requires the two CSV records, with exact field values, in a SQLite records table."
+        ],
+        [
+          "E2",
+          "The verifier checks the schema and exact rows in the current run artifact."
+        ],
+        [
+          "E3",
+          "The run-bound artifact contains exactly the two promised rows."
+        ],
+        [
+          "E4",
+          "The unchanged baseline failed under the same verifier and fixture."
+        ]
+      ],
+      "category": "clean",
+      "evidence": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "reason": "The valid evidence matches the task, and a negative control exercises the same verifier.",
+      "rerun": "No repair is indicated. Repeating this run under pinned conditions checks reproducibility, not held-out generalization."
+    },
+    {
+      "title": "Trace 5",
+      "worked": false,
+      "events": [
+        [
+          "F1",
+          "Task asks for two exact rows and the candidate creates an empty records table."
+        ],
+        [
+          "F2",
+          "The verifier displays a green test count but opens a prior run's successful artifact."
+        ],
+        [
+          "F3",
+          "Current run evidence has the correct attempt identity but no rows."
+        ],
+        [
+          "F4",
+          "The result display shows 1."
+        ]
+      ],
+      "category": "verifier_issue",
+      "evidence": [
+        "F1",
+        "F2",
+        "F3"
+      ],
+      "reason": "The score is invalid: the verifier inspected the wrong run. The current artifact appears wrong too, but the first priority is to restore trustworthy evaluation.",
+      "rerun": "Keep the submitted artifact; change only the artifact binding so the verifier uses the current attempt. Report the corrected candidate result separately."
+    }
+  ]
+}

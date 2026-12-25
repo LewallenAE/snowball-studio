@@ -1,0 +1,1 @@
+"""Reviewed candidate fixtures only."""
