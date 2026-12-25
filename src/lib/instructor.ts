@@ -32,7 +32,8 @@ export async function ask(
     system,
     maxTokens = 500,
     schema = format.schema,
-  }: { system?: string; maxTokens?: number; schema?: object } = {},
+    strictJson = false,
+  }: { system?: string; maxTokens?: number; schema?: object; strictJson?: boolean } = {},
 ) {
   const { provider, model, key, url: custom } = profile(id);
   const messages = [{ role: "user", content: instruction }];
@@ -164,7 +165,7 @@ export async function ask(
   if (start >= 0 && end > start) {
     try {
       return {
-        data: JSON.parse(raw.slice(start, end + 1)),
+        data: JSON.parse(strictJson ? raw : raw.slice(start, end + 1)),
         model: provider + "/" + model,
       };
     } catch {}

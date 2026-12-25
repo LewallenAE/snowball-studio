@@ -1,220 +1,192 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { caissonPilots } from "../src/content/caisson-qualifications.ts";
 import { CaissonError } from "../src/lib/caisson.ts";
 import { handleCaisson } from "../src/lib/caisson-http.ts";
 
-// Run against a dev or production build:
-// STUDIO_URL=http://127.0.0.1:3000 node --import tsx tests/caisson-qualifications-browser.mjs
-const base = new URL(process.env.STUDIO_URL || "http://127.0.0.1:3000");
+const base = new URL(process.env.STUDIO_URL ?? "http://127.0.0.1:3000");
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN,
 });
-const viewportSizes = [
+const viewports = [
   { width: 1340, height: 900 },
   { width: 390, height: 844 },
 ];
-const routeName = "Caisson qualification lane";
-const chooseTrack = (page) =>
-  page.getByRole("button", { name: /Applied AI & Post-Training/ }).click();
-
-async function demoMode() {
-  for (const viewport of viewportSizes) {
+try {
+  for (const viewport of viewports) {
     const page = await browser.newPage({ viewport });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    try {
-      await page.goto(base.href);
-      await chooseTrack(page);
-      const panel = page.getByRole("region", { name: routeName });
-      const demo = panel.getByRole("heading", { name: /Q01/ });
-      await demo.waitFor();
-      await page.waitForURL("**/#caisson-Q01");
-      await panel
-        .locator("summary")
-        .filter({ hasText: "Qualification roadmap" })
-        .click();
-      assert.equal(await panel.locator("ol button").count(), 12);
-      assert.ok(
-        await panel.getByRole("button", { name: /Q02.+Locked/ }).isDisabled(),
-      );
-      assert.ok(
-        await panel.getByRole("button", { name: /Q12.+Locked/ }).isDisabled(),
-      );
-      await panel.getByRole("button", { name: "Next demo" }).click();
-      assert.ok(
-        await panel.getByRole("button", { name: "Previous demo" }).isVisible(),
-      );
-      await page.reload();
-      await demo.waitFor();
-      await page.waitForURL("**/#caisson-Q01");
-      await page.goto(new URL("/#caisson-Q02", base).href);
-      await page.reload();
-      await demo.waitFor();
-      const q2 = await page.request.get(
-        new URL("/api/caisson?q=Q02", base).href,
-      );
-      assert.equal(q2.status(), 423);
-      assert.equal(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        ),
-        true,
-      );
-      await page
-        .getByRole("button", { name: /Go Backend Sprint: Idle Engine/ })
-        .click();
-      assert.equal(await panel.count(), 0);
-      assert.equal(new URL(page.url()).hash, "");
-      assert.deepEqual(errors, []);
-    } finally {
-      await page.close();
-    }
-  }
-}
-
-async function accountFlow() {
-  const page = await browser.newPage({ viewport: viewportSizes[0] });
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  let persisted = {};
-  // Exercise the real server request handler and grading path, without requiring
-  // preview credentials or sending learner text to a live LLM.
-  const service = {
-    account: async () => ({ subject: "browser-student", canUseAI: true }),
-    load: async () => persisted,
-    save: async (_subject, id, version, state) => {
-      if ((persisted[id]?.version ?? 0) !== version)
-        throw new CaissonError("Stale", 409);
-      persisted = { ...persisted, [id]: state };
-      return persisted;
-    },
-    grade: async ({ fixture }) => ({
-      inScope: true,
-      hits: fixture.rubric.map(({ id }) => id),
-    }),
-  };
-  const getCurrent = async () => {
-    const id = new URL(page.url()).hash.slice(-3) || "Q01";
-    const response = await handleCaisson(
-      new Request(new URL("/api/caisson?q=" + id, base)),
-      service,
-    );
-    return (await response.json()).session;
-  };
-  try {
-    await page.route("**/api/caisson**", async (route) => {
-      const req = route.request();
-      const response = await handleCaisson(
-        new Request(req.url(), {
-          method: req.method(),
-          headers: { ...req.headers(), origin: new URL(req.url()).origin },
-          body: req.postData() ?? undefined,
-        }),
-        service,
-      );
-      await route.fulfill({
-        status: response.status,
-        contentType: "application/json",
-        body: await response.text(),
-      });
-    });
-    await page.goto(new URL("/#caisson-Q01", base).href);
-    const panel = page.getByRole("region", { name: routeName });
-    const nextDemo = panel.getByRole("button", { name: "Next demo" });
-    await nextDemo.waitFor();
-    for (let index = 1; index < caissonPilots.Q01.demo.length; index += 1)
-      await nextDemo.click();
-    await panel.getByRole("button", { name: "Start guided reps" }).click();
-    const submit = panel.getByRole("button", { name: "Submit rep" });
-    await submit.waitFor();
-    const transcript = panel.getByRole("log", {
-      name: "Qualification transcript",
-    });
-    await panel
-      .getByRole("button", { name: /Ask for an in-scope hint/ })
+    await page.goto(base.href);
+    await page
+      .getByRole("button", { name: /Applied AI & Post-Training/ })
       .click();
-    await transcript.getByText("Request a hint.").waitFor();
-    const fixture = (await getCurrent()).fixture;
-    await panel.getByRole("radio", { name: "FAIL", exact: true }).check();
-    await panel.getByRole("checkbox").first().check();
+    const panel = page.getByRole("region", { name: "Caisson curriculum" });
     await panel
-      .getByRole("textbox")
-      .fill(
-        "Wrong on purpose: no completed report cannot establish the task verdict.",
-      );
-    await submit.click();
-    await panel.getByText(/1 weak spot/).waitFor();
-    await page.reload();
-    await panel.getByText(/1 weak spot/).waitFor();
-    await transcript.getByText("Request a hint.").waitFor();
-    assert.ok(await panel.getByRole("textbox").isVisible());
-    assert.notEqual((await getCurrent()).version, 0);
-    assert.ok(fixture.id);
-    for (
-      let i = 0;
-      i <
-      caissonPilots.Q01.guided.length +
-        caissonPilots.Q01.cold.length +
-        caissonPilots.Q01.qualify.length;
-      i += 1
-    ) {
-      const state = await getCurrent();
-      const selected = caissonPilots.Q01[state.stage].find(
-        (trip) => trip.id === state.fixture.id,
-      );
-      await panel
-        .getByRole("heading", { name: selected.title, exact: true })
-        .waitFor();
-      await panel
-        .getByRole("radio", { name: selected.expectedVerdict, exact: true })
-        .check();
-      for (const item of selected.requiredEvidence)
-        await panel.getByRole("checkbox", { name: item, exact: true }).check();
-      await panel
-        .getByRole("textbox")
-        .fill(
-          "I am defending the selected verdict using the decisive evidence in this completed report.",
-        );
-      const result = page.waitForResponse(
-        (response) =>
-          response.url().includes("/api/caisson") &&
-          response.request().method() === "POST",
-      );
-      await submit.click();
-      assert.equal((await result).status(), 200);
-      await page.waitForFunction(
-        (expected) =>
-          document.querySelector(
-            '[aria-label="Qualification stages"] li[aria-current="step"]',
-          ) &&
-          document
-            .querySelector('[aria-label="Qualification transcript"]')
-            .textContent.includes(expected),
-        selected.feedback,
-      );
-    }
-    await panel
-      .getByRole("heading", { name: "Qualification passed" })
+      .getByRole("heading", { name: /Scope a verifiable problem/ })
       .waitFor();
-    await panel.getByRole("button", { name: /Start Q02/ }).click();
-    await panel.getByRole("heading", { name: /Q02/ }).waitFor();
-    await page.waitForURL("**/#caisson-Q02");
-    assert.equal(await transcript.count(), 0);
+    const nav = page.getByRole("navigation", { name: "Caisson roadmap" });
+    assert.equal(await nav.locator("summary").count(), 5);
+    assert.equal(await nav.locator("button").count(), 26);
+    assert.equal(await nav.locator("button:disabled").count(), 25);
+    assert.equal(
+      await page.getByText("Package scaffolding", { exact: true }).count(),
+      0,
+    );
+    assert.equal(
+      await page.locator('a[href="/caisson/starter.zip"]').count(),
+      0,
+    );
+    assert.equal(
+      await page
+        .getByText("Write an unambiguous prompt & I/O contract", {
+          exact: false,
+        })
+        .count(),
+      0,
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    );
+    await page
+      .getByRole("button", { name: "Local Workbook", exact: true })
+      .click();
+    assert.equal(await panel.count(), 0);
+    await page
+      .getByRole("link", { name: "Download the blind agent task" })
+      .waitFor();
+    await page
+      .getByRole("button", { name: "Legacy Units", exact: true })
+      .click();
+    await page
+      .getByRole("heading", { name: "Package scaffolding", exact: true })
+      .waitFor();
+    await page.getByRole("button", { name: "Curriculum", exact: true }).click();
     await page.reload();
-    await panel.getByRole("heading", { name: /Q02/ }).waitFor();
-    assert.equal(await transcript.count(), 0);
+    await panel
+      .getByRole("heading", { name: /Scope a verifiable problem/ })
+      .waitFor();
     assert.deepEqual(errors, []);
-  } finally {
     await page.close();
   }
-}
-
-try {
-  await demoMode();
-  await accountFlow();
+  const page = await browser.newPage();
+  let map = {};
+  const service = {
+    account: async () => ({ subject: "browser-student", canUseAI: true }),
+    load: async () => map,
+    save: async (_, id, version, state) => {
+      if ((map[id]?.version ?? 0) !== version)
+        throw new CaissonError("Stale", 409);
+      map = { ...map, [id]: state };
+      return map;
+    },
+    grade: async ({ fixture, reasoning }) => ({
+      inScope: true,
+      hits: reasoning === "incomplete" ? [] : fixture.rubric,
+    }),
+  };
+  await page.route("**/api/caisson**", async (route) => {
+    const req = route.request();
+    const result = await handleCaisson(
+      new Request(req.url(), {
+        method: req.method(),
+        headers: { origin: base.origin },
+        body: req.postData() ?? undefined,
+      }),
+      service,
+    );
+    await route.fulfill({
+      status: result.status,
+      contentType: "application/json",
+      body: await result.text(),
+    });
+  });
+  await page.goto(new URL("/#caisson", base).href);
+  const panel = page.getByRole("region", { name: "Caisson curriculum" });
+  const start = panel.getByRole("button", {
+    name: "Hide Reference & Start Drill",
+  });
+  const answer = panel.getByRole("textbox", { name: "Your answer" });
+  const submit = panel.getByRole("button", { name: "Submit answer" });
+  for (const level of [
+    "Remember",
+    "Understand",
+    "Apply",
+    "Analyze",
+    "Evaluate",
+    "Create",
+  ]) {
+    await start.click();
+    await panel
+      .getByRole("heading", { name: level + " Drill", exact: true })
+      .waitFor();
+    assert.equal(
+      await panel.getByRole("article", { name: "Reference" }).count(),
+      0,
+    );
+    if (level === "Remember") {
+      await answer.fill("incomplete");
+      await submit.click();
+      await panel
+        .getByRole("status")
+        .getByText(/needs more evidence/)
+        .waitFor();
+      await page.reload();
+      await answer.waitFor();
+      assert.deepEqual(map["s1-p1"].weakSpots, ["Remember deliverable"]);
+      const persisted = structuredClone(map);
+      await page
+        .getByRole("button", { name: "Legacy Units", exact: true })
+        .click();
+      await page.route("**/api/mentor", async (route) => {
+        assert.deepEqual(route.request().postDataJSON().history, []);
+        await route.fulfill({ json: { answer: "Separate mentor reply" } });
+      });
+      await page
+        .getByRole("button", { name: "Ask Mentor", exact: true })
+        .click();
+      const chat = page.getByRole("dialog");
+      await chat
+        .getByRole("textbox", { name: "Your question" })
+        .fill("Separate mentor conversation");
+      await chat.getByRole("button", { name: "Ask", exact: true }).click();
+      await chat.getByText("Separate mentor reply").waitFor();
+      await chat.getByRole("button", { name: "Close mentor" }).click();
+      await page
+        .getByRole("button", { name: "Curriculum", exact: true })
+        .click();
+      await answer.waitFor();
+      assert.deepEqual(map, persisted);
+      await panel.getByRole("button", { name: "Review Reference" }).click();
+      await start.click();
+      await answer.waitFor();
+    }
+    await answer.fill("The mock grader accepts this deliverable.");
+    await submit.click();
+    await panel
+      .getByRole("heading", { name: level + " Interview Gate", exact: true })
+      .waitFor();
+    if (level === "Remember") {
+      await page.reload();
+      await panel
+        .getByRole("heading", { name: level + " Interview Gate", exact: true })
+        .waitFor();
+    }
+    await answer.fill("The mock grader accepts this defense.");
+    await submit.click();
+  }
+  await panel.getByRole("button", { name: "Open next subprocess" }).click();
+  await panel
+    .getByRole("heading", {
+      name: "Write an unambiguous prompt & I/O contract",
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(map["s1-p1"].interview_passed.length, 6);
+  await page.close();
   console.log(
-    "Caisson pilot UI passed desktop/mobile, locked links, isolated account transcript, hint, wrong rep, qualification, and reload (signed-in storage/AI simulated).",
+    "Caisson curriculum passed desktop/mobile isolation, six-tier browser unlock, interview resume and Ask Mentor isolation.",
   );
 } finally {
   await browser.close();

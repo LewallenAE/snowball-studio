@@ -23,28 +23,35 @@ test("qualification store preserves reload history, rejects stale version and is
     );
     const start = await applyCaisson(
       {
-        qualificationId: "Q01",
+        subprocessId: "s1-p1",
         action: "advance",
         version: 0,
-        evidence: [],
         reasoning: "",
       },
       {},
+      async () => ({ inScope: true, hits: [] }),
     );
     await store.saveCaisson(
       "account:a",
-      "Q01",
+      "s1-p1",
       0,
       start.state,
       start.reply,
       false,
     );
     await assert.rejects(
-      store.saveCaisson("account:a", "Q01", 0, start.state, start.reply, false),
+      store.saveCaisson(
+        "account:a",
+        "s1-p1",
+        0,
+        start.state,
+        start.reply,
+        false,
+      ),
       /changed/i,
     );
     const observed = await store.loadCaisson("account:a");
-    assert.deepEqual(observed.Q01, start.state);
+    assert.deepEqual(observed["s1-p1"], start.state);
     assert.deepEqual(await store.loadCaisson("account:b"), {});
     const next = {
       ...start.state,
@@ -56,13 +63,13 @@ test("qualification store preserves reload history, rejects stale version and is
       ],
       weakSpots: ["Evidence"],
     };
-    await store.saveCaisson("account:a", "Q01", 1, next, "Try again", false);
-    assert.deepEqual((await store.loadCaisson("account:a")).Q01, next);
+    await store.saveCaisson("account:a", "s1-p1", 1, next, "Try again", false);
+    assert.deepEqual((await store.loadCaisson("account:a"))["s1-p1"], next);
     await assert.rejects(
-      store.saveCaisson("account:a", "Q02", 0, next, "Try again", false),
-      /Qualify on Q01 first/,
+      store.saveCaisson("account:a", "s1-p2", 0, next, "Try again", false),
+      /preceding subprocess/,
     );
-    assert.ok(!(await store.loadCaisson("account:a")).Q02);
+    assert.ok(!(await store.loadCaisson("account:a"))["s1-p2"]);
   } finally {
     await db.close();
   }

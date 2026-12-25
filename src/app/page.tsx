@@ -2,6 +2,7 @@
 import Practice from "./practice";
 import { AiProject } from "./ai-project";
 import { AiEvalLane } from "./ai-eval-lane";
+import { caissonHash } from "../lib/caisson-types";
 import { CaissonQualifications } from "./caisson-qualifications";
 import { lessonPlacement } from "../content/engineering-workflow";
 import { LocalDatabaseSetup } from "./local-database-setup";
@@ -201,9 +202,10 @@ export default function Review() {
     [pythonLevel, setPythonLevel] = useState(0);
   useEffect(() => {
     function chooseCaissonFromHash() {
-      if (!/^#caisson(?:-Q0[12])?$/.test(window.location.hash)) return;
+      if (!caissonHash.test(window.location.hash)) return;
       const index = modules.findIndex((module) => module.id === 5);
       if (index >= 0) {
+        setLane("Curriculum");
         setModule(index);
         setUnit(0);
         setStep(0);
@@ -213,12 +215,17 @@ export default function Review() {
     window.addEventListener("hashchange", chooseCaissonFromHash);
     return () => window.removeEventListener("hashchange", chooseCaissonFromHash);
   }, []);
+  const [lane, setLane] = useState<"Curriculum" | "Local Workbook" | "Legacy Units">("Curriculum");
+  const [sidebar, setSidebar] = useState<HTMLDivElement | null>(null);
   const locked = saved?.locked ?? [];
   const completeBosses = new Set(saved?.qualifiedBosses ?? []);
   const track = modules[m],
     unit = track.units[u],
     active = unit.chunks[step],
     boss = !active;
+  const caisson = track.id === 5;
+  const qualification = caisson && lane === "Curriculum";
+  const legacy = !caisson || lane === "Legacy Units";
   const lastLessonId = unit.chunks.at(-1)?.id ?? "";
   const python = track.id === 4;
   const showLadder = python && pythonLane === "interview";
@@ -226,7 +233,7 @@ export default function Review() {
   function go(i: number, j = 0, k = 0) {
     if (
       modules[i].id !== 5 &&
-      /^#caisson(?:-Q0[12])?$/.test(window.location.hash)
+      caissonHash.test(window.location.hash)
     ) {
       window.history.replaceState(
         window.history.state,
@@ -244,6 +251,7 @@ export default function Review() {
       t.units.some((v) => v.chunks.some((c) => c.id === id));
     const i = has(track) ? m : modules.findIndex(has);
     if (i < 0) return;
+    if (modules[i].id === 5) setLane("Legacy Units");
     if (modules[i].id === 4) setPythonLane("manipulation");
     const j = modules[i].units.findIndex((v) =>
       v.chunks.some((c) => c.id === id),
@@ -256,7 +264,7 @@ export default function Review() {
   }
   return (
     <DraftScope.Provider value={draftScope}>
-      <main>
+      <main className={qualification ? "qualification-layout" : undefined}>
         <aside>
           <small>PROJECT SPRINT</small>
           <button aria-pressed={m === 0} onClick={() => go(0)}>
@@ -273,7 +281,8 @@ export default function Review() {
               </button>
             );
           })}
-          <nav key={m} aria-label="Unit steps" hidden={showLadder}>
+          {qualification && <div ref={setSidebar} />}
+          {legacy && <nav key={m} aria-label="Unit steps" hidden={showLadder}>
             <small>{m === 0 ? "BUILD TICKETS · ONE GO REPO" : "UNITS"}</small>
             {track.units.map((v, j) => (
               <details key={v.title} open={u === j}>
@@ -306,14 +315,14 @@ export default function Review() {
                 </button>
               </details>
             ))}
-          </nav>
+          </nav>}
         </aside>
         <section>
-          <LearningProgress
+          {!qualification && <LearningProgress
             tracks={baseModules}
             selected={track.id}
             saved={saved}
-          />
+          />}
           {python && (
             <div
               className="dsa-lanes"
@@ -346,8 +355,17 @@ export default function Review() {
               onLesson={jump}
             />
           )}
-          {track.id === 5 && <CaissonQualifications key={draftScope ?? "loading"} />}
-          <div hidden={showLadder} className="dsa-lesson-view">
+          {caisson && <nav className="dsa-lanes" aria-label="Applied AI workspace">
+            {(["Curriculum","Local Workbook","Legacy Units"] as const).map(name =>
+              <button key={name} aria-pressed={lane === name} onClick={() => setLane(name)}>{name}</button>)}
+          </nav>}
+          {qualification && <CaissonQualifications sidebar={sidebar} key={draftScope ?? "loading"} />}
+          {caisson && lane === "Local Workbook" && <>
+            <h1>Local Workbook</h1>
+            <AiEvalLane unit={0} />
+            {track.units.map((unit,index) => <AiProject key={unit.title} index={index} open={index === 0} />)}
+          </>}
+          {legacy && <div hidden={showLadder} className="dsa-lesson-view">
             {python && (
               <p className="dsa-intro">
                 <strong>Manipulation Lab:</strong> drill Python operations and
@@ -359,13 +377,6 @@ export default function Review() {
               {unit.title} ·{" "}
               {boss ? "STAGE 4" : step + 1 + " / " + unit.chunks.length}
             </small>
-            {track.id === 5 && (
-              <>
-                <p><strong>Supplementary build workbook:</strong> use these project lessons to go deeper; start the qualification track above for interview reps.</p>
-                {(step === 0 || boss) && <AiEvalLane key={u} unit={u} />}
-                <AiProject key={u + ":" + step} index={u} open={boss || step === 0} />
-              </>
-            )}
             {boss ? (
               <>
                 <h1>Unit Boss</h1>
@@ -565,10 +576,10 @@ export default function Review() {
                 </button>
               )
             )}
-          </div>
+          </div>}
         </section>
       </main>
-      <FloatingMentor
+      {legacy && <FloatingMentor
         title={
           showLadder
             ? pythonFamilies[pythonFamily].rungs[pythonLevel].title
@@ -583,7 +594,7 @@ export default function Review() {
                 chunk: (active ?? unit.chunks.at(-1)!).id,
               }
         }
-      />
+      />}
     </DraftScope.Provider>
   );
 }

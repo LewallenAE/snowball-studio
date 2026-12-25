@@ -675,3 +675,8 @@ nav[hidden] {
 .boss-complete {
   color: var(--mint);
 }
+
+main.qualification-layout { max-width: 94rem; gap: clamp(1rem, 3vw, 3rem); }
+.qualification-layout > section { max-width: 72rem; }
+.qualification-layout nav[aria-label="Caisson roadmap"] summary { overflow-wrap: anywhere; }
+.qualification-layout nav[aria-label="Caisson roadmap"] button { white-space: normal; }

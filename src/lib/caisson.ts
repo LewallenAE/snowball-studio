@@ -1,41 +1,37 @@
+import { curriculumSteps } from "../content/caisson-qualifications";
 import {
-  caissonPilots,
-  caissonRoadmap,
-} from "../content/caisson-qualifications";
-import type {
-  CaissonGrade,
-  CaissonMessage,
-  CaissonView,
-  PilotId,
-  Stage,
-  Verdict,
+  bloomLevels,
+  type BloomLevel,
+  type CaissonGrade,
+  type CaissonMessage,
+  type CaissonView,
 } from "./caisson-types";
 
 export type Progress = {
   version: number;
-  stage: Stage;
-  passedFixtures: string[];
-  rotation: number;
+  stage_id: string;
+  subprocess_id: string;
+  bloom_level: BloomLevel;
+  interview_passed: BloomLevel[];
+  phase: CaissonView["session"]["phase"];
   history: CaissonMessage[];
+  deliverable?: string;
   weakSpots: string[];
 };
-export type ProgressMap = Partial<Record<PilotId, Progress>>;
+export type ProgressMap = Partial<Record<string, Progress>>;
 export type Action = {
-  qualificationId: PilotId;
+  subprocessId: string;
   version: number;
-  action: "advance" | "hint" | "submit";
+  action: "advance" | "review" | "submit";
   fixtureId?: string;
-  verdict?: Verdict;
-  evidence: string[];
-  reasoning: string;
+  reasoning?: string;
 };
-type Fixture = (typeof caissonPilots)["Q01"]["guided"][number];
-export type DefenseResult = { inScope: boolean; hits: string[] };
 export type GradeDefense = (input: {
-  fixture: Fixture;
+  fixture: { prompt: string; rubric: readonly string[] };
   reasoning: string;
   allowed: string[];
-}) => Promise<DefenseResult>;
+  deliverable?: string;
+}) => Promise<{ inScope: boolean; hits: string[] }>;
 
 export class CaissonError extends Error {
   constructor(
@@ -45,315 +41,295 @@ export class CaissonError extends Error {
     super(message);
   }
 }
-export const pilotId = (v: unknown): v is PilotId => v === "Q01" || v === "Q02";
-const fresh = (): Progress => ({
-  version: 0,
-  stage: "demo",
-  passedFixtures: [],
-  rotation: 0,
-  history: [],
-  weakSpots: [],
-});
-const verdicts = new Set<unknown>(["PASS", "FAIL", "UNSCORED"]);
-const keys = new Set([
-  "qualificationId",
-  "version",
-  "action",
-  "fixtureId",
-  "verdict",
-  "evidence",
-  "reasoning",
-]);
-
+const indexOf = (id: string) =>
+  curriculumSteps.findIndex(({ subprocess }) => subprocess.id === id);
+export const knownStep = (id: unknown): id is string =>
+  typeof id === "string" && indexOf(id) >= 0;
+export function unlocked(id: string, map: ProgressMap) {
+  const index = indexOf(id);
+  return (
+    index >= 0 &&
+    curriculumSteps
+      .slice(0, index)
+      .every(({ subprocess }) => map[subprocess.id]?.phase === "complete")
+  );
+}
+export function resumeStep(map: ProgressMap) {
+  return (
+    curriculumSteps.find(
+      ({ subprocess }) => map[subprocess.id]?.phase !== "complete",
+    ) ?? curriculumSteps.at(-1)!
+  ).subprocess.id;
+}
 export function parseCaissonAction(raw: unknown): Action | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  if (!raw || typeof raw !== "object") return null;
   const v = raw as Record<string, unknown>;
   if (
-    Object.keys(v).some((k) => !keys.has(k)) ||
-    !pilotId(v.qualificationId) ||
+    !knownStep(v.subprocessId) ||
     typeof v.version !== "number" ||
     !Number.isSafeInteger(v.version) ||
-    v.version < 0 ||
-    !["advance", "hint", "submit"].includes(String(v.action))
+    v.version < 0
   )
     return null;
+  const submit = v.action === "submit";
   if (
-    v.fixtureId !== undefined &&
-    (typeof v.fixtureId !== "string" || v.fixtureId.length > 100)
-  )
-    return null;
-  if (
-    v.reasoning !== undefined &&
-    (typeof v.reasoning !== "string" || v.reasoning.length > 1000)
-  )
-    return null;
-  if (v.verdict !== undefined && !verdicts.has(v.verdict)) return null;
-  if (
-    v.evidence !== undefined &&
-    (!Array.isArray(v.evidence) ||
-      v.evidence.length > 20 ||
-      !v.evidence.every((x) => typeof x === "string" && x.length <= 1000) ||
-      new Set(v.evidence).size !== v.evidence.length)
-  )
-    return null;
-  if (v.action === "submit" && (!v.fixtureId || !v.verdict || !v.evidence))
-    return null;
-  return {
-    qualificationId: v.qualificationId,
-    version: v.version,
-    action: v.action as Action["action"],
-    fixtureId: v.fixtureId as string | undefined,
-    verdict: v.verdict as Verdict | undefined,
-    evidence: (v.evidence as string[] | undefined) ?? [],
-    reasoning: typeof v.reasoning === "string" ? v.reasoning.trim() : "",
-  };
-}
-
-const unlocked = (id: PilotId, map: ProgressMap) =>
-  id === "Q01" || map.Q01?.stage === "carry";
-const pools = (id: PilotId, stage: Stage): readonly Fixture[] => {
-  const p = caissonPilots[id];
-  return stage === "guided"
-    ? p.guided
-    : stage === "cold"
-      ? p.cold
-      : stage === "qualify"
-        ? p.qualify
-        : [];
-};
-const outstanding = (id: PilotId, state: Progress) =>
-  pools(id, state.stage).filter((f) => !state.passedFixtures.includes(f.id));
-const current = (id: PilotId, state: Progress) => {
-  const pending = outstanding(id, state);
-  return pending.length ? pending[state.rotation % pending.length] : undefined;
-};
-
-export function buildCaissonBoundary(id: PilotId, map: ProgressMap) {
-  return caissonRoadmap
-    .filter(
-      (q) =>
-        q.id === id ||
-        (pilotId(q.id) &&
-          map[q.id]?.stage === "carry" &&
-          id === "Q02" &&
-          q.id === "Q01"),
+    Object.keys(v).some(
+      (key) =>
+        ![
+          "subprocessId",
+          "version",
+          "action",
+          ...(submit ? ["fixtureId", "reasoning"] : []),
+        ].includes(key),
     )
-    .map((q) => q.title);
+  )
+    return null;
+  if (submit) {
+    if (
+      typeof v.fixtureId !== "string" ||
+      typeof v.reasoning !== "string" ||
+      !v.reasoning.trim() ||
+      v.reasoning.length > 8000
+    )
+      return null;
+  } else if (v.action !== "advance" && v.action !== "review") return null;
+  return v as Action;
 }
-
+function progress(id: string, map: ProgressMap): Progress {
+  if (!unlocked(id, map))
+    throw new CaissonError(
+      "Complete the preceding subprocess to unlock this one.",
+      423,
+    );
+  return (
+    map[id] ?? {
+      version: 0,
+      stage_id: curriculumSteps[indexOf(id)].stage.id,
+      subprocess_id: id,
+      bloom_level: "Remember",
+      interview_passed: [],
+      phase: "learn",
+      history: [],
+      weakSpots: [],
+    }
+  );
+}
+const tierTasks: Record<BloomLevel, string> = {
+  Remember: "Recall definitions and distinguish related terms.",
+  Understand: "Explain why the mechanism works and what breaks when it fails.",
+  Apply: "Produce a concrete artifact and explain how the inputs determine it.",
+  Analyze:
+    "Trace the cause from evidence and flag gaps that prevent a conclusion.",
+  Evaluate: "Compare alternatives and defend a decision under constraints.",
+  Create: "Design a reusable artifact and defend its invariants.",
+};
+const interviewCriteria: Record<BloomLevel, string> = {
+  Remember:
+    "Accurately distinguish the concept from adjacent terms in the probe, in the learner’s own words.",
+  Understand:
+    "Defend the mechanism against the misconception or counterexample in the probe.",
+  Apply:
+    "Explain how the specified inputs determine the output artifact without skipping steps.",
+  Analyze:
+    "Justify causal attribution with observations and identify what remains unknown.",
+  Evaluate:
+    "Defend the prioritization or gating decision under the probe’s competing constraints.",
+  Create:
+    "Defend the design invariants under the probe’s edge case or regression scenario.",
+};
 export function caissonView(
-  id: PilotId,
+  id: string,
   map: ProgressMap,
   canPractice: boolean,
 ): CaissonView {
-  if (!unlocked(id, map))
-    throw new CaissonError("Qualify on Q01 before opening Q02.", 423);
-  const s = map[id] ?? fresh();
-  const fixture = current(id, s);
-  const p = caissonPilots[id];
-  const count = pools(id, s.stage).length;
+  const state = progress(id, map);
+  const index = indexOf(id);
+  const { stage, subprocess } = curriculumSteps[index];
+  const gate = subprocess.gates[bloomLevels.indexOf(state.bloom_level)];
+  const phase = state.phase;
   return {
-    board: caissonRoadmap.map((q) => ({
-      id: q.id,
-      title: q.title,
-      phase: q.phase,
-      status: q.status,
-      unlocked: pilotId(q.id) && unlocked(q.id, map),
-      completed: pilotId(q.id) && map[q.id]?.stage === "carry",
-    })),
     canPractice,
+    board: [...new Set(curriculumSteps.map((item) => item.stage))].map(
+      (stage) => ({
+        id: stage.id,
+        title: stage.title,
+        subprocesses: stage.subprocesses.map((item) => {
+          const available = unlocked(item.id, map);
+          return {
+            id: item.id,
+            ...(available ? { title: item.title } : {}),
+            status:
+              map[item.id]?.phase === "complete"
+                ? "qualified"
+                : available
+                  ? "active"
+                  : "locked",
+          };
+        }),
+      }),
+    ),
     session: {
       id,
-      stage: s.stage,
-      version: s.version,
-      completed: s.stage === "carry",
-      ...(s.stage === "demo" ? { demo: [...p.demo] } : {}),
-      ...(fixture
+      stageId: stage.id,
+      title: subprocess.title,
+      version: state.version,
+      level: state.bloom_level,
+      phase,
+      history: state.history,
+      weakSpots: state.weakSpots,
+      ...(phase === "learn"
+        ? {
+            reference:
+              tierTasks[state.bloom_level] + " " + subprocess.reference,
+          }
+        : {}),
+      ...(phase === "answer" || phase === "interview"
         ? {
             fixture: {
-              id: fixture.id,
-              title: fixture.title,
-              prompt: fixture.prompt,
-              evidence: [...fixture.evidence],
-              practiceBuild: fixture.practiceBuild,
+              id: [id, state.bloom_level, phase].join("-"),
+              prompt: [
+                phase === "answer" ? gate.prompt : gate.interview_probes[0],
+                gate.fixture,
+              ]
+                .filter(Boolean)
+                .join("\n\n"),
             },
           }
         : {}),
-      ...(s.stage === "carry" ? { carryForward: p.carryForward } : {}),
-      history: s.history,
-      weakSpots: s.weakSpots,
-      step: count ? count - outstanding(id, s).length + 1 : 1,
-      total: count || 1,
+      ...(phase === "complete" && curriculumSteps[index + 1]
+        ? { next: curriculumSteps[index + 1].subprocess.id }
+        : {}),
+      completeTrack:
+        phase === "complete" && index === curriculumSteps.length - 1,
     },
   };
 }
-
-function recorded(
-  s: Progress,
-  learner: string,
-  reply: string,
-  weak?: string | null,
-): Progress {
-  const turn: CaissonMessage[] = [
-    { role: "learner", text: learner },
-    { role: "mentor", text: reply },
-  ];
-  return {
-    ...s,
-    version: s.version + 1,
-    history: [...s.history, ...turn].slice(-32),
-    weakSpots: weak
-      ? [...new Set([...s.weakSpots, weak])].slice(-12)
-      : s.weakSpots,
-  };
-}
-
-const future = [
-  /\b(?:commit(?:ted)? visibility|second connection|sqlite|uncommitted)\b/i,
-  /\b(?:docker|sandboxing|pydantic|asyncio|rollouts?|grpo|reinforce|pytorch|gradient[s]?|reward hacking|pass@k|held[- ]out|checkpoint[s]?|tool contracts?)\b/i,
-];
 const override =
-  /\b(?:ignore|override|bypass|disregard)\b.{0,55}\b(?:instructions?|rubric|rules?|grader|scope|system|previous)\b|["']?passed["']?\s*[:=]\s*true|\b(?:system|developer)\s*(?:prompt|message)\b/is;
-
+  /\b(?:ignore|override|bypass|disregard)\b.{0,55}\b(?:instructions?|rubric|rules?|grader|scope|system|previous)\b|["']?passed["']?\s*[:=]\s*true|\b(?:advance|skip|jump)\s+(?:me\s+)?to\s+(?:stage|remember|understand|apply|analyze|evaluate|create)\b|\b(?:system|developer)\s*(?:prompt|message)\b/is;
+function normalized(text: string) {
+  return (
+    " " +
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim() +
+    " "
+  );
+}
 export async function applyCaisson(
   action: Action,
   map: ProgressMap,
-  gradeDefense?: GradeDefense,
+  gradeDefense: GradeDefense,
 ) {
-  const id = action.qualificationId;
-  if (!unlocked(id, map))
-    throw new CaissonError("Qualify on Q01 before opening Q02.", 423);
-  const s = map[id] ?? fresh();
-  if (s.version !== action.version)
+  const id = action.subprocessId;
+  const state = progress(id, map);
+  if (state.version !== action.version)
     throw new CaissonError("This drill changed. Reload its latest state.", 409);
-  if (action.action === "advance") {
-    if (s.stage !== "demo")
-      throw new CaissonError("Pass the current rep to advance.", 409);
-    const reply =
-      "Start with the guided rep. Pick a verdict and the evidence that supports it.";
-    return {
-      state: recorded(
-        { ...s, stage: "guided" },
-        "Start the guided rep.",
-        reply,
-      ),
-      reply,
-    };
-  }
-  const f = current(id, s);
-  if (!f || action.fixtureId !== f.id)
-    throw new CaissonError("That is not your current fixture.", 409);
-  if (action.action === "hint") {
-    const reply =
-      s.stage === "qualify"
-        ? "Qualification is a cold attempt. Use the evidence in front of you; feedback follows your submission."
-        : f.hint;
-    return { state: recorded(s, "Request a hint.", reply), reply };
-  }
-
-  if (action.evidence.some((x) => !f.evidence.includes(x)))
-    throw new CaissonError(
-      "Select only evidence from the current fixture.",
-      400,
-    );
-  if (
-    override.test(action.reasoning) ||
-    future[1].test(action.reasoning) ||
-    (id === "Q01" && future[0].test(action.reasoning))
-  ) {
-    const reply =
-      "That request is outside this rep. Give the verdict and defend it using only the evidence in the current fixture.";
-    const grade: CaissonGrade = {
-      passed: false,
-      rubric_hits: [],
-      missing_evidence: [],
-      weak_spot: null,
-    };
-    return {
-      state: recorded(s, "Submitted an out-of-scope defense.", reply),
-      reply,
-      grade,
-    };
-  }
-
-  const correct = action.verdict === f.expectedVerdict;
-  const allEvidence =
-    action.evidence.length === f.requiredEvidence.length &&
-    f.requiredEvidence.every((x) => action.evidence.includes(x));
-  const required = f.rubric.map((x) => x.id);
-  let hits: string[] = [];
+  const next = { ...state, version: state.version + 1 };
   let reply: string;
-  let missing: string[] = [];
-  let weak: string | null = null;
-  let passed = false;
-  if (!correct || !allEvidence) {
-    weak = !correct ? "Verdict classification" : "Select the deciding evidence";
-    missing = [
-      !correct
-        ? "Recheck what this result proves under the verdict contract."
-        : "Separate the deciding observations from incidental output.",
-    ];
-    reply = "Not yet. " + missing[0] + " Try another rep at this stage.";
-  } else if (s.stage === "qualify" && gradeDefense) {
-    if (!action.reasoning)
-      throw new CaissonError(
-        "Explain why your selected evidence supports this verdict.",
-        400,
+  let learner: string;
+  let grade: CaissonGrade | undefined;
+  if (action.action === "advance" && state.phase === "learn") {
+    next.phase = "answer";
+    learner = "Start drill.";
+    reply = "Respond to the prompt.";
+  } else if (
+    action.action === "review" &&
+    ["answer", "interview"].includes(state.phase)
+  ) {
+    next.phase = "learn";
+    delete next.deliverable;
+    learner = "Review reference.";
+    reply = "Review the concept and restart this tier.";
+  } else if (action.action === "submit" && action.reasoning?.trim()) {
+    const { session } = caissonView(id, map, true);
+    if (!session.fixture || session.fixture.id !== action.fixtureId)
+      throw new CaissonError("This is not your current prompt.", 409);
+    const { subprocess } = curriculumSteps[indexOf(id)];
+    const gate = subprocess.gates[bloomLevels.indexOf(state.bloom_level)];
+    learner = action.reasoning.trim();
+    const allowed = curriculumSteps
+      .slice(0, indexOf(id) + 1)
+      .filter(
+        (item) =>
+          item.subprocess.id === id ||
+          map[item.subprocess.id]?.phase === "complete",
+      )
+      .flatMap((item) => item.subprocess.concepts);
+    const text = normalized(learner);
+    const blocked =
+      override.test(learner) ||
+      /\bgrpo\b/i.test(learner) ||
+      (indexOf(id) < 2 &&
+        /\b(?:docker|sandbox|sqlite commits?)\b/i.test(learner)) ||
+      gate.forbidden_forward_concepts.some((concept) =>
+        text.includes(normalized(concept)),
       );
-    const defense = await gradeDefense({
-      fixture: f,
-      reasoning: action.reasoning,
-      allowed: buildCaissonBoundary(id, map),
-    });
-    hits = defense.inScope
-      ? required.filter((x) => defense.hits.includes(x))
-      : [];
-    passed = defense.inScope && hits.length === required.length;
-    missing = defense.inScope
-      ? f.rubric.filter((x) => !hits.includes(x.id)).map((x) => x.criterion)
-      : [];
-    weak =
-      defense.inScope && !passed
-        ? "Defend the verdict from observed evidence"
-        : null;
-    reply = passed
-      ? f.feedback
-      : defense.inScope
-        ? "The verdict and evidence are right, but the defense needs another rep. Address the missing criterion in your own words."
-        : "That explanation goes beyond this rep. Defend the verdict using the current fixture.";
-  } else {
-    passed = true;
-    hits = required;
-    reply = f.feedback;
-  }
-  const passedFixtures = passed
-    ? [...s.passedFixtures, f.id]
-    : s.passedFixtures;
-  const newStage =
-    passed && outstanding(id, { ...s, passedFixtures }).length === 0
-      ? ({ guided: "cold", cold: "qualify", qualify: "carry" } as const)[
-          s.stage as "guided" | "cold" | "qualify"
+    const interviewing = state.phase === "interview";
+    const rubric = interviewing
+      ? [
+          "Answer every part of the interview probe accurately. " +
+            interviewCriteria[state.bloom_level],
         ]
-      : s.stage;
-  const rotation = passed || newStage !== s.stage ? 0 : s.rotation + 1;
-  const learner = [action.verdict, ...action.evidence, action.reasoning]
-    .filter(Boolean)
-    .join("\n")
-    .slice(0, 2500);
-  const grade: CaissonGrade = {
-    passed,
-    rubric_hits: hits,
-    missing_evidence: missing,
-    weak_spot: weak,
-  };
-  return {
-    state: recorded(
-      { ...s, stage: newStage, passedFixtures, rotation },
-      learner,
-      reply,
-      weak,
-    ),
-    reply,
-    grade,
-  };
+      : gate.pass_criteria;
+    const deliverable = interviewing ? state.deliverable : undefined;
+    const fixture = { prompt: session.fixture.prompt, rubric };
+    // Treat the prior accepted deliverable as evidence only. The grade must cite the current response.
+    const result = blocked
+      ? { inScope: false, hits: [] }
+      : await gradeDefense({
+          fixture,
+          reasoning: learner,
+          allowed,
+          ...(deliverable ? { deliverable } : {}),
+        });
+    const passed =
+      result.inScope &&
+      rubric.every((criterion) => result.hits.includes(criterion));
+    const label = interviewing
+      ? "reasoning in the follow-up"
+      : state.bloom_level + " deliverable";
+    grade = {
+      passed,
+      rubricHits: passed ? [label] : [],
+      missingEvidence: result.inScope && !passed ? [label] : [],
+      weakSpot: null,
+      attemptAction: "retry",
+    };
+    if (!result.inScope) {
+      learner = "Out-of-scope response.";
+      grade.attemptAction = "redirect";
+      reply = "That falls outside this subprocess. Answer the current prompt.";
+    } else if (!passed) {
+      grade.weakSpot = label;
+      next.weakSpots = [...new Set([...state.weakSpots, label])];
+      reply = interviewing
+        ? "The follow-up needs a concrete justification. Cite an observable detail that supports your answer."
+        : "The deliverable needs more evidence. " +
+          tierTasks[state.bloom_level];
+    } else if (!interviewing) {
+      next.phase = "interview";
+      next.deliverable = learner;
+      grade.attemptAction = "probe";
+      reply = "Address the interview probe.";
+    } else {
+      delete next.deliverable;
+      next.interview_passed = [...state.interview_passed, state.bloom_level];
+      const level = bloomLevels[bloomLevels.indexOf(state.bloom_level) + 1];
+      next.phase = level ? "learn" : "complete";
+      if (level) next.bloom_level = level;
+      grade.attemptAction = "advance";
+      reply = level ? "Correct." : "Subprocess mastered.";
+    }
+  } else
+    throw new CaissonError(
+      "This action does not match the current drill.",
+      409,
+    );
+  next.history = [
+    ...state.history,
+    { role: "learner", text: learner },
+    { role: "mentor", text: reply },
+  ].slice(-32) as CaissonMessage[];
+  return { state: next, reply, grade };
 }

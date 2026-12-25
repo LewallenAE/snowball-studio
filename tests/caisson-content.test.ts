@@ -1,70 +1,68 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { caissonPilots, caissonRoadmap } from "../src/content/caisson-qualifications";
+import {
+  curriculum,
+  curriculumSteps,
+} from "../src/content/caisson-qualifications";
+import { bloomLevels } from "../src/lib/caisson-types";
 
-test("Caisson plans twelve sequential qualifications without publishing exercises for locked units", () => {
-  assert.equal(caissonRoadmap.length, 12);
-  assert.deepEqual(caissonRoadmap.filter((q) => q.status === "available").map((q) => q.id), Object.keys(caissonPilots));
-  for (const [index, entry] of caissonRoadmap.entries()) {
-    const previous = caissonRoadmap[index - 1];
-    assert.deepEqual(entry.prerequisites, previous ? [previous.id] : []);
-  }
-});
+const normalize = (text: string) =>
+  " " +
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim() +
+  " ";
 
-test("Caisson authored cold and qualify fixtures include evidence distractors, rubrics and runnable build instructions", () => {
-  const ids = new Set<string>();
-  const distractorPositions = new Set<number>();
-  for (const pilot of Object.values(caissonPilots)) {
-    assert.ok(pilot.demo.length >= 3);
-    assert.ok(pilot.guided.length >= 1 && pilot.cold.length >= 3 && pilot.qualify.length >= 2);
-    for (const fixture of [...pilot.guided, ...pilot.cold, ...pilot.qualify]) {
-      assert.ok(!ids.has(fixture.id), fixture.id);
-      ids.add(fixture.id);
-      assert.ok(fixture.id.startsWith(pilot.id));
-      assert.equal(new Set(fixture.evidence).size, fixture.evidence.length);
-      assert.ok(fixture.requiredEvidence.length >= 2);
-      assert.ok(fixture.requiredEvidence.length < fixture.evidence.length);
-      assert.ok(fixture.requiredEvidence.every((e) => fixture.evidence.includes(e)));
-      assert.ok(fixture.rubric.length >= 2);
-      distractorPositions.add(fixture.evidence.findIndex((e) => !fixture.requiredEvidence.includes(e)));
-      if (fixture.id[4] !== "G") {
-        assert.ok(fixture.practiceBuild);
-        assert.equal(fixture.practiceBuild.verify, "python3 " + fixture.practiceBuild.file);
-        assert.match(fixture.practiceBuild.task, /blank file/i);
+test("PDF curriculum has five ordered boundary contracts and 156 scoped interview gates", () => {
+  assert.deepEqual(
+    curriculum.stages.map((stage) => stage.id),
+    curriculum.study_order,
+  );
+  assert.deepEqual(
+    curriculum.design_order,
+    [...curriculum.study_order].reverse(),
+  );
+  assert.deepEqual(
+    curriculum.stages.map((stage) => stage.subprocesses.length),
+    [5, 5, 5, 5, 6],
+  );
+  assert.equal(
+    new Set(curriculumSteps.map(({ subprocess }) => subprocess.id)).size,
+    26,
+  );
+  for (const stage of curriculum.stages)
+    assert.ok(
+      stage.entry_boundary && stage.exit_boundary && stage.boundaryRule,
+    );
+  for (const [index, { subprocess }] of curriculumSteps.entries()) {
+    assert.deepEqual(
+      subprocess.gates.map((gate) => gate.level),
+      bloomLevels,
+    );
+    for (const gate of subprocess.gates) {
+      assert.ok(
+        gate.prompt && gate.interview_probes[0] && gate.pass_criteria[0],
+      );
+      for (const text of [
+        subprocess.reference,
+        gate.prompt,
+        ...gate.interview_probes,
+        ...gate.pass_criteria,
+        gate.fixture ?? "",
+      ]) {
+        for (const concept of gate.forbidden_forward_concepts)
+          assert.ok(
+            !normalize(text).includes(normalize(concept)),
+            `${subprocess.id} leaks ${concept}`,
+          );
       }
+      assert.deepEqual(
+        gate.forbidden_forward_concepts,
+        curriculumSteps
+          .slice(index + 1)
+          .flatMap((item) => item.subprocess.concepts),
+      );
     }
-  }
-  assert.deepEqual([...distractorPositions].sort(), [0, 1, 2]);
-});
-
-test("all seven published Python demos execute and exhibit their taught observations", (t) => {
-  const python = spawnSync("python3", ["--version"], { encoding: "utf8" });
-  if ((python.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
-    t.skip("Python 3.11+ is needed to execute the demo snippets");
-    return;
-  }
-  assert.equal(python.status, 0, python.stderr);
-
-  const observations = [
-    /^7$/m,
-    /rows=2.*note.*0/m,
-    /^UNSCORED: no completed probe report$/m,
-    /^PASS: .+\nFAIL: .+\nUNSCORED: /m,
-    /^\[\('a', 3\)\]$/m,
-    /^before \[\]\nafter \[\('a', 3\)\]$/m,
-    /^PASS: Independent read confirmed \[\('a', 3\)\]\nFAIL: .+independent read returned \[\]$/m,
-  ];
-  const demos = [...caissonPilots.Q01.demo, ...caissonPilots.Q02.demo];
-  assert.equal(demos.length, observations.length);
-  for (const [index, demo] of demos.entries()) {
-    const result = spawnSync("python3", ["-"], {
-      cwd: "examples/caisson",
-      input: demo.code,
-      timeout: 10000,
-      encoding: "utf8",
-    });
-    assert.equal(result.status, 0, [demo.title, result.error, result.stderr].join("\n"));
-    assert.match(result.stdout, observations[index]!, demo.title);
   }
 });

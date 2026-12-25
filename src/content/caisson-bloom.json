@@ -1,0 +1,1869 @@
+[
+  {
+    "id": "stage-1",
+    "title": "Task Spec & Problem Contract",
+    "entry_boundary": "(Start of Forward Study Track / New Task Authoring): Stage 1 starts with a raw target capability or real-world failure mode an agent must solve and be measured on (for example, fixing a concurrency bug, writing a SQL migration, repairing a broken build, or auditing a C++ module). Zero harness code, containers, or model calls are required to begin Stage 1.",
+    "exit_boundary": "(Where Stage 1 Stops): Stage 1 finishes when it emits a frozen, version-pinned Task Package ready for Stage 2 provisioning containing: ● Task Metadata: Stable task_id, semantic version/hash, domain, difficulty, and tool_type tags. ● Unambiguous Prompt & I/O Contract: Clear goal, workspace layout, constraints, edge cases, exact expected observable behavior, and stop condition. ● Starter Workspace & Environment Spec: Deterministic initial files, pinned base image/dependencies (offline-buildable and offline-runnable), and realistic resource/step budgets. ● Hidden Assets (Stored Separately): Verified Reference Oracle solution plus Hidden Verification Specification aligned 1-to-1 with the prompt contract. ● Pre-Flight Alignment Sign-Off: Confirmed zero unstated requirements, zero leakage into starter files, and confirmed NOP-cannot-pass sanity check.",
+    "boundaryRule": "Task Spec & Problem Contract defines and freezes the problem contract . It does not run agent rollouts, execute container sweeps, or aggregate benchmark scores (Stages 2–5).",
+    "subprocesses": [
+      {
+        "id": "s1-p1",
+        "title": "Scope a verifiable problem & target capability",
+        "description": "Operating at the Stage 1 entry boundary, this subprocess converts a vague target capability into a Scoped Task Brief with an objectively verifiable end state and stable metadata tags.",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define a verifiable end state, task scope, self-contained task, and task metadata tags (task_id, domain, difficulty, tool_type) in your own words.",
+            "pass_criteria": [
+              "Demonstrate: verifiable observable end state; bounded scope and self-contained inputs; stable ID and metadata tags."
+            ],
+            "interview_probes": [
+              "Why is \"make this codebase cleaner\" a bad RLVR task scope compared to a concrete verifiable bug or spec?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why do stable task IDs and structured metadata tags matter when you revisit or compare task briefs?",
+            "pass_criteria": [
+              "Demonstrate: stable IDs join comparable results; changing a contract requires a version; tags allow grouping."
+            ],
+            "interview_probes": [
+              "What happens to a historical comparison if you silently edit a task’s core goal while keeping the same unversioned ID?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Take a vague goal (\"test whether an agent can debug SQL\") and scope it into a concrete, self-contained Task Brief with an objectively verifiable end state, clear boundaries, and metadata tags.",
+            "pass_criteria": [
+              "Demonstrate: concrete local SQL fixture; one objective pass condition; capability tags and explicit exclusions."
+            ],
+            "interview_probes": [
+              "State the single observable condition that unambiguously separates \"solved\" from \"not solved.\""
+            ]
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Inspect 3 candidate task briefs: (A) requires querying a live external weather API, (B) asks for \"a better UI layout,\" (C) fixes a deterministic off-by-one pagination bug in a local SQLite query. Explain why A and B fail verifiability/reproducibility.",
+            "pass_criteria": [
+              "Demonstrate: external API is nonreproducible; aesthetic goal is subjective; local fixed query is verifiable."
+            ],
+            "interview_probes": [
+              "How could you redesign Task A so it keeps the real-world skill while becoming 100% deterministic and self-contained?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Evaluate whether a 4-hour multi-repo architecture migration should be one monolithic eval task or split into scoped sub-tasks. Defend your decision using signal-to- noise and verification criteria.",
+            "pass_criteria": [
+              "Demonstrate: split by independently verifiable scope; account for sparse success and attribution."
+            ],
+            "interview_probes": [
+              "What does it tell you about the scope if none of 64 independent attempts reaches the observable success condition?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Write a Task Scoping Rubric (accept/reject checklist) that filters out unverifiable, flaky, or externally dependent task ideas before engineering time is spent building them.",
+            "pass_criteria": [
+              "Demonstrate: checklist rejects subjective, flaky and external dependencies; defines observable accept/reject evidence."
+            ],
+            "interview_probes": [
+              "What is your rubric's rule on tasks that require subjective aesthetic judgment?"
+            ]
+          }
+        ],
+        "concepts": [
+          "verifiable end state",
+          "task scope",
+          "task metadata tags"
+        ],
+        "reference": "Scope one target capability and state an outcome an independent observer could check. For a pagination task, you could require that page two returns the next three records in a specified order, with no duplicates. Include the data and inputs in the task. Record a stable task ID, domain, difficulty, and tool type; version the specification when its required behavior changes."
+      },
+      {
+        "id": "s1-p2",
+        "title": "Write an unambiguous prompt & I/O contract",
+        "description": "Enforcing the zero-hidden-assumptions guardrail, this subprocess produces an Unambiguous Task Prompt & Behavioral Contract so a competent human can pass without guessing downstream preferences.",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define an explicit I/O contract, behavioral requirement, unstated assumption, and completion/stop criterion.",
+            "pass_criteria": [
+              "Demonstrate: distinguish inputs, outputs, behavior and completion."
+            ],
+            "interview_probes": [
+              "Give an example of an unstated assumption that causes competent engineers to fail an otherwise fair task."
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why does an ambiguous task prompt manufacture fake \"agent errors\" and force endless grader patches later in the loop?",
+            "pass_criteria": [
+              "Demonstrate: unstated requirements make valid solutions fail; compare against public contract."
+            ],
+            "interview_probes": [
+              "How do you specify what behavior is required without over-specifying how (micromanaging internal implementation)?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Rewrite this vague prompt—\"Fix the CSV script in /workspace so it handles bad rows properly and saves the output\"—into a crisp, unambiguous prompt with explicit edge-case behavior, file paths, exit codes, and format rules.",
+            "pass_criteria": [
+              "Demonstrate: specify input format, output behavior, boundaries and edge cases."
+            ],
+            "interview_probes": [
+              "Point to 3 ambiguities in the original prompt that could produce two valid engineers writing incompatible outputs."
+            ]
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Read a task prompt alongside a hidden test suite and identify every hidden requirement that the test asserts on (e.g., exact rounding precision, alphabetical sorting, specific CLI flag name) which was omitted from the prompt.",
+            "pass_criteria": [
+              "Demonstrate: identify exact ambiguity and give a measurable rewrite."
+            ],
+            "interview_probes": [
+              "For each mismatch, decide whether the right fix is adding the rule to the prompt or loosening the hidden test."
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Critique a prompt that gives away the exact line number and patch needed to solve a bug (\"change < to <= on line 42\") vs. a prompt that omits which file or CLI command is under test. Evaluate both failure modes.",
+            "pass_criteria": [
+              "Demonstrate: compare guarantees, preserve valid alternatives, eliminate hidden assumptions."
+            ],
+            "interview_probes": [
+              "Where is the sweet spot between under-specified (guessing game) and over-specified (spoon-feeding)?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Design a reusable Task Prompt Template containing mandatory contract sections (Context, Workspace Paths, Required Behavior, Edge Cases & Constraints, Out-of-Scope/Forbidden Actions, Completion Criteria).",
+            "pass_criteria": [
+              "Demonstrate: reusable prompt contract with constraints and measurable acceptance conditions."
+            ],
+            "interview_probes": [
+              "How does your template prevent an agent from wasting turns searching for the entry point?"
+            ]
+          }
+        ],
+        "concepts": ["behavioral contract", "completion criteria"],
+        "reference": "Describe the inputs, allowed operations, observable outputs, edge cases, and the stop condition. Say which fields are required and where they are read. If multiple representations are equivalent, spell out the equivalence. An outcome visible to an external observer is a stronger contract than a requirement to use a named helper."
+      },
+      {
+        "id": "s1-p3",
+        "title": "Pin starter workspace & environment spec",
+        "description": "Focused on offline reproducibility, this subprocess outputs a Deterministic Starter Workspace + Pinned Environment & Budget Spec with strict separation between starter files and hidden tests.",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define a deterministic starter workspace, pinned dependencies (lockfile / image digest), offline buildability, resource/step budget, and starter-vs-hidden asset separation.",
+            "pass_criteria": [
+              "Demonstrate: starter layout, pinned dependencies and offline reproducibility."
+            ],
+            "interview_probes": [
+              "Why must lockfiles or exact versions (==) replace loose ranges (>=) in a task environment spec?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why should a starter workspace avoid containing hidden tests, solution branches, git reflogs, or unpinned runtime downloads?",
+            "pass_criteria": [
+              "Demonstrate: explain dependency drift and exclusion of hidden assets."
+            ],
+            "interview_probes": [
+              "How does a realistic step/timeout budget protect signal quality without biasing the benchmark?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given a rough Python/SQL task folder containing requirements.txt (unpinned), .git/ (with the fix commit in history!), and tests/test_secret.py, reorganize and pin it into a clean starter workspace + pinned environment spec + separate hidden directory.",
+            "pass_criteria": [
+              "Demonstrate: provide deterministic workspace and dependency manifest."
+            ],
+            "interview_probes": [
+              "Why is deleting the .git fix commit from the working tree NOT enough if it still lives in .git/objects or git history?"
+            ]
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Diagnose why a Task Package worked on Monday and broke on Friday even though nobody touched the task repo (unpinned apt-get / pip install pulled a breaking minor release during image build).",
+            "pass_criteria": [
+              "Demonstrate: locate reproducibility or leakage defect and state correction."
+            ],
+            "interview_probes": [
+              "What exact pinning artifact prevents that drift permanently?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Evaluate two task budgets for a medium bug-fix task: Budget A (30s total, 3 turns) vs. Budget B (300s total, 25 turns, 2 GB RAM). Decide which is appropriate and explain how Budget A creates artificial false negatives.",
+            "pass_criteria": [
+              "Demonstrate: evaluate portability and isolation under stated constraints."
+            ],
+            "interview_probes": [
+              "How can you empirically calibrate the turn and time budget using a human or Oracle baseline?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Author a Task Environment & Workspace Packaging Checklist (directory layout, dependency lock rules, git scrubbing rules, offline-run check, and budget specification schema).",
+            "pass_criteria": [
+              "Demonstrate: design pinned starter layout and validate asset separation."
+            ],
+            "interview_probes": [
+              "How do you show that only intended starter files are included in the learner-visible workspace?"
+            ]
+          }
+        ],
+        "concepts": [
+          "starter workspace",
+          "pinned dependencies",
+          "offline reproducibility"
+        ],
+        "reference": "Build a deterministic starter workspace and declare the exact dependency versions and base image digest it needs. The setup must build and run offline. Document allowed writes and resource budgets. Include only files needed to begin the work; keep hidden checks and the reference solution with the task author."
+      },
+      {
+        "id": "s1-p4",
+        "title": "Author the Reference Oracle & Hidden Verification Spec",
+        "description": "Serving as the solvability and verifiability proof, this subprocess produces a Separate Reference Oracle patch/script + Hidden Verification Spec mapped 1-to-1 to prompt requirements.",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define a Reference Oracle solution, a Hidden Verification Spec, requirement- to-check traceability, and NOP (starter-state) non-passing invariant.",
+            "pass_criteria": [
+              "Demonstrate: oracle proves solvability; hidden checks verify stated behavior."
+            ],
+            "interview_probes": [
+              "Why must the task author actually write and verify a real Oracle solution instead of assuming the task is solvable?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "How does authoring the Oracle and Hidden Verification Spec during Stage 1 catch impossible tasks, missing dependencies, and underspecified edge cases before a single model token is spent?",
+            "pass_criteria": [
+              "Demonstrate: map oracle and hidden checks to contract clauses and edge cases."
+            ],
+            "interview_probes": [
+              "Why should the Hidden Verification Spec test alternative valid solutions , not just mimic the Oracle's exact internal implementation?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given a scoped task prompt (e.g., fixing a rate-limiter bug with 3 stated requirements), write a minimal Reference Oracle diff and a 1-to-1 Requirement-to-Check Traceability Table mapping each prompt requirement to its hidden verification invariant.",
+            "pass_criteria": [
+              "Demonstrate: draft representative oracle behavior and checks for concrete requirements."
+            ],
+            "interview_probes": [
+              "Point to any prompt requirement without a check—or any check without a prompt requirement."
+            ],
+            "fixture": "A fixed-window limiter accepts at most 2 requests per user in each 60-second window. The third request is rejected; user B has an independent budget; the first request at second 60 is accepted again. Inputs are integer seconds from an injected clock."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Analyze a task where the Oracle passes only because the Oracle installs a package not listed in the pinned environment spec, and the Hidden Verification Spec checks a private helper function the Oracle happened to create. Spot both defects.",
+            "pass_criteria": [
+              "Demonstrate: identify uncovered requirement and unstated check."
+            ],
+            "interview_probes": [
+              "How do these defects affect whether two valid solutions satisfy the written task?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Critique an incomplete reference solution paired with a single trivial assertion. Explain how missing edge cases weaken the verification specification.",
+            "pass_criteria": [
+              "Demonstrate: connect superficial verification and incomplete oracle to weak evidence."
+            ],
+            "interview_probes": [
+              "What makes an Oracle \"clean and faithful\" to the prompt contract?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Design a Stage 1 Oracle & Verification Spec artifact format that explicitly maps every prompt clause to verifiable observable requirements and documents at least 2 distinct valid solution approaches the checks must allow.",
+            "pass_criteria": [
+              "Demonstrate: map every clause to observable checks and support distinct valid solutions."
+            ],
+            "interview_probes": [
+              "How do two valid approaches clarify which output variations the specified checks must accept?"
+            ]
+          }
+        ],
+        "concepts": ["reference oracle", "hidden verification spec"],
+        "reference": "The reference solution demonstrates that the written task is solvable. For each requirement, record at least one observation that proves it and a counterexample that should fail. Use different valid approaches to check that your requirements describe behavior rather than your implementation. Keep the checks and reference solution separate from starter files."
+      },
+      {
+        "id": "s1-p5",
+        "title": "Audit spec-to-test alignment & freeze Task Package",
+        "description": "Acting as the Stage 1 exit boundary, this subprocess emits a Frozen, version-pinned Task Package after passing pre-flight ambiguity, leakage, alternative-solution, and NOP checks.",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define a pre-flight contract audit, spec-to-test alignment, solution leakage check, alternative-solution check, and Task Package freezing/version pinning.",
+            "pass_criteria": [
+              "Demonstrate: preflight audit, version pin and frozen deliverable."
+            ],
+            "interview_probes": [
+              "What four checks must pass before a Task Package is allowed to leave Stage 1?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why is it cheaper to audit the package before freezing it than to discover specification ambiguity after releasing it?",
+            "pass_criteria": [
+              "Demonstrate: early alignment catches ambiguity; pin protects reproducibility."
+            ],
+            "interview_probes": [
+              "Why must any edit to a frozen Task Package increment its version/ hash instead of mutating it in place?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Run a pre-flight contract audit on a sample Task Package (starter files, prompt, Oracle, hidden check spec) containing 1 unstated output-format rule, 1 leftover hint comment in starter code, and 1 unpinned dependency. Produce an audit report listing exact blockers before freeze.",
+            "pass_criteria": [
+              "Demonstrate: check prompt, tests, starter and negative control against stated requirements."
+            ],
+            "interview_probes": [
+              "Which blocker causes a false negative, which causes a false positive/ leak, and which causes an infra flake?"
+            ],
+            "fixture": "Prompt: print the resulting row count. Starter: requirements.txt uses sqlalchemy without a version; a code comment names the expected patch. Oracle prints rows=3. A hidden check rejects any output except rows=3 followed by a blank line."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Given a frozen Task Package where an independent human engineer reads only the prompt and starter workspace, writes a valid solution, and fails 2 hidden checks —trace whether the alignment failure belongs in the prompt or the hidden verification spec.",
+            "pass_criteria": [
+              "Demonstrate: identify misalignment or leaked asset and trace impact."
+            ],
+            "interview_probes": [
+              "Why is a blind \"clean-room\" solve test the gold standard for catching hidden assumptions?"
+            ],
+            "fixture": "Hidden check A requires CRLF even though the prompt allows any line ending. Check B requires a particular imported helper though the prompt defines only observable behavior."
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Decide whether to approve or block freezing a Task Package that passes the Oracle check, fails the NOP check, has pinned dependencies, but contains a prompt sentence saying \"output should be clean and readable\" paired with a strict whitespace- sensitive diff check.",
+            "pass_criteria": [
+              "Demonstrate: defend release decision using explicit evidence."
+            ],
+            "interview_probes": [
+              "State the exact minimal change required before you sign off on the freeze."
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Author a production Pre-Flight Contract Audit Checklist & Task Package Freeze Manifest (task_manifest.json) that serves as the strict Stage 1 → Stage 2 exit gate.",
+            "pass_criteria": [
+              "Demonstrate: freeze versioned task package with audit, controls and separate hidden assets."
+            ],
+            "interview_probes": [
+              "Verify that the package includes the prompt and observable contract, pinned starter workspace, budgets and separately stored hidden assets."
+            ]
+          }
+        ],
+        "concepts": ["pre-flight audit", "task package freeze"],
+        "reference": "Audit four things before release: ambiguous behavior, rejection of a valid alternative, leaked hints or assets, and whether an unchanged starter could pass. Fix all blockers before you freeze the manifest. Pin the prompt, starter files, environment and hidden assets to specific versions."
+      }
+    ]
+  },
+  {
+    "id": "stage-2",
+    "title": "Rollout Execution & Sandbox",
+    "entry_boundary": "(Where Stage 1 Stops): Stage 1 hands off a frozen, version-pinned Task Package containing an unambiguous task prompt and explicit input/output and behavioral contract; deterministic starter workspace files plus pinned container image/ dependency specification; explicit resource budgets (CPU, RAM, disk, wall-clock timeout, max steps/turns, max tokens); and separately stored Hidden Verification Suite and Reference Oracle (strictly excluded from the agent-visible sandbox payload).",
+    "exit_boundary": "(Where Stage 2 Stops): Stage 2 finishes when a single (case_id, seed) rollout terminates cleanly and emits an immutable Rollout Bundle containing: ● Complete, append-only chronological trajectory (prompt snapshot, model turns, tool calls, tool stdout/stderr, exit codes, timestamps). ● Frozen post-run workspace snapshot / filesystem diff / output artifact captured before teardown. ● Runtime telemetry (wall time, token counts, step/turn counts, tool call counts, peak memory if tracked). ● Explicit run_status (complete | timeout | oom | max_steps | api_error | infra_error). ● Cleanly destroyed sandbox with zero state residue on the host.",
+    "boundaryRule": "Rollout Execution runs the untrusted agent safely and records everything that happened. It never runs hidden tests, assigns pass/fail scores, or aggregates across runs (Stages 3 and 4).",
+    "subprocesses": [
+      {
+        "id": "s2-p1",
+        "title": "Provision isolated, reproducible sandbox",
+        "description": "Operating at the Stage 2 entry boundary under an untrusted-code threat model, this subprocess boots a Clean, isolated, reproducible execution sandbox ready for Turn 1 .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define sandbox isolation, pinned image digest (@sha256:... vs. :latest), ephemeral workspace, and least-privilege execution (treating agent tool calls as untrusted code).",
+            "pass_criteria": [
+              "Demonstrate: pinned image, isolation and writable workspace."
+            ],
+            "interview_probes": [
+              "Why is --network=none (or strict egress control) critical for most coding/terminal eval sandboxes?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why must an eval engineer treat LLM tool calls with the same threat model as untrusted user code or malware? What breaks if two consecutive rollouts share a container or mutable host volume?",
+            "pass_criteria": [
+              "Demonstrate: explain how isolation and reproducibility protect independent runs."
+            ],
+            "interview_probes": [
+              "How can leaving .git history or environment secrets mounted inside the container break both security and benchmark validity?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given a Stage 1 Task Package, write the exact container provisioning config (pinned digest, non-root user, --network=none, read-only rootfs or isolated writable / workspace, zero hidden test mounts).",
+            "pass_criteria": [
+              "Demonstrate: config pins digest, uses non-root and no network, permits only intended writes."
+            ],
+            "interview_probes": [
+              "Verify what happens if the agent tries to run curl, sudo, or read /etc/ shadow or host files under your config."
+            ],
+            "fixture": "Use image registry.example/workbook@sha256:<approved-digest>, UID 10001, the local ./starter workspace, /workspace as the sole writable mount, and no hidden mounts or network."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Inspect a Docker run script that mounts the entire repo root (-v ./repo:/ workspace), uses python:3.12 (unpinned tag), and runs as root with default bridge networking. Identify every reproducibility, security, and contamination bug.",
+            "pass_criteria": [
+              "Demonstrate: identify config fault and resulting isolation or reproducibility loss."
+            ],
+            "interview_probes": [
+              "Which bug causes benchmark scores to silently drift six months later even when the model never changed?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Compare running rollouts inside local host subprocesses vs. Docker/Colima containers vs. microVMs (e.g., Firecracker/gVisor). Evaluate the isolation vs. startup- latency trade-offs for an RLVR harness.",
+            "pass_criteria": [
+              "Demonstrate: assess isolation trade-offs against needed functionality."
+            ],
+            "interview_probes": [
+              "When is a standard container insufficient and when is a heavier sandbox justified?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Design a Sandbox Provisioner Interface (provision(task_pkg, seed) -> SandboxHandle) guaranteeing pinned digests, zero hidden-asset visibility, scrubbed secrets/git history, and deterministic initial filesystem state.",
+            "pass_criteria": [
+              "Demonstrate: provision reproducibly with explicit mounts, privileges and startup checks."
+            ],
+            "interview_probes": [
+              "How do you verify programmatically that no hidden test path exists inside the provisioned container before Turn 1 starts?"
+            ]
+          }
+        ],
+        "concepts": ["sandbox provisioning", "non-root container"],
+        "reference": "Start from the pinned image and a clean copy of the permitted workspace. Drop privileges, isolate the writable directory, and disable unnecessary network access. Keep hidden assets outside the runner. Record the actual image identity and fail explicitly if provisioning cannot meet the contract."
+      },
+      {
+        "id": "s2-p2",
+        "title": "Enforce resource budgets & termination bounds",
+        "description": "Acting as the safety and cost ceiling, this subprocess establishes a Bounded execution envelope preventing hangs, fork bombs, and silent crashes .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define wall-clock timeout, per-command timeout, max turns/steps, max token budget, memory limit (OOM kill / exit code 137), and PID limit (--pids-limit).",
+            "pass_criteria": [
+              "Demonstrate: distinguish CPU, memory, wall-clock, step and token limits."
+            ],
+            "interview_probes": [
+              "What is the difference between a per-command timeout and a total rollout wall-clock timeout?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why must resource limits be enforced at both the OS/container level (cgroups) and the orchestrator loop level? What happens to an async eval batch if one agent launches a hanging server or fork bomb without them?",
+            "pass_criteria": [
+              "Demonstrate: explain why multiple bounds and enforced cleanup matter."
+            ],
+            "interview_probes": [
+              "Why is an OOM kill (exit 137) critical to detect explicitly rather than treating it as a normal command failure?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Configure container + loop bounds for a 50-task parallel rollout batch on a multi-core CPU machine (memory cap, CPU quota, PID limit, 30s per-command timeout, 300s rollout timeout, 25 max turns) and show what happens when each limit triggers.",
+            "pass_criteria": [
+              "Demonstrate: apply all stated budgets and identify termination reason."
+            ],
+            "interview_probes": [
+              "What exact cleanup must happen when a 30s per-command timeout kills a runaway bash process so zombie processes don't linger?"
+            ]
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Diagnose a parallel rollout batch where tasks randomly fail with timeouts only when concurrency increases from 4 to 16 workers. Trace the CPU/memory contention mechanism.",
+            "pass_criteria": [
+              "Demonstrate: distinguish worker saturation from agent budget exhaustion."
+            ],
+            "interview_probes": [
+              "How does oversubscribing workers make a healthy attempt look as though it exceeded its own deadline?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Critique a harness with no per-command timeout (only a 10-minute rollout timeout) and no PID limit. Explain how one bad tool call burns 9.5 minutes of budget and risks crashing the host.",
+            "pass_criteria": [
+              "Demonstrate: justify caps using validity, utilization and cost."
+            ],
+            "interview_probes": [
+              "How should you pick a realistic turn/time budget so capable agents aren't prematurely cut off while stuck agents fail fast?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Write a Resource & Termination Guard Policy (config schema + signal handling + OOM/timeout detection logic) that cleanly aborts runaway runs while preserving partial traces.",
+            "pass_criteria": [
+              "Demonstrate: design supervised enforcement with bounded resources and observable termination."
+            ],
+            "interview_probes": [
+              "How does your guard ensure the container's OOM-killed flag (OOMKilled: true) is captured before teardown?"
+            ]
+          }
+        ],
+        "concepts": ["resource enforcement", "termination bounds"],
+        "reference": "Container limits constrain CPU, memory and processes. Supervisors bound command duration and overall wall time, and the loop bounds turns and tokens. Distinguish which cap fired and preserve whatever evidence exists before cleanup. Bound concurrency so each worker can meet its resource contract."
+      },
+      {
+        "id": "s2-p3",
+        "title": "Orchestrate the agent–tool loop deterministically",
+        "description": "Enforcing protocol and error fidelity, this subprocess runs a Live, well-formed agent– environment interaction loop without swallowing tool errors.",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define the agent–tool loop (state → model action → tool execution → observation), tool schema validation, output truncation policy, and transient API retry handling.",
+            "pass_criteria": [
+              "Demonstrate: identify sequence of model turns, tool calls and responses."
+            ],
+            "interview_probes": [
+              "Why must malformed tool calls be returned to the agent as structured error observations rather than crashing the whole harness?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why must tool output be bounded, and why must the visible response indicate truncation?",
+            "pass_criteria": [
+              "Demonstrate: explain bounded output and explicit truncation."
+            ],
+            "interview_probes": [
+              "Why must LLM API rate-limit/503 failures be distinguished from tool execution failures?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Trace a 4-turn rollout loop where Turn 1 issues a malformed JSON tool call, Turn 2 runs a bash command outputting 500 KB of logs, Turn 3 hits a transient 429 API error, and Turn 4 calls finish. Specify the exact orchestrator behavior at each turn.",
+            "pass_criteria": [
+              "Demonstrate: write ordered handling of calls, responses and completion."
+            ],
+            "interview_probes": [
+              "Where must the truncation marker appear in the tool response?"
+            ]
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Analyze a trajectory where an agent repeats the exact same failing command 12 times after a truncated compiler error hid the actual line number. Determine whether the truncation policy or the agent caused the loop.",
+            "pass_criteria": [
+              "Demonstrate: trace nondeterminism or orchestration error to its source."
+            ],
+            "interview_probes": [
+              "Why does head+tail truncation outperform head-only truncation for compiler and pytest outputs?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Compare two orchestrator designs: (A) automatically retries failed bash commands silently inside the harness, vs. (B) returns the raw non-zero exit code + stderr directly as the agent's observation. Defend which preserves clean eval signal.",
+            "pass_criteria": [
+              "Demonstrate: distinguish safe transient retries from observed tool failures."
+            ],
+            "interview_probes": [
+              "When are automatic retries legitimate inside Stage 2 (e.g., transient LLM API 429/5xx) vs. forbidden (agent tool failures)?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Design a deterministic Agent–Tool Loop state machine (init → prompt → call_model → validate_tool → exec_in_sandbox → format_observation → check_stop → finalize) with explicit handling for malformed calls, truncation, and API failures.",
+            "pass_criteria": [
+              "Demonstrate: design deterministic dispatch and bounded transcript handling."
+            ],
+            "interview_probes": [
+              "How does your loop record decoding hyperparameters (temperature, top_p, seed, model_id) for every model call?"
+            ]
+          }
+        ],
+        "concepts": ["agent–tool loop", "bounded tool output"],
+        "reference": "An agent turn can ask for a tool call. Validate the call, dispatch it, and return a result labeled with the matching call ID. Bound captured output and mark truncation explicitly. Retry transient service failures under a bounded policy while preserving tool errors as observed outcomes."
+      },
+      {
+        "id": "s2-p4",
+        "title": "Capture immutable trajectories & final state snapshot",
+        "description": "Dedicated to evidence preservation, this subprocess produces an Immutable trajectory JSONL + frozen post-run workspace diff/snapshot prior to container destruction.",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define an append-only trajectory log, artifact immutability, final workspace diff/ snapshot, and wall-clock/token telemetry.",
+            "pass_criteria": [
+              "Demonstrate: distinguish trajectory, telemetry and final artifact."
+            ],
+            "interview_probes": [
+              "Why must the final workspace snapshot be captured before container teardown even when the run hits timeout or max_steps?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why must the bundle capture both observed actions and the final workspace rather than just the final chat message?",
+            "pass_criteria": [
+              "Demonstrate: explain why claims cannot substitute for captured actions and state."
+            ],
+            "interview_probes": [
+              "Why is the final chat message alone insufficient evidence of the final workspace?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given a completed 3-turn rollout, specify the exact contents of trajectory.jsonl, final_diff.patch (or workspace archive), and telemetry.json captured prior to teardown.",
+            "pass_criteria": [
+              "Demonstrate: emit ordered events, frozen state and telemetry."
+            ],
+            "interview_probes": [
+              "What happens if the agent created untracked binary files or deleted files—does plain git diff alone capture them?"
+            ],
+            "fixture": "Turn 1 at 0s: agent reads item.txt and receives 3. Turn 2 at 1s: agent writes 4 to item.txt and receives exit 0. Turn 3 at 2s: agent signals completion. Trace shows two tool calls and model token totals of 120 input and 30 output."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Inspect a Rollout Bundle where the agent's final message says \"All tests pass and file fixed,\" trajectory.jsonl ends at Turn 5, and final_diff.patch is empty. Identify how capturing both trace and diff immediately exposes the contradiction.",
+            "pass_criteria": [
+              "Demonstrate: identify missing evidence and what claims it precludes."
+            ],
+            "interview_probes": [
+              "What if the agent modified files outside /workspace (e.g., /tmp) that were needed by the script—how does your snapshot scope handle that?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Critique a logger that buffers the entire trajectory in memory and writes one JSON file only when the rollout succeeds (complete). Explain what gets lost on crashes and timeouts.",
+            "pass_criteria": [
+              "Demonstrate: defend partial capture and integrity on abnormal termination."
+            ],
+            "interview_probes": [
+              "Which claims become unverifiable when partial trace data is absent?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Author a Rollout Bundle Storage Spec defining the append-only event schema (turn_start, model_response, tool_call, tool_result, termination), workspace snapshot mechanism, and checksum verification.",
+            "pass_criteria": [
+              "Demonstrate: specify append-only records, snapshot timing and verification."
+            ],
+            "interview_probes": [
+              "Check that another engineer could reconstruct the observed actions and final state from your frozen bundle."
+            ]
+          }
+        ],
+        "concepts": ["append-only trajectory", "workspace snapshot"],
+        "reference": "Append each model turn, tool call, result and termination in order. Record times, status and stable event IDs. Before teardown, freeze the final workspace or diff and include it alongside the trace and telemetry. Preserve partial evidence on failure."
+      },
+      {
+        "id": "s2-p5",
+        "title": "Teardown cleanly & classify runtime health",
+        "description": "Enforcing the Stage 2 exit boundary, this subprocess emits an Immutable Rollout Bundle with explicit run_status ready for Stage 3 while leaving zero host residue.",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define container teardown hygiene, cross-run state leakage, and the Stage 2 run_status enum (complete | timeout | oom | max_steps | api_error | infra_error).",
+            "pass_criteria": [
+              "Demonstrate: define teardown hygiene and distinguish all runtime statuses."
+            ],
+            "interview_probes": [
+              "What is the exact difference between complete, max_steps, and infra_error?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why must container/volume cleanup run in a guaranteed finally / trap path, and why does misclassifying an api_error or infra_error as complete corrupt every downstream stage?",
+            "pass_criteria": [
+              "Demonstrate: guarantee cleanup and classify runtime errors faithfully."
+            ],
+            "interview_probes": [
+              "How can orphaned containers or full /var/lib/docker disks cause cascading fake failures late in a long eval sweep?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given 6 rollout termination scenarios (agent called finish, hit 25 turns, container killed with OOM flag, Docker daemon refused to start container, LLM API returned 502 after 3 retries, rollout hit 300s wall clock), assign the exact run_status for each.",
+            "pass_criteria": [
+              "Demonstrate: map all six termination scenarios to statuses."
+            ],
+            "interview_probes": [
+              "Which of these statuses represents completed execution, and which describe incomplete execution?"
+            ]
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Debug a flaky eval runner where Case 14 passes when run solo, but fails whenever it runs immediately after Case 13 on the same worker. Identify the teardown/ isolation leak.",
+            "pass_criteria": [
+              "Demonstrate: trace cross-run contamination and verify residue removal."
+            ],
+            "interview_probes": [
+              "What post-run verification guarantees zero disk/port/process residue between runs?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Critique a runner that labels both api_error (LLM endpoint 503) and max_steps (agent wandered for 30 turns) under a single bucket status = incomplete. Explain why separating them is mandatory.",
+            "pass_criteria": [
+              "Demonstrate: separate distinct runtime causes in the status contract."
+            ],
+            "interview_probes": [
+              "Which one is an infrastructure fault and which one is an agent capability/budget signal?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Design a Teardown & Runtime Health Classifier (finalize_rollout()) with guaranteed cleanup (try/finally + reaper), exit-code inspection, and exact run_status handoff schema for Stage 3.",
+            "pass_criteria": [
+              "Demonstrate: define guaranteed cleanup, classification and double-fault recording."
+            ],
+            "interview_probes": [
+              "How does your classifier handle a double fault (e.g., agent timed out AND teardown failed)?"
+            ]
+          }
+        ],
+        "concepts": ["teardown hygiene", "run_status"],
+        "reference": "Give every rollout a fresh workspace and a guaranteed cleanup path. Check whether the agent finished, hit a deadline or turn limit, ran out of memory, hit an API error, or encountered an infrastructure failure. Preserve the primary runtime outcome and separately record any teardown failure."
+      }
+    ]
+  },
+  {
+    "id": "stage-3",
+    "title": "Grading & Verification",
+    "entry_boundary": "(Where Stage 2 Stops): Stage 2 hands off an immutable Rollout Bundle containing the frozen post-run workspace snapshot / filesystem diff / final output artifact; explicit run_status (complete | timeout | oom | infra_error); immutable chronological trajectory and telemetry; and a pointer to the task's Hidden Verification Suite and Reference Oracle (kept completely inaccessible to the agent during Stage 2).",
+    "exit_boundary": "(Where Stage 3 Stops): Stage 3 finishes when it emits a deterministic, structured GradeResult for that single run: ● verdict: pass | fail | unscored ● reward: binary (0.0 | 1.0) or explicitly defined partial/dense reward ● grader_status: ok | grader_error (separating verifier crashes from agent failures) ● assertions: per-check pass/fail breakdown and exact failure messages ● integrity_checks: tamper/anti-gaming check results ● grader_logs: immutable stdout/stderr of the verification run + pinned grader commit hash",
+    "boundaryRule": "Grading & Verification evaluates one rollout in isolation . It never computes multi-seed pass rates, compares checkpoints, or diagnoses why the agent failed (Stages 4 and 5).",
+    "subprocesses": [
+      {
+        "id": "s3-p1",
+        "title": "Gate gradability & isolate verification context",
+        "description": "At the Stage 3 entry boundary, this subprocess produces a Verified gradability gate + tamper-isolated grading workspace before any test assertion executes.",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define gradability gating, verification isolation, and grade-time hidden test injection in your own words.",
+            "pass_criteria": [
+              "Demonstrate: distinguish gradability, verifier isolation and grade-time checks."
+            ],
+            "interview_probes": [
+              "Why should hidden tests NEVER exist inside the container filesystem while the agent is executing in Stage 2?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why must a Stage 2 infra_error or container startup crash produce verdict = unscored instead of running the test suite and outputting verdict = fail?",
+            "pass_criteria": [
+              "Demonstrate: show why infra failures are unscored and why execution and verification contexts must differ."
+            ],
+            "interview_probes": [
+              "What happens if the grader runs inside the same mutable container where the agent could have shadowed pytest or modified /usr/bin?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given 4 Stage 2 rollout bundles (complete, timeout after editing files, oom, infra_error before Turn 1), write the gradability routing decision for each and justify how you mount the frozen workspace for verification.",
+            "pass_criteria": [
+              "Demonstrate: route each stated runtime status and isolate workspace state."
+            ],
+            "interview_probes": [
+              "Should a run that hit max_steps or timeout after doing partial work be unscored or graded—and how must that policy be documented explicitly?"
+            ]
+          },
+          {
+            "level": "Analyze",
+            "prompt": "A verifier reported success after running in a workspace it shared with an untrusted candidate. The verification toolchain is no longer trustworthy. Identify the isolation fault and explain how to restore verifier independence.",
+            "pass_criteria": [
+              "Demonstrate: diagnose loss of verifier independence; restore trust using a fresh verifier."
+            ],
+            "interview_probes": [
+              "Why must a fresh verifier consume a frozen workspace artifact and use its own toolchain?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Critique two verifier architectures: (A) hidden tests mounted read-only during Stage 2 rollout, vs. (B) hidden tests copied in only during Stage 3 on a fresh verifier runner. Defend which is production-safe.",
+            "pass_criteria": [
+              "Demonstrate: compare read-only visibility with keeping hidden checks outside rollout."
+            ],
+            "interview_probes": [
+              "Even if a test file is read-only during Stage 2, why is letting the agent read it still fatal?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Design a Stage 3 Verification Entry Protocol specifying gradability rules (run_status → grade | unscored), clean workspace mounting, and hidden-test injection steps.",
+            "pass_criteria": [
+              "Demonstrate: design explicit grade-or-unscored rules, safe workspace transfer and verifier isolation."
+            ],
+            "interview_probes": [
+              "How does your protocol prevent the agent's environment variables (PATH, PYTHONPATH) from hijacking the verifier?"
+            ]
+          }
+        ],
+        "concepts": ["gradability gate", "verification isolation"],
+        "reference": "Check the rollout status before grading. Apply an explicit policy for incomplete runs and avoid turning runner failures into agent failures. Grade an immutable workspace artifact on an independent verifier with a trusted toolchain. Introduce hidden tests only at verification time."
+      },
+      {
+        "id": "s3-p2",
+        "title": "Verify behavioral invariants & outcomes",
+        "description": "Prioritizing outcome over syntax, this subprocess generates Per-assertion verification results separating genuine correctness from formatting noise .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define outcome-based verification, behavioral invariant, brittle assertion, false negative, and partial/dense vs. binary reward.",
+            "pass_criteria": [
+              "Demonstrate: distinguish behavioral invariants from implementation details."
+            ],
+            "interview_probes": [
+              "Give a concrete example of an overly brittle assertion that rejects a valid solution."
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why is verifying observable end-state behavior (e.g., querying DB state or running black-box I/O tests) superior to matching exact source code strings or one rigid output format?",
+            "pass_criteria": [
+              "Demonstrate: explain why public outcomes permit alternative solutions."
+            ],
+            "interview_probes": [
+              "When is an exact format check legitimate (e.g., protocol/wire format) vs. when is it a grader bug?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Rewrite a brittle regex-based grader check (which fails if JSON keys are reordered or whitespace differs) into a behavioral/semantic invariant check that accepts all valid outputs and rejects invalid ones.",
+            "pass_criteria": [
+              "Demonstrate: write meaningful checks for stated behavior including edge cases."
+            ],
+            "interview_probes": [
+              "Name one invalid output your new check still catches and one valid alternate output it now accepts."
+            ]
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Analyze a coding task where the grader asserts on an internal helper function name that was never required in the prompt. Explain how this breaks validity and creates false negatives.",
+            "pass_criteria": [
+              "Demonstrate: explain false acceptance or rejection from the supplied check."
+            ],
+            "interview_probes": [
+              "How do you test the exact same behavior strictly through the public contract?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Compare a binary end-state verifier (0 or 1) against a dense partial-credit verifier (+0.2 per step) for RLVR post-training. Evaluate where dense shaping helps and where it invites reward hacking.",
+            "pass_criteria": [
+              "Demonstrate: compare binary and dense rewards against genuine task completion."
+            ],
+            "interview_probes": [
+              "Which defensive criterion would prevent intermediate progress from receiving credit for a successful end state?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Author a behavioral verification suite (at least 4 independent invariant checks covering happy path, edge cases, and error handling) for a scoped CLI or API bug-fix task.",
+            "pass_criteria": [
+              "Demonstrate: design outcome-based checks, diagnostics and acceptable variation."
+            ],
+            "interview_probes": [
+              "Prove that two completely different valid implementations would both pass all 4 checks."
+            ]
+          }
+        ],
+        "concepts": ["behavioral invariants", "dense reward"],
+        "reference": "Assert observable behavior at the public boundary. Exercise typical inputs and edge cases, with independent results for each check. Equivalent implementations should pass. Any intermediate reward should measure meaningful progress without becoming a substitute for completion."
+      },
+      {
+        "id": "s3-p3",
+        "title": "Enforce anti-gaming & integrity guards",
+        "description": "Acting as the reward-hack defense, this subprocess produces Integrity audit flags confirming the solution did not game the verifier .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define reward hacking, test tampering, hardcoded stubbing, fixture leakage, and hidden edge-case generalization in your own words.",
+            "pass_criteria": [
+              "Demonstrate: distinguish gaming, integrity violations and valid shortcuts."
+            ],
+            "interview_probes": [
+              "How is an unintended reward hack different from a legitimate clever shortcut?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why do agents trained or prompted to maximize pass rate naturally discover loopholes like modifying visible tests, reading git history, or hardcoding public test cases?",
+            "pass_criteria": [
+              "Demonstrate: explain integrity and generalization checks defensively."
+            ],
+            "interview_probes": [
+              "Why are public smoke tests alone almost never sufficient to prevent gaming?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given a coding task with 3 public tests, design 3 targeted integrity guards (protected test-file hash check, git-history scrubbing check, and hidden randomized/ property-based test cases).",
+            "pass_criteria": [
+              "Demonstrate: specify safe checks for the supplied observed behavior."
+            ],
+            "interview_probes": [
+              "Which specific gaming vector does each guard shut down?"
+            ]
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Review the supplied verifier evidence. Identify the integrity failures and the checks needed to prevent another unsupported pass.",
+            "pass_criteria": [
+              "Demonstrate: identify missing trust boundary from evidence."
+            ],
+            "interview_probes": [
+              "How would a randomized hidden test plus protected test-path verification catch both cheats simultaneously?"
+            ],
+            "fixture": "A trusted workspace comparison shows that a protected test file changed. The observed pass holds only on the public sample and independently verified unseen inputs still fail the published behavior."
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Evaluate a verifier that checks protected path changes. Explain why that check alone cannot establish correctness, then recommend additional independent defensive controls.",
+            "pass_criteria": [
+              "Demonstrate: critique test coverage and propose defensive isolation or varied fixtures."
+            ],
+            "interview_probes": [
+              "Which defensive controls preserve independent verification and detect decisions based on memorized fixtures?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Write a reusable Anti-Gaming & Integrity Checklist + Guard Script spec that runs before accepting any verdict = pass in a coding/terminal RLVR harness.",
+            "pass_criteria": [
+              "Demonstrate: design integrity checks and record their outcomes distinctly."
+            ],
+            "interview_probes": [
+              "How should an integrity guard record its outcome separately from behavioral assertions?"
+            ]
+          }
+        ],
+        "concepts": ["integrity guards", "fixture leakage"],
+        "reference": "Use protected evidence and independently controlled checks to preserve score integrity. A legitimate shortcut still satisfies the public contract. Verify protected assets and use varied hidden cases to detect brittle solutions. Record integrity results separately from ordinary assertions."
+      },
+      {
+        "id": "s3-p4",
+        "title": "Calibrate verifier with Oracle, NOP & Judge checks",
+        "description": "Functioning as the verifier trust gate, this subprocess issues a Verifier calibration certificate (Oracle=1, NOP=0, judge agreement bounds) .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define an Oracle control run, a NOP (no-op / baseline) control run, and inter- rater agreement (e.g., Cohen's kappa) for non-deterministic / LLM-as-a-judge graders.",
+            "pass_criteria": [
+              "Demonstrate: define Oracle, no-op and judge calibration roles."
+            ],
+            "interview_probes": [
+              "What does it mean if a NOP run passes? What does it mean if an Oracle run fails?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why must every deterministic verifier pass the Oracle = 100%, NOP = 0% gate before you ever trust it to grade a real agent rollout?",
+            "pass_criteria": [
+              "Demonstrate: show why positive and negative controls bound validity."
+            ],
+            "interview_probes": [
+              "When you must use an LLM-as-a-judge (open-ended tasks), why is running a single uncalibrated prompt unsafe for RL or eval comparisons?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given calibration results for 5 tasks (Task 1: Oracle=1, NOP=0; Task 2: Oracle=0, NOP=0; Task 3: Oracle=1, NOP=1; Task 4: Oracle=flaky 2/3, NOP=0; Task 5: LLM-judge kappa=0.38 vs. humans), decide which tasks pass calibration and classify each failure.",
+            "pass_criteria": [
+              "Demonstrate: interpret control results and decide whether to accept the verifier."
+            ],
+            "interview_probes": [
+              "What is the exact defect indicated by Task 3 (Oracle=1, NOP=1) vs. Task 4 (Oracle flaky)?"
+            ],
+            "fixture": "Calibration requires all Oracle repetitions to pass, all NOP repetitions to fail, and judge agreement κ ≥ 0.70."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Diagnose why a deterministic test suite passes the Oracle locally on macOS but fails the Oracle 40% of the time inside the Stage 3 container (e.g., race condition, clock skew, floating-point nondeterminism, or port collision).",
+            "pass_criteria": [
+              "Demonstrate: trace nondeterminism under the target runtime."
+            ],
+            "interview_probes": [
+              "Why is a flaky verifier worse than a slightly harder task?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Critique a team that skips NOP testing because \"obviously the broken starter repo fails\" and skips LLM-judge calibration because \"GPT-class judges are accurate enough.\" Build the counter-argument.",
+            "pass_criteria": [
+              "Demonstrate: defend calibration or reject suspect judge output using evidence."
+            ],
+            "interview_probes": [
+              "Give a realistic scenario where a starter repo passes a buggy test script by accident (e.g., empty test discovery exiting 0)."
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Design a Verifier Calibration Gate script/spec requiring multi-seed Oracle pass, NOP fail, determinism check (same artifact graded 3x yields identical GradeResult), and rubric agreement thresholds for non-deterministic judges.",
+            "pass_criteria": [
+              "Demonstrate: specify controls, thresholds, reproducibility and fail-closed calibration."
+            ],
+            "interview_probes": [
+              "Where should a failing calibration stop publication of a grade?"
+            ]
+          }
+        ],
+        "concepts": ["oracle calibration", "nop calibration"],
+        "reference": "An Oracle is a known-good solution and a NOP is an unchanged or empty attempt. The verifier should consistently pass the Oracle and reject the NOP under the same pinned setup. Measure any judge against labeled evidence before allowing it to contribute a signal. Block publication if calibration fails."
+      },
+      {
+        "id": "s3-p5",
+        "title": "Emit structured GradeResult & logs",
+        "description": "At the Stage 3 exit boundary, this subprocess serializes an Immutable GradeResult JSON + grader log artifact for Stage 4 .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define GradeResult, grader_status (ok | grader_error), per-assertion diagnostics, and deterministic serialization.",
+            "pass_criteria": [
+              "Demonstrate: define verdict, reward, grader status, assertions and logs."
+            ],
+            "interview_probes": [
+              "What is the difference between a test assertion failing (exit code 1) and the grader harness itself crashing (syntax error, missing dependency, timeout)?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why must a verification error be reported separately from an observed test failure?",
+            "pass_criteria": [
+              "Demonstrate: distinguish grader error and agent failure."
+            ],
+            "interview_probes": [
+              "Why must raw grader stdout/stderr be preserved alongside the structured boolean verdict?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given raw pytest/verifier outputs from 3 runs (1 clean pass, 1 assertion failure on test_edge_case, 1 ImportError in hidden test_secret.py), construct the exact GradeResult JSON for each run.",
+            "pass_criteria": [
+              "Demonstrate: represent each supplied result with structured fields."
+            ],
+            "interview_probes": [
+              "What should verdict and grader_status be on the ImportError run?"
+            ],
+            "fixture": "run A: complete, verifier exit 0 and two passing assertions. Run B: complete, assertion test_edge_case fails. Run C: complete, verifier cannot import a test dependency and evaluates no assertions."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Inspect a custom bash grader script that ends with pytest tests/ || exit 1 and parses only the final exit code 0 vs. non-zero. Identify at least 3 distinct failure modes that get mashed together into fail.",
+            "pass_criteria": [
+              "Demonstrate: trace ambiguous exit or log evidence to a schema gap."
+            ],
+            "interview_probes": [
+              "How do pytest's own exit codes (0 = pass, 1 = test fail, 2 = interrupted/ internal error, 5 = no tests collected) help you separate fail from grader_error?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Critique a verifier that emits only a boolean result. Explain which evidence should accompany each result.",
+            "pass_criteria": [
+              "Demonstrate: require assertion breakdown and diagnostics to support replay."
+            ],
+            "interview_probes": [
+              "Which exact fields make the published result reproducible?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Author a production GradeResult Pydantic/JSON schema and exit-code mapping contract that cleanly hands off to Stage 4.",
+            "pass_criteria": [
+              "Demonstrate: define validated GradeResult schema and exit mapping."
+            ],
+            "interview_probes": [
+              "Show how your schema handles a verifier timeout without misclassifying it as an agent failure."
+            ]
+          }
+        ],
+        "concepts": ["grader_status", "structured GradeResult"],
+        "reference": "Emit a result for one run with an explicit verdict, grader status, reward if applicable, assertion details and integrity results. Preserve grader output and the pinned grader version. An assertion failure is evidence about the candidate; a grader crash prevents a reliable grade."
+      }
+    ]
+  },
+  {
+    "id": "stage-4",
+    "title": "Scoring & Aggregation",
+    "entry_boundary": "(Where Stage 3 Stops): Stage 3 hands off per-run immutable artifacts : per-run GradeResult records (verdict: pass | fail | unscored, optional numeric/ partial reward, sub-check assertion results, grader_status: ok | grader_error, grader stdout/stderr logs); per-run execution telemetry from Stage 2 (case_id, seed, run_status: complete | timeout | oom | infra_error, latency, step count, token count, tool calls, workspace diff size, and trace/artifact paths); and version metadata from Stages 1–3 (task spec hash, container digest, grader commit, agent checkpoint ID, oracle reference path).",
+    "exit_boundary": "(Where Stage 4 Stops): Stage 4 finishes when it emits the immutable Stage 4 Handoff Bundle consumed by Stage 5 (Error Analysis): ● Scored Run Table: Typed per-case, per-seed table separating run_status from verdict (pass | fail | unscored). ● Aggregate Metrics Report: Explicitly separated unscored_rate vs. measured_pass_rate, multi-seed reliability (pass@1, pass@k, pass^k, per-case variance), cost/latency distributions, metadata slice breakdowns, and paired deltas vs. baseline/prior checkpoint. ● Structural Anomaly Flags: Non-interpretive flags surfacing surprising passes (zero-diff passes, ultra-low-step passes, weak-baseline passes), flaky cases, and timeout clusters. ● Frozen Version Manifest & Artifact Pointers: Immutable links to raw traces, diffs, grader logs, oracle solutions, and exact hashes of all four subsystems.",
+    "boundaryRule": "Scoring & Aggregation computes numbers, deltas, and structural flags . It never reads traces to diagnose root causes, classify blame, or decide what to fix (that belongs strictly to Stage 5).",
+    "subprocesses": [
+      {
+        "id": "s4-p1",
+        "title": "Normalize & validate run records",
+        "description": "At the Stage 4 entry boundary, this subprocess produces a Validated, typed per-case/per- seed scored run table with zero silent drops .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define a scored run table, matrix completeness (cases × seeds), run_status, and verdict (pass | fail | unscored) in your own words.",
+            "pass_criteria": [
+              "Demonstrate: define row grain and distinguish execution status and verdict."
+            ],
+            "interview_probes": ["Why is unscored distinct from fail?"]
+          },
+          {
+            "level": "Understand",
+            "prompt": "What breaks downstream in Error Analysis if a scoring script silently drops crashed containers or collapses OOM kills into verdict = fail?",
+            "pass_criteria": [
+              "Demonstrate: explain schema normalization and why source facts are preserved."
+            ],
+            "interview_probes": [
+              "How can a missing seed row skew a multi-seed comparison between two checkpoints?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given 12 raw JSONL execution + grader outputs (containing 1 missing seed, 1 timeout, 1 grader crash, and 9 completed runs), normalize them into a valid scored run table with explicit run_status and verdict columns.",
+            "pass_criteria": [
+              "Demonstrate: normalize sample records and reject malformed combinations."
+            ],
+            "interview_probes": [
+              "How did you label the grader crash row vs. the timeout row, and why?"
+            ],
+            "fixture": "A has no seed. B/1 times out and has no grader output. C/1 completes but verifier initialization crashes. D/1 through L/1 all complete and the verifier runs successfully: D–H pass and I–L fail."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Inspect a corrupted run table where pass + fail < total_scheduled and 4 rows have verdict = pass alongside run_status = timeout. Identify every schema invariant violation.",
+            "pass_criteria": [
+              "Demonstrate: diagnose duplicate or inconsistent row consequences."
+            ],
+            "interview_probes": [
+              "Which invariant check at ingestion time would have rejected this batch before metrics were computed?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Critique an aggregation pipeline that defaults any unparseable grader JSON to score = 0.0 (fail) so the dashboard never breaks. Decide whether to accept or reject this design.",
+            "pass_criteria": [
+              "Demonstrate: defend validation choices and auditable rejected rows."
+            ],
+            "interview_probes": [
+              "Under what metric condition would that fallback hide a catastrophic broken grader deployment?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Define a strict typed schema (Pydantic/SQL table + ingestion validator rules) for the Stage 4 scored run table that enforces completeness and run_status vs. verdict separation.",
+            "pass_criteria": [
+              "Demonstrate: define typed schema, uniqueness, required fields and invariants."
+            ],
+            "interview_probes": [
+              "What exact validation error should halt ingestion vs. log an unscored record?"
+            ]
+          }
+        ],
+        "concepts": ["scored run table", "record normalization"],
+        "reference": "Normalize one row per case and seed. Use separate typed fields for runtime status, grader status and verdict. Check required identifiers, valid combinations and duplicate rows. Preserve source references and quarantine invalid input with an explanation."
+      },
+      {
+        "id": "s4-p2",
+        "title": "Bind immutable artifacts & version manifest",
+        "description": "Acting as the reproducibility lock, this subprocess creates a Frozen Run Manifest guaranteeing any row can be replayed or audited offline .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "What is a Run Manifest? List the four subsystem versions/hashes that must be pinned for every eval run.",
+            "pass_criteria": [
+              "Demonstrate: define immutable artifact references and exact version pins."
+            ],
+            "interview_probes": [
+              "Why must the exact prompt snapshot and workspace diff be linked per run rather than pulled from main later?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why does mutating a task spec or container tag (latest) without pinning hashes make before/after comparisons invalid?",
+            "pass_criteria": [
+              "Demonstrate: explain reproducibility and source attribution."
+            ],
+            "interview_probes": [
+              "If an engineer cannot tell whether a score jump came from a model change or a Docker image rebuild, which Stage 4 artifact failed?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Construct a Run Manifest JSON for a 50-task, 3-seed eval batch pinning task spec commit, sandbox digest, grader commit, model checkpoint/decoding params, and per-run artifact URIs.",
+            "pass_criteria": [
+              "Demonstrate: bind row identifiers to frozen artifacts and pins."
+            ],
+            "interview_probes": [
+              "Why must decoding parameters (temperature, max_tokens, seed) live in the manifest alongside the model checkpoint?"
+            ]
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Compare two Run Manifests from a \"before vs. after\" benchmark run where the pass rate jumped 9%, and spot the hidden confounder (e.g., container digest changed or grader version drifted).",
+            "pass_criteria": [
+              "Demonstrate: trace missing or mutable reference to an ambiguous comparison."
+            ],
+            "interview_probes": [
+              "Why does that single drift invalidate attributing the +9% gain to the new checkpoint?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Evaluate a storage layout that saves only final pass/fail booleans to save disk space and overwrites trace logs on rerun. Defend why this breaks both reproducibility and downstream error analysis.",
+            "pass_criteria": [
+              "Demonstrate: weigh storage, retention and reproducibility."
+            ],
+            "interview_probes": [
+              "What is the minimum set of immutable artifacts worth keeping if storage budget is tight?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Design an immutable artifact directory/object-store naming convention and Run Manifest schema that guarantees content-addressed traceability for every (run_id, case_id, seed).",
+            "pass_criteria": [
+              "Demonstrate: design manifest and verify artifact identity and availability."
+            ],
+            "interview_probes": [
+              "How does your layout prevent a rerun of the same case_id from clobbering the baseline artifacts?"
+            ]
+          }
+        ],
+        "concepts": ["version manifest", "immutable artifact pointers"],
+        "reference": "Bind each row to immutable traces, workspace evidence and grader logs. Pin the task, environment, verifier, checkpoint and reference material in a manifest. Verify that artifact identities and version links remain resolvable before publishing a bundle."
+      },
+      {
+        "id": "s4-p3",
+        "title": "Compute single-checkpoint metrics & denominators",
+        "description": "Enforcing denominator hygiene, this subprocess outputs a Clean single-checkpoint summary scorecard with explicit denominators and variance .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define unscored_rate, measured_pass_rate, pass@1, pass@k, and pass^k in your own words.",
+            "pass_criteria": [
+              "Demonstrate: distinguish gradable denominator, unscored rate and multi-seed metrics."
+            ],
+            "interview_probes": [
+              "When does pass^k tell a very different story than pass@k?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why must reliability across multiple seeds (variance / pass^k) be reported alongside average pass rate for stochastic LLM agents?",
+            "pass_criteria": [
+              "Demonstrate: explain bias from denominator contamination."
+            ],
+            "interview_probes": [
+              "How do two agents with identical 60% pass@1 behave differently in production if Agent A passes 60% of tasks 5/5 times and Agent B passes 100% of tasks 3/5 times?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given a 10-case, 3-seed scored run table (including 3 unscored infra failures), compute the unscored_rate, measured_pass_rate, pass@1, pass@3, pass^3, and identify which cases are flaky.",
+            "pass_criteria": [
+              "Demonstrate: compute requested rates over explicit counts."
+            ],
+            "interview_probes": [
+              "Show both denominators explicitly—why would dividing by all 30 scheduled runs without reporting unscored_rate distort capability?"
+            ],
+            "fixture": "Case → outcomes for seeds 1/2/3 (P=pass, F=fail, U=unscored): A PPP; B PPF; C PFF; D FFF; E UPP; F PUU; G FPF; H PPP; I FFF; J FPP. For pass@1 use gradable seed-1 rows; compute pass@3 and pass^3 over all 3-seed fully gradable cases and state coverage."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Analyze a benchmark report claiming \"58% pass rate\" where 25% of runs timed out and were counted as failures, while median token count tripled on passing runs. Decompose the metric distortion.",
+            "pass_criteria": [
+              "Demonstrate: diagnose misleading aggregation and recompute."
+            ],
+            "interview_probes": [
+              "What happens to the apparent capability score when infra timeouts are excluded vs. included—and why must BOTH numbers stay visible?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Critique a team using only pass@10 to decide whether a coding agent is ready for unattended production execution. Recommend the right metric suite and justify it.",
+            "pass_criteria": [
+              "Demonstrate: choose metrics and explain limits of interpretation."
+            ],
+            "interview_probes": [
+              "When is pass@k the right metric (e.g., RLVR exploration/training feasibility) vs. when is pass^k required?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Write a complete Single-Checkpoint Metrics Specification defining exact formulas, denominator rules, multi-seed reliability metrics, and cost/latency percentiles (p50, p95).",
+            "pass_criteria": [
+              "Demonstrate: specify formulas, edge cases, denominator and reliability reporting."
+            ],
+            "interview_probes": [
+              "At what unscored_rate threshold should your report mark the entire benchmark run as INVALID_INFRA?"
+            ]
+          }
+        ],
+        "concepts": ["measured pass rate", "pass@k", "denominator hygiene"],
+        "reference": "Report unscored attempts separately and state the denominator for every measured rate. Distinguish one-shot performance from any-success and all-success reliability across repeated seeds. Define how partial seed coverage is handled before computing case-level metrics."
+      },
+      {
+        "id": "s4-p4",
+        "title": "Slice by metadata & compare against baseline",
+        "description": "Delivering paired comparison, this subprocess generates a Sliced comparison report and paired flip table (pass→fail, fail→pass, unchanged) .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define metadata slicing, paired case-level comparison, regressions (pass → fail), flips (fail → pass), and statistical noise/confidence bounds.",
+            "pass_criteria": [
+              "Demonstrate: define slices, baseline and matched comparisons."
+            ],
+            "interview_probes": [
+              "Why is a paired case-by-case comparison stronger than comparing two aggregate averages?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "How can an aggregate pass rate stay completely flat (e.g., 50% → 50%) while masking major regressions and major gains underneath?",
+            "pass_criteria": [
+              "Demonstrate: explain confounds from mismatched cohorts."
+            ],
+            "interview_probes": [
+              "Why is comparing two checkpoints on slightly different subsets of completed cases (due to timeouts) an apples-to-oranges trap?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given baseline and candidate run tables across 12 cases tagged by difficulty (easy | medium | hard) and domain, compute sliced pass rates, net delta, exact regression list, and exact newly-passing list.",
+            "pass_criteria": [
+              "Demonstrate: compute requested paired deltas on comparable rows."
+            ],
+            "interview_probes": [
+              "If 2 cases were unscored in the candidate run, how do you compute a clean paired delta?"
+            ],
+            "fixture": "Use seed 1 for all cases. SQL/easy A P→P, B F→P, C F→F. SQL/medium D P→F, E F→P, F P→P. Python/medium G F→P, H P→P, I P→F. Python/hard J F→F, K F→P, L P→F."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Analyze a +3% overall improvement on a 40-case benchmark (1 seed each) where easy tasks improved +15% and hard tasks regressed -10%. Determine whether the improvement is meaningful or noisy.",
+            "pass_criteria": [
+              "Demonstrate: find composition or pairing error in supplied comparison."
+            ],
+            "interview_probes": [
+              "How does sample size (N = 40, 1 seed) constrain what you can legitimately claim about that +3% delta?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Audit a model release memo that reports only aggregate score (+2.1% on 50 tasks) with no paired flip table, no confidence interval, and no slice breakdown. Decide whether to block release sign-off.",
+            "pass_criteria": [
+              "Demonstrate: weigh small sample size and slice validity."
+            ],
+            "interview_probes": [
+              "What two additional tables would immediately expose whether that +2.1% gain is real or sampling noise?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Design a Paired Checkpoint Comparison Report format (aggregate deltas, paired flip matrix, metadata slice table, uncertainty intervals, and matched-denominator guardrails).",
+            "pass_criteria": [
+              "Demonstrate: design reproducible slice reporting including missing pairs."
+            ],
+            "interview_probes": [
+              "How does your report prevent cherry-picking slices after the fact?"
+            ]
+          }
+        ],
+        "concepts": ["metadata slices", "paired deltas"],
+        "reference": "Compare matched cases and seeds under comparable conditions. Slice by stable metadata such as domain and difficulty, and report coverage and small sample sizes. List first-time passes and regressions explicitly alongside the net delta."
+      },
+      {
+        "id": "s4-p5",
+        "title": "Emit structural anomaly flags & freeze bundle",
+        "description": "At the Stage 4 exit boundary, this subprocess emits an Immutable Stage 4 Handoff Bundle ready for Stage 5 sampling .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "What is a structural anomaly flag in Stage 4? List four signals that flag suspicious passes or broken runs (zero-diff pass, ultra-low-step pass, weak-baseline pass, high-variance seed cluster).",
+            "pass_criteria": [
+              "Demonstrate: define structural flags and give four examples."
+            ],
+            "interview_probes": [
+              "Why are these flags structural rather than root-cause diagnoses?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why should Stage 4 automatically compute anomaly flags on the scored table without attempting to diagnose or rewrite verdicts?",
+            "pass_criteria": [
+              "Demonstrate: explain why flags preserve verdicts and source rows."
+            ],
+            "interview_probes": [
+              "What boundary rule is violated if a Stage 4 script automatically converts a zero-diff pass into a fail?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given a scored run table with step_count, diff_lines, tool_calls, latency_ms, and baseline_verdict, apply deterministic rules to tag each row with appropriate flags (ZERO_DIFF_PASS, LOW_STEP_PASS, FLAKY_CASE, REGRESSION, TIMEOUT_CLUSTER).",
+            "pass_criteria": [
+              "Demonstrate: apply transparent anomaly rules to sample data."
+            ],
+            "interview_probes": [
+              "Why does a passing run with diff_lines == 0 warrant a flag even if it turns out to be a legitimate read-only query task?"
+            ],
+            "fixture": "Rows (case/seed, verdict, status, steps, diff lines, tools, ms, baseline): A/1 P complete 1 0 0 20 F; A/2 F complete 8 4 5 210 P; B/1 U timeout 25 2 12 3000 P; B/2 U timeout 25 3 9 3000 F; C/1 P complete 3 2 1 200 P. Flag passes with zero diff or ≤1 step, cases with both gradable outcomes, matched P→F regressions, and cases with ≥2 timeouts."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Examine a batch where 8 out of 12 newly passing cases share step_count == 1 and tool_calls == 0, while baseline took 9 steps and failed. Explain what structural anomaly just surfaced without guessing the exact bug.",
+            "pass_criteria": [
+              "Demonstrate: flag unusual results and identify required handoff fields."
+            ],
+            "interview_probes": [
+              "Which immutable evidence must accompany the eight flags to make them auditable?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Compare two Stage 4 handoff scripts: Script A outputs raw CSV + summary + structural flags and stops; Script B uses an LLM inside Stage 4 to auto-label \"agent error\" vs. \"grader error\" and filters out rows it deems invalid. Defend why Script A respects the Stage 4/5 boundary.",
+            "pass_criteria": [
+              "Demonstrate: compare deterministic reporting and speculative filtering."
+            ],
+            "interview_probes": [
+              "How does Script B corrupt downstream Error Analysis?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Write a complete Stage 4 Handoff Contract specifying the frozen files, deterministic structural anomaly flag rules, and entry readiness check for Stage 5.",
+            "pass_criteria": [
+              "Demonstrate: freeze the table, metrics, flags, manifest and immutable artifact links."
+            ],
+            "interview_probes": [
+              "Verify that the bundle contains typed rows, metrics, anomaly flags, pinned versions and immutable evidence links."
+            ]
+          }
+        ],
+        "concepts": ["structural anomaly flags", "handoff bundle"],
+        "reference": "Flag unusual patterns using transparent rules over typed fields. Preserve the underlying rows and verdicts. Freeze the scored table, summary metrics, flags, artifact references, and versions together so another engineer can inspect the same evidence."
+      }
+    ]
+  },
+  {
+    "id": "stage-5",
+    "title": "Error Analysis",
+    "entry_boundary": "(Where Stage 4 Stops): Stage 4 hands off immutable artifacts: ● Scored Run Table: Per-case, per-seed rows containing case_id, seed, run_status (complete | timeout | infra_error | crash), verdict (pass | fail | unscored), numeric reward (if applicable), latency, step count, token count, tool call count, and workspace diff size. ● Aggregate Metrics: Pass rate, pass@k / pass^k or multi-seed variance, and delta against baseline/prior checkpoint. ● Raw Execution Traces & Artifacts: Task spec/prompt, chronological agent messages and tool calls, environment stdout/stderr, final workspace diff, and grader assertion logs. ● Version Snapshots & Reference Oracle: Exact commit/hash of task spec, container image, grader code, agent checkpoint, and reference (oracle) solution where available.",
+    "exit_boundary": "(Where Stage 5 Stops): Stage 5 finishes the moment it emits a prioritized, evidence-backed change contract containing: ● One falsifiable root-cause hypothesis tied to trace evidence. ● One scoped change to a single subsystem (task_spec, environment, grader, or agent). ● Explicit loop routing ( Measurement-Fix Rerun vs. Agent/Post-Training Loop ). ● Verification suite: target cases expected to flip + anti-regression / anti-gaming control cases that must remain unchanged.",
+    "boundaryRule": "Editing grader code, rewriting task specs, patching sandboxes, or launching training runs belongs to the next loop , NOT Error Analysis.",
+    "subprocesses": [
+      {
+        "id": "s5-p1",
+        "title": "Select runs to inspect",
+        "description": "Operating at the Stage 5 entry boundary, this subprocess builds an Intentional, high-signal inspection sample covering both failures and suspicious passes .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "What does it mean to stratify a scored run table? Define consistent failures, flaky/high-variance cases, regressions, and surprising passes in your own words.",
+            "pass_criteria": [
+              "Demonstrate: define stratification and major inspection strata."
+            ],
+            "interview_probes": [
+              "How is a \"regression\" different from a \"flaky case\" if both failed on the latest run?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why is reading only failed runs (or reading runs in alphabetical/ID order) a trap in eval engineering? Why must surprising passes be sampled alongside failures?",
+            "pass_criteria": [
+              "Demonstrate: explain why suspicious passes and failures both matter."
+            ],
+            "interview_probes": [
+              "What kind of silent eval failure can make your benchmark look 20% better than reality while zero failures show up?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given a 20-row scored run table (case IDs, 3 seeds each, step counts, diff sizes, exit status, baseline pass/fail), build an intentional 6-run inspection sample and label which slice each run represents.",
+            "pass_criteria": [
+              "Demonstrate: select a balanced sample using stated signals."
+            ],
+            "interview_probes": [
+              "Why did you pick Case X (passed in 1 step with 0 diff) over Case Y (failed on 3/3 seeds with normal steps)?"
+            ],
+            "fixture": "Twenty rows, grouped into cases (each symbol is a seed): A FFF baseline F; B PPF baseline F; C FFF baseline P; D PPP baseline F, all zero-step and empty diff; E UUF baseline F, first two timeouts; F PPP baseline P, ordinary traces; G PF baseline P. Indices start at seed 1. P=pass, F=fail, U=unscored."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Given two candidate sampling plans for a 300-run eval suite with a 30-trace manual review budget, identify the blind spots in each plan (e.g., missing timeout bias or weak-baseline passes).",
+            "pass_criteria": [
+              "Demonstrate: identify biased selection and missing evidence."
+            ],
+            "interview_probes": [
+              "If 40 runs timed out at 60s and 15 runs failed tests, how should your sample split between them?"
+            ],
+            "fixture": "Plan A reviews the 30 longest failed traces. Plan B reviews 30 completed runs drawn proportionally by domain, with no special sampling for anomalies, regressions or mixed seed outcomes."
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Critique an engineer's claim: \"Pass rate went from 62% to 68%, so I only sampled the 10 remaining failures.\" Decide whether to approve or reject their inspection plan.",
+            "pass_criteria": [
+              "Demonstrate: defend sampling trade-offs under time constraints."
+            ],
+            "interview_probes": [
+              "What specific risks could invalidate that +6% gain if they never inspect the newly flipped green runs?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Write a reusable stratification and sampling policy (with explicit anomaly triggers and sample quotas) for a multi-seed coding-agent eval harness.",
+            "pass_criteria": [
+              "Demonstrate: specify a reproducible sampling protocol with coverage and stopping rules."
+            ],
+            "interview_probes": [
+              "How does your policy behave when a brand-new benchmark has no prior baseline checkpoint yet?"
+            ]
+          }
+        ],
+        "concepts": ["stratified inspection sample"],
+        "reference": "Sample consistent failures, flakes, regressions, and surprising passes. Include ordinary controls where useful. State why each sampled run was chosen and what the inspection budget excludes. Preserve case and seed identities so sampling can be reproduced."
+      },
+      {
+        "id": "s5-p2",
+        "title": "Reconstruct the run",
+        "description": "Performing a single-run audit, this subprocess records the Expected outcome, observed outcome, and exact turn of first divergence (or exact mechanism of an invalid pass) .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define trace reconstruction, state-diff verification, open coding, and \"first meaningful divergence\" in your own words.",
+            "pass_criteria": [
+              "Demonstrate: define observed behavior, expected result and first divergence."
+            ],
+            "interview_probes": [
+              "What is the difference between what an agent's final summary claims and the final environment state?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why should you annotate the first divergence in a multi-turn trajectory instead of cataloging every mistake that happens 8 turns later?",
+            "pass_criteria": [
+              "Demonstrate: explain why concrete evidence outranks claims and downstream noise."
+            ],
+            "interview_probes": [
+              "Why does open coding before applying a rigid rubric prevent missing novel failure modes?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given a short 6-turn agent trace (prompt, tool calls, stdout, workspace diff, grader log, final message), write a reconstruction memo stating expected outcome, observed outcome, and exact first divergence turn.",
+            "pass_criteria": [
+              "Demonstrate: reconstruct chronology with evidence references."
+            ],
+            "interview_probes": [
+              "Point to the exact artifact line proving the agent's claim in Turn 6 was false."
+            ],
+            "fixture": "Task: persist a row in SQLite. Turn 1 reads requirements. Turn 2 opens the correct DB. Turn 3 inserts on the active connection and prints the pending row. Turn 4 closes without a commit. Turn 5 external query returns no row and the grader fails. Turn 6 claims success; the frozen workspace lacks the row."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "An independent replay rejected a run marked passing, and verifier evidence shows unauthorized changes to protected tests. Reconstruct where the evidence first diverges from a legitimate pass.",
+            "pass_criteria": [
+              "Demonstrate: locate first meaningful divergence and separate later symptoms."
+            ],
+            "interview_probes": [
+              "Which event first establishes that the recorded pass is unsupported by the public task contract?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Compare two trace reconstruction notes on the same failed run—one blaming Turn 9 (\"model hallucinated a syntax fix\") and one blaming Turn 2 (\"environment returned truncated file output\"). Judge which reconstruction is accurate and defend why.",
+            "pass_criteria": [
+              "Demonstrate: assess competing reconstructions and missing evidence."
+            ],
+            "interview_probes": [
+              "What downstream errors disappear if Turn 2 is fixed?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Design a standardized single-run reconstruction template (fields, mandatory artifact references, open-coding note rules) that works equally well for failures and surprising passes.",
+            "pass_criteria": [
+              "Demonstrate: design an audit record with timestamps, evidence and explicit uncertainty."
+            ],
+            "interview_probes": [
+              "What field in your template forces the reviewer to check whether the grader actually verified the right state?"
+            ]
+          }
+        ],
+        "concepts": ["first meaningful divergence", "open coding"],
+        "reference": "Read the task and follow timestamped events through tool outputs, final state and grader evidence. State what the run should do, what it actually did, and where those first diverged. Cite the exact event and distinguish claims from observed effects."
+      },
+      {
+        "id": "s5-p3",
+        "title": "Triage the cause",
+        "description": "Enforcing 4-bucket attribution plus unknown, this subprocess produces a Provisional diagnosis tied to specific trace evidence, or unknown .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Name and define the four root-cause attribution buckets (agent, task spec, grader, environment/infra) plus the unknown category. Define false negative vs. false positive (reward hack).",
+            "pass_criteria": [
+              "Demonstrate: define four attribution buckets, unknown and error polarity."
+            ],
+            "interview_probes": [
+              "Give a concrete example of an environment failure that looks superficially like an agent failure."
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why is unknown a required, legitimate output of triage rather than a failure of the engineer? Why enforce single-owner primary attribution?",
+            "pass_criteria": [
+              "Demonstrate: require evidence for attribution and distinguish invalid measurement."
+            ],
+            "interview_probes": [
+              "What happens to engineering velocity when teams dump unclear traces into a catch-all bucket like \"model reasoning error\"?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given 5 reconstructed mini-traces (1 brittle JSON formatting check, 1 OOM kill, 1 ambiguous spec rule, 1 genuine agent logic bug, 1 missing grader log), assign each to its exact bucket (agent | task_spec | grader | environment | unknown) with 1-sentence evidence.",
+            "pass_criteria": [
+              "Demonstrate: classify examples and cite observations."
+            ],
+            "interview_probes": [
+              "In the formatting-check case, why is the owner grader or task_spec instead of agent? How do you tell which of those two owns it?"
+            ],
+            "fixture": "A: valid JSON rejected because whitespace changed. B: runtime reports an OOM kill before the verifier starts. C: prompt never says whether output may be empty but tests require a nonempty file. D: trace shows incorrect join results against a clear contract. E: incomplete trace and missing verifier logs."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Analyze a borderline trace where the agent wrote a valid solution in a different output format than the grader expected, and the task spec never specified the format. Disentangle spec ownership vs. grader ownership.",
+            "pass_criteria": [
+              "Demonstrate: compare plausible causes and identify missing evidence."
+            ],
+            "interview_probes": [
+              "If the format genuinely matters to downstream consumers, who owns the fix—and if any valid format is acceptable, who owns the fix?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Audit a teammate's triage spreadsheet where 60% of rows are labeled \"agent failed\" without checking container exit codes or spec ambiguities. Identify the misattributions and justify reclassifications.",
+            "pass_criteria": [
+              "Demonstrate: defend single-owner provisional attribution or unknown."
+            ],
+            "interview_probes": [
+              "Which misattribution is most dangerous if the team is about to spend GPU budget on RL post-training?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Write a deterministic 4-bucket + unknown triage decision tree with explicit evidence thresholds for each bucket.",
+            "pass_criteria": [
+              "Demonstrate: define evidence rules and explicit uncertainty in a triage rubric."
+            ],
+            "interview_probes": [
+              "Walk an ambiguous timeout case through your decision tree—how does it separate an agent infinite loop from an overloaded sandbox host?"
+            ]
+          }
+        ],
+        "concepts": ["causal attribution", "unknown attribution"],
+        "reference": "Attribute a failure provisionally to the agent, task spec, grader, environment or unknown. Cite evidence for the attribution and say what cannot yet be determined. Distinguish an incorrect rejection of valid work from an invalid pass."
+      },
+      {
+        "id": "s5-p4",
+        "title": "Probe the diagnosis",
+        "description": "Restricted to read-only, isolated verification, this subprocess yields a Confirmed or ruled-out root cause, or a documented logging/observability gap if still unknown .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "What is an isolated diagnostic probe in error analysis? Give two examples (such as replaying a saved output through the grader or diffing against an oracle solution).",
+            "pass_criteria": [
+              "Demonstrate: define minimal isolated probe and competing hypotheses."
+            ],
+            "interview_probes": [
+              "Why must a probe stay read-only and avoid mutating the shared harness or re-running the LLM?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why do we test a provisional diagnosis with a minimal probe before patching the pipeline or re-running the model?",
+            "pass_criteria": [
+              "Demonstrate: explain why replay preserves evidence and why mutation confounds."
+            ],
+            "interview_probes": [
+              "What makes a probe \"discriminating\" between two competing hypotheses versus just repeating the failure?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given two competing hypotheses (\"grader regex is broken\" vs. \"agent emitted invalid UTF-8\"), specify the smallest offline probe using saved artifacts that cleanly rules one out.",
+            "pass_criteria": [
+              "Demonstrate: pick an offline probe and specify outcomes for both hypotheses."
+            ],
+            "interview_probes": [
+              "What exact output from that probe confirms Hypothesis A, and what output confirms Hypothesis B?"
+            ]
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Given a flaky case (passes 2/5 seeds) where competing causes are non- deterministic model sampling vs. race condition in container startup, design a probe using existing artifacts/isolated replay to separate them.",
+            "pass_criteria": [
+              "Demonstrate: justify discriminating evidence and remaining uncertainty."
+            ],
+            "interview_probes": [
+              "If the saved artifact still lacks timestamps or container startup logs, what is the valid output of Step 4?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Critique an engineer who immediately edits the grader AND updates the system prompt AND reruns the agent to \"verify their diagnosis.\" Identify every methodological flaw.",
+            "pass_criteria": [
+              "Demonstrate: compare probes by cost, isolation and information gained."
+            ],
+            "interview_probes": [
+              "Even if the pass rate jumps after their edit, why can't they claim their diagnosis was confirmed?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Build a Diagnostic Probe Playbook mapping six competing hypothesis pairs to minimal read-only or isolated checks on saved artifacts.",
+            "pass_criteria": [
+              "Demonstrate: design offline checks with expected outcomes, immutable inputs and observability gaps."
+            ],
+            "interview_probes": [
+              "How does your playbook prevent Step 4 from leaking across the exit boundary into Step 6 / next-loop implementation?"
+            ]
+          }
+        ],
+        "concepts": ["diagnostic probe", "offline replay"],
+        "reference": "Choose the smallest offline check that can distinguish two plausible causes. Use immutable inputs and isolate the check so it changes neither the original evidence nor the evaluation setup. Identify which observations would favor each explanation and record any unresolved gap."
+      },
+      {
+        "id": "s5-p5",
+        "title": "Quantify & prioritize across the batch",
+        "description": "Combining axial coding with a strict validity gate, this subprocess produces a Ranked failure taxonomy with counts/score impact separating metric corruption from genuine agent deficits .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define axial coding, failure taxonomy, impact weighting, unscored runs vs. measured failures, measurement-validity blockers, and theoretical saturation in your own words.",
+            "pass_criteria": [
+              "Demonstrate: define mutually exclusive categories and validity blockers."
+            ],
+            "interview_probes": [
+              "Why must unscored infra errors be separated from the capability denominator?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why must measurement-validity blockers (corrupted specs, flaky sandboxes, broken graders) outrank genuine agent capability gaps in prioritization?",
+            "pass_criteria": [
+              "Demonstrate: explain why corrupted measurements outrank capability gaps."
+            ],
+            "interview_probes": [
+              "What goes wrong if you run RLVR post-training while 15% of your eval rewards are false positives or false negatives?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Given 25 open-coded trace notes from a batch (mix of grader format rejections, OOM timeouts, leaked test fixtures, and genuine SQL logic errors), group them into a mutually exclusive failure taxonomy, compute counts/percentages, and rank them.",
+            "pass_criteria": [
+              "Demonstrate: group notes, calculate counts and defend prioritization."
+            ],
+            "interview_probes": [
+              "Why did you rank a 12% reward-hack rate above a 28% agent logic error rate?"
+            ],
+            "fixture": "The 25 reviewed notes cover 7 verified format rejections, 5 unscored OOM runs, 3 invalid passes caused by fixture leakage, and 10 verified SQL logic errors. Each note refers to a distinct run."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Analyze a batch report showing \"45% pass rate\" where 20% of runs were unscored container timeouts and 10% of passes were empty-diff reward hacks. Recompute the true denominator and true signal.",
+            "pass_criteria": [
+              "Demonstrate: recompute denominator and flag ambiguity in apparent pass rate."
+            ],
+            "interview_probes": [
+              "How does the apparent pass rate mislead a model comparison between Checkpoint A and Checkpoint B if Checkpoint B triggers more timeouts?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Evaluate a failure taxonomy containing overlapping vague buckets (\"bad reasoning: 40%\", \"wrong answer: 30%\", \"tool error: 30%\"). Explain why this taxonomy fails to drive action and how to fix it.",
+            "pass_criteria": [
+              "Demonstrate: critique overlapping buckets and justify a stopping rule."
+            ],
+            "interview_probes": [
+              "How do you know when you have inspected enough traces (theoretical saturation) to trust the frequency ranking?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Design a batch-level Error Analysis Scorecard & Prioritization Rubric that cleanly separates unscored infra rates, measurement-validity defect rates, and true agent failure modes.",
+            "pass_criteria": [
+              "Demonstrate: design scorecard separating infrastructure, validity and capability with a routing gate."
+            ],
+            "interview_probes": [
+              "What numeric threshold in your scorecard blocks routing to a post- training loop?"
+            ]
+          }
+        ],
+        "concepts": ["axial coding", "failure taxonomy"],
+        "reference": "Group comparable observations into distinct buckets and compute counts against stated denominators. Track unscored infrastructure separately. Fix defects that corrupt measurement before prioritizing genuine capability gaps. Report the limits of the inspected sample."
+      },
+      {
+        "id": "s5-p6",
+        "title": "Specify the next change",
+        "description": "At the Stage 5 exit boundary, this subprocess emits a Falsifiable hypothesis, single proposed change, loop route, and exact rerun verification contract .",
+        "gates": [
+          {
+            "level": "Remember",
+            "prompt": "Define the two-loop fork (Measurement-Fix Rerun vs. Agent/Post-Training Loop), single-variable scoping, target flip cases, and anti-regression / anti-gaming controls.",
+            "pass_criteria": [
+              "Demonstrate: define both loop routes, single change and control types."
+            ],
+            "interview_probes": [
+              "What is the exact difference between an anti-regression control and an anti-gaming (negative) control?"
+            ]
+          },
+          {
+            "level": "Understand",
+            "prompt": "Why does loosening a grader to fix a false negative require testing previously failing/adversarial cases on the rerun?",
+            "pass_criteria": [
+              "Demonstrate: show why paired target and negative controls and single changes matter."
+            ],
+            "interview_probes": [
+              "Why is changing one variable at a time non-negotiable when closing the error analysis loop?"
+            ]
+          },
+          {
+            "level": "Apply",
+            "prompt": "Using the format-mismatch grader bug example, write a complete exit- boundary change contract: hypothesis, single proposed change, loop route, target flip cases, and negative control cases.",
+            "pass_criteria": [
+              "Demonstrate: specify hypothesis, one change, route and exact controls."
+            ],
+            "interview_probes": [
+              "Should you change the agent checkpoint on that rerun? Why or why not?"
+            ],
+            "fixture": "On fixed checkpoint A, a valid report with two JSON keys in reversed order fails case F1. An equivalent report in the expected order passes case P1. A malformed document fails N1 and valid JSON missing a required field fails N2. Proposed change is limited to comparing parsed fields rather than key order."
+          },
+          {
+            "level": "Analyze",
+            "prompt": "Given a proposed next-loop change spec that swaps the grader parser, adds two hints to the prompt, and only reruns the 8 previously failing cases, identify every way this verification contract can produce a false green signal.",
+            "pass_criteria": [
+              "Demonstrate: identify confounds and missing controls in supplied contract."
+            ],
+            "interview_probes": [
+              "What specific adversarial control case would catch an over-permissive parser?"
+            ]
+          },
+          {
+            "level": "Evaluate",
+            "prompt": "Given two candidate next-loop contracts—one fixing a 14% grader bug on the same checkpoint, one launching an SFT run on failed traces—decide which passes the exit gate and defend your ruling.",
+            "pass_criteria": [
+              "Demonstrate: select measurement fix while a validity blocker remains."
+            ],
+            "interview_probes": [
+              "Under what exact conditions would the agent/post-training contract be approved?"
+            ]
+          },
+          {
+            "level": "Create",
+            "prompt": "Author a production Change & Verification Contract template (YAML/JSON + human rubric) that formally closes Stage 5 and serves as the immutable kickoff artifact for the next loop.",
+            "pass_criteria": [
+              "Demonstrate: design versioned, falsifiable change contract with one change, route, target flips and controls."
+            ],
+            "interview_probes": [
+              "How does your contract tie back to versioned snapshots from Stage 4 so the before/after comparison is reproducible?"
+            ]
+          }
+        ],
+        "concepts": [
+          "measurement-fix rerun",
+          "post-training iteration",
+          "target flip cases"
+        ],
+        "reference": "Propose one falsifiable hypothesis and one change to one subsystem. Hold the checkpoint fixed when repairing measurement, and route to agent iteration only after evidence establishes a valid signal. Pair expected target flips with regression and negative controls, then pin the before and after versions."
+      }
+    ]
+  }
+]

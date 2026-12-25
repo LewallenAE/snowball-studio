@@ -3,12 +3,12 @@ import {
   CaissonError,
   caissonView,
   parseCaissonAction,
-  pilotId,
+  knownStep,
+  resumeStep,
   type GradeDefense,
   type Progress,
   type ProgressMap,
 } from "./caisson";
-import type { PilotId } from "./caisson-types";
 
 type Account = { subject: string; canUseAI: boolean };
 type Services = {
@@ -16,7 +16,7 @@ type Services = {
   load: (subject: string) => Promise<ProgressMap>;
   save: (
     subject: string,
-    id: PilotId,
+    id: string,
     version: number,
     state: Progress,
     reply: string,
@@ -59,38 +59,41 @@ export async function handleCaisson(req: Request, svc: Services) {
   try {
     const url = new URL(req.url);
     if (req.method === "GET") {
-      const id = url.searchParams.get("q") ?? "Q01";
-      if (!pilotId(id))
-        return reply({ error: "This qualification is coming soon." }, 404);
+      const requested = url.searchParams.get("q");
+      if (requested !== null && !knownStep(requested))
+        return reply({ error: "Unknown subprocess." }, 404);
       const account = await svc.account(req);
       const map = account ? await svc.load(account.subject) : {};
-      return reply(caissonView(id, map, !!account));
+      return reply(
+        caissonView(requested ?? resumeStep(map), map, !!account?.canUseAI),
+      );
     }
     if (req.method !== "POST")
       return reply({ error: "Method not allowed." }, 405);
     if (req.headers.get("origin") !== url.origin)
       return reply({ error: "Request origin not allowed." }, 403);
     const action = parseCaissonAction(await read(req));
-    if (!action) return reply({ error: "Invalid qualification attempt." }, 400);
+    if (!action) return reply({ error: "Invalid subprocess attempt." }, 400);
     const account = await svc.account(req);
     if (!account)
-      return reply({ error: "Sign in to save progress and qualify." }, 401);
+      return reply({ error: "Sign in to save curriculum progress." }, 401);
+    if (!account.canUseAI)
+      return reply(
+        { error: "Structured grading is unavailable for this account." },
+        403,
+      );
     const map = await svc.load(account.subject);
-    const result = await applyCaisson(
-      action,
-      map,
-      account.canUseAI ? svc.grade : undefined,
-    );
+    const result = await applyCaisson(action, map, svc.grade);
     const updated = await svc.save(
       account.subject,
-      action.qualificationId,
+      action.subprocessId,
       action.version,
       result.state,
       result.reply,
       result.grade?.passed === true,
     );
     return reply({
-      ...caissonView(action.qualificationId, updated, true),
+      ...caissonView(action.subprocessId, updated, true),
       reply: result.reply,
       grade: result.grade,
     });
@@ -100,7 +103,7 @@ export async function handleCaisson(req: Request, svc: Services) {
     return reply(
       {
         error:
-          "The qualification could not be saved. Your last saved stage is unchanged. Try again.",
+          "The attempt could not be saved. Your last saved tier is unchanged. Try again.",
       },
       503,
     );

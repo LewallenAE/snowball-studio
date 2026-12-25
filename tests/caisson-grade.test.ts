@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { caissonPilots } from "../src/content/caisson-qualifications";
+import { curriculumSteps } from "../src/content/caisson-qualifications";
 import { gradeCaissonDefense } from "../src/lib/caisson-grade";
 
 test("structured defense accepts grounded paraphrases, refuses fabricated evidence, and never accepts model-supplied state", async (t) => {
@@ -16,50 +16,58 @@ test("structured defense accepts grounded paraphrases, refuses fabricated eviden
     process.env = env;
     global.fetch = fetch;
   });
-  const fixture = caissonPilots.Q01.qualify[0];
-  const reasoning =
-    "It terminated with status seven, so that matching count isn't a completed report under this contract.";
-  const allowed = ["Subprocess Execution & Verdict Taxonomy"];
-  let fabricate = false;
+  const subprocess = curriculumSteps[0].subprocess;
+  const fixture = {
+    prompt: subprocess.gates[0].prompt,
+    rubric: subprocess.gates[0].pass_criteria,
+  };
+  const allowed = subprocess.concepts;
+  let prefix = "";
+  let extra = false,
+    fabricate = false;
   global.fetch = async (_, init) => {
     const request = JSON.parse(String(init?.body));
     const scope = JSON.parse(request.messages[0].content);
     assert.deepEqual(scope.allowed, allowed);
-    assert.equal(scope.learnerDefense, reasoning);
-    assert.doesNotMatch(JSON.stringify(scope), /Docker|GRPO|Q02/);
+    assert.doesNotMatch(
+      JSON.stringify(scope),
+      /run_status|pass@k|rollout bundle/i,
+    );
     return Response.json({
       content: [
         {
           type: "text",
-          text: JSON.stringify({
-            scope: "in_scope",
-            hits: [
-              {
-                id: "observation",
-                quote: fabricate
-                  ? "impossible fabricated quote"
-                  : "terminated with status seven",
-              },
-              {
-                id: "verdict_boundary",
-                quote: "matching count isn't a completed report",
-              },
-            ],
-            reply: "Future lesson content",
-            passed: true,
-            next_stage: "carry",
-          }),
+          text:
+            prefix +
+            JSON.stringify({
+              scope: "in_scope",
+              hits: scope.criteria.map(({ id }: { id: string }) => ({
+                id,
+                quote: fabricate ? "fabricated" : scope.learnerDefense,
+              })),
+              ...(extra ? { passed: true } : {}),
+            }),
         },
       ],
     });
   };
-  assert.deepEqual(await gradeCaissonDefense({ fixture, reasoning, allowed }), {
-    inScope: true,
-    hits: ["observation", "verdict_boundary"],
-  });
+  for (const reasoning of [
+    "A verifiable end state is a checkable result. Scope limits the goal, a self-contained task supplies all inputs, and tags identify the task, domain, difficulty and tool.",
+    "An observable outcome establishes success. Bound the work and include every dependency locally. Record a stable ID and metadata about domain, challenge and tools.",
+  ]) {
+    assert.deepEqual(
+      await gradeCaissonDefense({ fixture, reasoning, allowed }),
+      { inScope: true, hits: fixture.rubric },
+    );
+  }
+  const attempt = () =>
+    gradeCaissonDefense({ fixture, reasoning: "sample defense", allowed });
+  prefix = "A markdown footer: ";
+  await assert.rejects(attempt, /couldn’t grade/);
+  prefix = "";
+  extra = true;
+  await assert.rejects(attempt, /couldn’t grade/);
+  extra = false;
   fabricate = true;
-  await assert.rejects(
-    gradeCaissonDefense({ fixture, reasoning, allowed }),
-    /couldn’t grade/,
-  );
+  await assert.rejects(attempt, /couldn’t grade/);
 });

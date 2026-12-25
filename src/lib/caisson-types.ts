@@ -1,46 +1,45 @@
-export type PilotId = "Q01" | "Q02";
-export type Stage = "demo" | "guided" | "cold" | "qualify" | "carry";
-export type Verdict = "PASS" | "FAIL" | "UNSCORED";
+export const bloomLevels = [
+  "Remember",
+  "Understand",
+  "Apply",
+  "Analyze",
+  "Evaluate",
+  "Create",
+] as const;
+export type BloomLevel = (typeof bloomLevels)[number];
+export const caissonHash = /^#caisson(?:-(s[1-5]-p[1-6]|Q0[12]))?$/;
 export type CaissonMessage = { role: "learner" | "mentor"; text: string };
 export type CaissonGrade = {
   passed: boolean;
-  rubric_hits: string[];
-  missing_evidence: string[];
-  weak_spot: string | null;
+  rubricHits: string[];
+  missingEvidence: string[];
+  weakSpot: string | null;
+  attemptAction: "advance" | "retry" | "redirect" | "probe";
 };
 export type CaissonView = {
   board: {
     id: string;
     title: string;
-    phase: string;
-    status: "available" | "coming_soon";
-    unlocked: boolean;
-    completed: boolean;
+    subprocesses: {
+      id: string;
+      title?: string;
+      status: "active" | "qualified" | "locked";
+    }[];
   }[];
   canPractice: boolean;
   session: {
-    id: PilotId;
-    stage: Stage;
+    id: string;
+    stageId: string;
+    title: string;
     version: number;
-    completed: boolean;
-    demo?: {
-      title: string;
-      explanation: string;
-      code: string;
-      predict: string;
-    }[];
-    fixture?: {
-      id: string;
-      title: string;
-      prompt: string;
-      evidence: string[];
-      practiceBuild?: { file: string; task: string; verify: string };
-    };
-    carryForward?: string;
+    level: BloomLevel;
+    phase: "learn" | "answer" | "interview" | "complete";
+    reference?: string;
+    fixture?: { id: string; prompt: string };
     history: CaissonMessage[];
     weakSpots: string[];
-    step: number;
-    total: number;
+    next?: string;
+    completeTrack: boolean;
   };
   reply?: string;
   grade?: CaissonGrade;
