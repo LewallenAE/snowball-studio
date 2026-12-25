@@ -1,0 +1,17 @@
+[project]
+name = "caisson-lab"
+version = "0.1.0"
+description = "Local CSV-to-SQLite verification and post-training lab"
+requires-python = ">=3.11,<3.15"
+dependencies = []
+
+[project.scripts]
+caisson = "caisson.__main__:main"
+
+[build-system]
+requires = ["uv_build==0.13.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "caisson"
+module-root = ""

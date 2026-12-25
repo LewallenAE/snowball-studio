@@ -1,5 +1,6 @@
 "use client";
 import Practice from "./practice";
+import { AiProject } from "./ai-project";
 import { lessonPlacement } from "../content/engineering-workflow";
 import { LocalDatabaseSetup } from "./local-database-setup";
 import { FileTarget, WorkflowDetails } from "./engineering-workflow";
@@ -331,6 +332,7 @@ export default function Review() {
               {unit.title} ·{" "}
               {boss ? "STAGE 4" : step + 1 + " / " + unit.chunks.length}
             </small>
+            {track.id === 5 && <AiProject key={u + ":" + step} index={u} open={boss || step === 0} />}
             {boss ? (
               <>
                 <h1>Unit Boss</h1>

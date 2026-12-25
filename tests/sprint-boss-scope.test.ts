@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { sprintTestSetup } from "../src/content/sprint-test-setup";
 import test from "node:test";
-import { milestones, tracks } from "../src/content/tracks";
+import { milestones } from "../src/content/tracks";
 
 test("every graded Idle Engine Boss check links to lessons in its own unit", () => {
   assert.equal(milestones.length, 7);
@@ -13,9 +13,6 @@ test("every graded Idle Engine Boss check links to lessons in its own unit", () 
       assert.ok(links.length > 0, title);
       for (const id of links) assert.ok(ids.has(id), `${title}: ${id}`);
     }
-  }
-  for (const track of tracks) {
-    assert.ok(track.units.every(({ boss }) => !boss.criterionLessons));
   }
 });
 

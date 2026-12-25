@@ -87,14 +87,12 @@ export default {
   ],
   "sync": [
     {
-      "construct": "uv sync --frozen --project /app",
-      "mechanics": "Synchronizes the selected project environment from its existing lock without rewriting or checking freshness.",
-      "failureMode": "A newly declared dependency missing from the lock may remain uninstalled.",
-      "misconception": "Frozen does not mean fresh or offline.",
-      "answer": "I run frozen sync against a lock that CI has already checked for freshness. Lock preservation and metadata consistency are separate checks.",
-      "followUps": [
-        "How would CI detect a dependency added only in pyproject.toml?"
-      ]
+      "construct": "uv sync --locked --no-editable",
+      "mechanics": "Requires a current lock and installs the project as a non-editable package.",
+      "failureMode": "Changing dependencies without regenerating the lock fails the build rather than selecting new versions silently.",
+      "misconception": "Frozen skips freshness checks; locked does not mean offline.",
+      "answer": "I commit the lock, then build with locked sync and run the installed entry point outside the checkout to catch packaging mistakes.",
+      "followUps": ["What would stale or missing lockfile errors tell you?"]
     }
   ],
   "modelImport": [
@@ -315,14 +313,12 @@ export default {
   ],
   "async": [
     {
-      "construct": "async with gate and asyncio.to_thread",
-      "mechanics": "Offloads blocking work to a thread while the coroutine holds a permit over its await.",
-      "failureMode": "Cancellation can release the permit while the underlying thread continues working.",
-      "misconception": "Cancelling the await does not forcibly stop the thread.",
-      "answer": "I offload the blocking call to keep the event loop responsive. I enforce the actual timeout inside the runner and track work that survives cancellation.",
-      "followUps": [
-        "How would you prevent cancelled awaits from letting active work exceed the cap?"
-      ]
+      "construct": "FixtureCapacity.run and asyncio.shield",
+      "mechanics": "Runs a bounded fixture off the event loop and releases the semaphore in the worker's completion callback.",
+      "failureMode": "Releasing the permit on caller cancellation can oversubscribe live threads.",
+      "misconception": "Cancelling the await does not terminate its blocking thread.",
+      "answer": "I shield the task from caller cancellation and hold capacity until completion. Use a killable process and a verified teardown for a real hard deadline.",
+      "followUps": ["What changes if a worker process itself dies?"]
     }
   ],
   "gather": [
@@ -339,26 +335,22 @@ export default {
   ],
   "report": [
     {
-      "construct": "json.loads(report)[\"summary\"]",
-      "mechanics": "Parses a JSON document and requires a summary key, but does not validate its origin or contents.",
-      "failureMode": "A stale report from a previous run can make an incorrect trial look successful.",
-      "misconception": "A syntactically valid document is not necessarily the right report.",
-      "answer": "I bind fresh reports to a particular run and validate their contents before scoring. I keep malformed, missing, and wrong-run reports separate from valid failures.",
-      "followUps": [
-        "How would you catch a report copied from the previous run?"
-      ]
+      "construct": "json.loads(report)",
+      "mechanics": "Decodes the host-written evidence, which still needs schema and run-identity checks.",
+      "failureMode": "Syntactically valid evidence from a different fixture gives the wrong trial credit.",
+      "misconception": "A valid JSON object is not a verdict.",
+      "answer": "I bind the verifier result to its approved fixture and keep a durable mapping to the attempt that produced it. Parsing does not establish provenance.",
+      "followUps": ["How would you catch a stale result from a previous attempt?"]
     }
   ],
   "reward": [
     {
-      "construct": "exit status and expected test count",
-      "mechanics": "Requires exit zero and positive trusted expected count matching both total and passed.",
-      "failureMode": "A partial or empty suite can look successful if you rely only on a return code.",
-      "misconception": "Matching counts do not establish that the intended tests ran.",
-      "answer": "I require process success plus trusted evidence that the complete suite passed. I compare test identities separately so the count is not the entire contract.",
-      "followUps": [
-        "How would a skipped test affect the score and diagnostics?"
-      ]
+      "construct": "fixture digest plus verifier outcome",
+      "mechanics": "Only score evidence for the expected fixture. The local host verifier independently compares SQLite rows.",
+      "failureMode": "Counts or candidate-provided success flags are not enough to prove output correctness.",
+      "misconception": "A verifier crash is not a zero reward.",
+      "answer": "I record errors separately and withhold their score. Published evidence binds the fixture and attempt to the trusted verifier's actual result.",
+      "followUps": ["Which coverage metric tells you how much did not get scored?"]
     }
   ],
   "estimate": [

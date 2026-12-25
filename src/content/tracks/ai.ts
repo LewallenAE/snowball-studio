@@ -1,5 +1,5 @@
 import { lesson as l, unit } from "../build";
-export default [
+const units = [
   unit(
     "Caisson Reproducible Container",
     [
@@ -82,14 +82,14 @@ export default [
       ),
       l(
         "sync",
-        "Frozen installation",
+        "Locked installation",
         "copy tool",
-        "RUN uv sync --frozen --project @0",
-        "Synchronize from the existing lock without rewriting it in working directory @0.",
+        "RUN uv sync --locked --no-editable --project @0",
+        "Install the complete project at @0 as a normal package and fail if the lock is missing or stale.",
         "/app|/worker|/runner",
-        "Frozen sync uses the supplied lock without checking freshness.",
-        "uv sync~Environment reconciliation~Installs the locked dependency set|--frozen~Lock preservation flag~Skips updates and freshness checks",
-        "A stale lock can omit new dependencies.",
+        "Create and commit the lock first; the image install must not silently rewrite it.",
+        "uv sync~Environment reconciliation~Installs the locked dependency set|--locked~Freshness guard~Fails if the lock needs an update|--no-editable~Installed package~Does not import mutable checkout files",
+        "A stale lock can omit new dependencies. Fail CI rather than deploying it.",
       ),
     ],
     "Builds resolve different dependencies from the same task. A locked package and filtered build context are supplied.",
@@ -319,12 +319,12 @@ export default [
         "async",
         "Offload blocking execution",
         "sem",
-        "async def @0(job):\n    async with @1:\n        return await asyncio.to_thread(@2, job)",
-        "Define coroutine @0 on job using @1 and offloading @2 to a thread.",
-        "rollout,gate,run|evaluate,slots,execute|trial,limit,verify",
-        "I enforce the execution timeout inside the blocking runner.",
-        "async with~Permit lifetime~Releases capacity on exit|to_thread~Thread offload~Keeps blocking calls off the event loop",
-        "Canceling the await does not terminate the underlying thread.",
+        "async def @0(job):\n    return await @1.run(lambda: @2(job))",
+        "Define coroutine @0 on job. Use the supplied FixtureCapacity object @1 to offload the zero-argument call to @2 on job.",
+        "rollout,capacity,run|evaluate,slots,execute|trial,limit,verify",
+        "The supplied FixtureCapacity holds the permit until the worker actually finishes, not just until the caller stops waiting.",
+        "capacity.run~Bounded fixture execution~Retains its permit until the shielded worker finishes|lambda~Deferred call~Avoids executing the blocking callback on the event loop",
+        "Canceling a bare to_thread await inside an async-with semaphore can free a permit while the thread still runs.",
       ),
       l(
         "gather",
@@ -339,25 +339,25 @@ export default [
       ),
       l(
         "report",
-        "Parse trusted test report",
+        "Parse host verifier evidence",
         "gather",
-        '@0 = json.loads(@1)["summary"]',
-        "Extract summary from trusted pytest JSON text @1 into @0.",
-        "summary,report|counts,payload|stats,raw",
-        "I bind a fresh trusted report to each run.",
-        "json.loads~JSON decoder~Rejects malformed documents|summary~Report object~Carries aggregate test counts",
+        '@0 = json.loads(@1)',
+        "Decode the trusted host-written JSON text @1 into @0; the next lesson checks the fixture identity before assigning any score.",
+        "result,report|report,payload|evidence,raw",
+        "Parsing gives me data, not proof that it came from this fixture.",
+        "json.loads~JSON decoder~Creates an object from the report text|result~Verifier evidence~Must still be bound to the expected fixture",
         "Reusing an old report can score the wrong trial.",
       ),
       l(
         "reward",
         "Binary verifier reward",
         "report",
-        '@0 = int(@1.returncode == 0 and @2["total"] == @2.get("passed", 0) == @3 > 0)',
-        "Award integer @0 for zero exit of @1 and total and passed counts of @2 matching positive trusted @3.",
-        "reward,result,summary,expected|score,proc,counts,required|credit,trial,stats,target",
-        "I validate test identities separately before accepting count evidence.",
-        "returncode~Process status~Rejects a failing test command|expected~Trusted suite size~Rejects empty or skipped suites",
-        "Equal counts alone cannot detect substituted tests.",
+        '@0 = None if @1["outcome"] == "verifier_error" or @1.get("fixture_sha256") != @2 else int(@1["outcome"] == "pass")',
+        "The supplied @1 is the host verifier evidence, and @2 is the expected fixture digest. Store None in @0 for a verifier error or digest mismatch, otherwise return 1 for pass and 0 for model failure.",
+        "reward,result,expected_digest|score,report,fixture_digest|credit,evidence,wanted_digest",
+        "I compare committed rows in the verifier and preserve unscored infrastructure failures instead of treating them as model misses.",
+        "outcome~Host verifier decision~Distinguishes pass from model and verifier failure|fixture_sha256~Fixture identity~Rejects a result bound to different data|None~Unscored outcome~Does not silently become zero",
+        "Valid-looking counts alone can acknowledge the wrong test or task.",
       ),
       l(
         "estimate",
@@ -524,9 +524,9 @@ export default [
         "pairSchema",
         "Preference schema",
         "sft rubric",
-        "class @0(BaseModel):\n    chosen: str = Field(min_length=1)\n    rejected: str = Field(min_length=1)\n    @1: float = Field(ge=0, allow_inf_nan=False)",
-        "Define @0 with nonempty chosen and rejected text plus finite nonnegative @1.",
-        "Pair,margin|Choice,gap|Preference,delta",
+        "class @0(BaseModel):\n    chosen: str = Field(min_length=1)\n    rejected: str = Field(min_length=1)\n    margin: float = Field(ge=0, allow_inf_nan=False)",
+        "Define @0 with nonempty chosen and rejected text plus a finite nonnegative margin field shared with the filter.",
+        "Pair|Choice|Preference",
         "A pair shares a prompt and has a fixed winner orientation.",
         "chosen~Preferred response~Defines positive orientation|allow_inf_nan=False~Finite constraint~Rejects infinite margins",
         "Reversed pair labels teach the wrong preference.",
@@ -659,3 +659,41 @@ export default [
     "Normalize within rollout groups, clip the policy surrogate and compare minimum, product and last-step verification.",
   ),
 ];
+
+const productionBosses = [
+  {
+    incident: "A teammate checks out Caisson for the first time. Prove the locked project installs and runs without relying on files from your machine.",
+    criteria: ["Show a successful locked, non-editable install and run the installed preflight from outside the source tree.", "Identify the build context and explain why the lock is checked and local files are excluded."],
+    criterionLessons: [["layout", "sync"], ["copy", "sync"]],
+  },
+  {
+    incident: "A wrong importer claims success. Prove the verdict comes from the committed SQLite rows and that verifier errors stay separate.",
+    criteria: ["Show preflight passing with one Oracle action per fixture and no-op and wrong recipes rejected.", "Show the fixture-identity or verifier-error tests and explain why that outcome has no numeric reward."],
+    criterionLessons: [["oracle", "nop"], ["model", "bounded"]],
+  },
+  {
+    incident: "A caller cancels while its fixture still runs. Show why another caller cannot take that slot early.",
+    criteria: ["Show the cancellation regression passing and explain when the worker actually releases the permit.", "Identify this as a trusted-fixture run and explain why a Docker timeout or flag alone is not a hostile-code security boundary."],
+    criterionLessons: [["run", "timeout", "finally"], ["network", "readonly", "uid"]],
+  },
+  {
+    incident: "A worker dies after staging its result but before commit. Recover the same job without publishing a duplicate.",
+    criteria: ["Run the queue recovery demo against a fresh SQLite file and show that the crash published no result and the replacement attempt published exactly one.", "Show the queue tests for stale-worker fencing and unscored infrastructure outcomes."],
+    criterionLessons: [["gather", "jsonl"], ["report", "reward"]],
+  },
+  {
+    incident: "A synthetic judge always picks the first response. Catch that bias without turning judge abstentions into incorrect model answers.",
+    criteria: ["Show the position-biased judge abstaining on every swapped pair and report coverage separately from accuracy.", "Show that the judge cannot override a failed trusted verifier and verifier errors remain unscored."],
+    criterionLessons: [["swap", "agreement"], ["rubric", "hack"]],
+  },
+  {
+    incident: "A teammate claims that reward training improved the model. Require a checkpoint, verified resume, and a matched held-out comparison.",
+    criteria: ["Show the CPU policy weights actually changed and the interrupted/resumed run matches uninterrupted training with the same config.", "Compare initial, supervised, and reward-trained policies on the same held-out fixture IDs. Report paired coverage and regressions even if the average ties. Distinguish this categorical policy from full GRPO or LLM training."],
+    criterionLessons: [["sft", "ratio", "grpo"], ["filter", "sequence", "clip"]],
+  },
+];
+
+export default units.map((unit, index) => ({
+  ...unit,
+  boss: productionBosses[index]!,
+}));
