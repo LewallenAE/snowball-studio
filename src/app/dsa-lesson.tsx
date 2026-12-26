@@ -39,8 +39,8 @@ function literal(v:unknown) {
 }
 
 type Language = "python" | "javascript";
-function Editor({id,lang,select}:{id:string;lang:Language;select:(value:string)=>void}) {
-  const lesson = concepts[id];
+export function Editor({id,lang,select,challenge,review,busy}:{challenge?:[unknown,unknown][];review?:(source:string)=>void;busy?:boolean;id:string;lang:Language;select:(value:string)=>void}) {
+  const lesson = challenge ? {cases:challenge,python:"def solve(x):\n    pass",javascript:"function solve(x) {\n  \n}"} : concepts[id];
   const [draft,save,ready] = useTabDraft("dsa-editor",id,lang);
   const source = draft ? draft.slice(1) : lesson[lang];
   const [result,show] = useState<PythonResult>();
@@ -63,7 +63,7 @@ function Editor({id,lang,select}:{id:string;lang:Language;select:(value:string)=
   return <section className={"dsbox"+(expanded?" dsfull":"")} onKeyDown={e=>{if(e.key==="Escape") expand(false)}}>
     <div className="dsbar">
       <b>solve.{lang==="python"?"py":"js"}</b>
-      <select aria-label="Implementation language" value={lang} onChange={e=>select(e.target.value)}>
+      <select disabled={busy} aria-label="Implementation language" value={lang} onChange={e=>select(e.target.value)}>
         <option value="python">Python</option><option value="javascript">JavaScript</option>
       </select>
       <button onClick={()=>expand(!expanded)}>{expanded?"Exit full screen":"Full screen"}</button>
@@ -71,10 +71,11 @@ function Editor({id,lang,select}:{id:string;lang:Language;select:(value:string)=
     <div className="dsedit">
       <pre aria-hidden="true" ref={numbers}>{source.split("\n").map((_,i)=>i+1).join("\n")}</pre>
       <textarea spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" aria-label="Solution editor"
-        readOnly={!ready||!!status} value={source} maxLength={16000}
+        readOnly={!ready||!!status||busy} value={source} maxLength={16000}
         style={{height:expanded?"58vh":Math.min(520,Math.max(205,source.split("\n").length*26+52))}}
         onScroll={e=>{if(numbers.current) numbers.current.scrollTop=e.currentTarget.scrollTop}}
         onChange={e=>change(e.target.value)} onKeyDown={e=>{
+          if(busy) return;
           if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&ready&&!status){e.preventDefault();run()}
           if(e.key==="Tab"&&!e.shiftKey&&ready&&!status){
             e.preventDefault();
@@ -85,11 +86,13 @@ function Editor({id,lang,select}:{id:string;lang:Language;select:(value:string)=
         }}/>
     </div>
     <div className="dsbar">
-      <button disabled={!ready||!!status} onClick={()=>change(lang==="python"?"def solve(x):\n    pass":"function solve(x) {\n  \n}")}>Practice</button>
-      <button disabled={!ready||!!status} onClick={()=>change(lesson[lang])}>Restore example</button>
+      {!challenge && <button disabled={!ready||!!status} onClick={()=>change(lang==="python"?"def solve(x):\n    pass":"function solve(x) {\n  \n}")}>Practice</button>}
+      <button disabled={!ready||!!status||busy} onClick={()=>change(lesson[lang])}>{challenge?"Reset code":"Restore example"}</button>
       {status ? <button onClick={()=>{cancel.current();set("")}}>Stop</button> :
-        <button className="solid" disabled={!ready} onClick={run}>▶ Run tests</button>}
+        <button className="solid" disabled={!ready||busy} onClick={run}>▶ Run tests</button>}
     </div>
+    {review && result && !result.error && result.cases.length===lesson.cases.length && result.cases.every(t=>t.passed) &&
+      <div className="dsbar"><button className="solid" disabled={busy} onClick={()=>{expand(false);review(source)}}>Submit for review →</button></div>}
     <div role="status">{status}{result && <div className="dsresults">
       {result.error || <b>{result.cases.filter(t=>t.passed).length} / {lesson.cases.length} passed</b>}
       {result.cases.map((t,i)=><div key={i} className={t.passed?"pass":"miss"}>{t.passed?"✓":"×"} {t.test} → {t.error || t.actual}{!t.passed && " · expected "+t.expected}</div>)}
@@ -120,6 +123,6 @@ export function DsaLesson({id,next,advance}:{id:string;next?:string;advance:()=>
     <Editor key={language} id={id} lang={language==="javascript"?"javascript":"python"} select={select}/>
     {parens && <p>Practice · <a href="https://leetcode.com/problems/decode-string/">Decode String</a> · <a href="https://leetcode.com/problems/longest-valid-parentheses/">Longest Valid Parentheses</a></p>}
     <div className="dsbar"><button aria-pressed={!!read} onClick={()=>mark(read?"":"1")}>{read?"✓ Read":"Mark as read"}</button>
-      {next && <button onClick={advance}>Next · {concepts[next].title} →</button>}</div>
+      <button onClick={advance}>Next · {next ? concepts[next].title : "Unit Boss"} →</button></div>
   </article>;
 }

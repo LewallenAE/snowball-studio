@@ -1,3 +1,5 @@
+import { generateDsa, reviewDsa } from "../../../lib/dsa-boss";
+import { concepts } from "../../dsa-data";
 import { redactBossOutput } from "../../../lib/boss-evidence";
 import type { Call } from "../../../lib/cost";
 import { resolveFollowUp } from "../../../lib/follow-ups";
@@ -73,6 +75,8 @@ export async function POST(req: Request) {
       "explain",
       "follow_up",
       "boss",
+      "dsa_generate",
+      "dsa_review",
     ].includes(body?.action)
   )
     return reply({ error: "Invalid request." }, 400);
@@ -101,6 +105,23 @@ export async function POST(req: Request) {
   const calls: Call[] = [];
   const cid = chunk.id;
   try {
+    if(action==="dsa_generate" || action==="dsa_review") {
+      const dsa=tracks.find(t=>t.id===4);
+      if(!dsa?.units.includes(unit) || body.sprint || unit.chunks.at(-1)?.id!==cid)
+        return reply({error:"Select a DSA unit."},400);
+      if(action==="dsa_generate") {
+        const titles=unit.chunks.map(c=>concepts[c.id].title);
+        const challenge=await generateDsa(subject,unit.title,titles,body.difficulty,model,calls);
+        return reply({challenge,calls});
+      }
+      if(!valid(code,16000)||!["python","javascript"].includes(body.language) ||
+          !body.challenge || JSON.stringify(body.challenge).length>35000)
+        return reply({error:"Invalid solution."},400);
+      const report=await reviewDsa(subject,unit.title,body.challenge,body.language,code,model,calls);
+      await withStudent(subject,db=>recordBoss(db,subject,cid,unit.title,code,
+        JSON.stringify({language:body.language,task:body.challenge.problem,examples:body.challenge.cases}),report));
+      return reply({report,calls});
+    }
     // Optional interview practice is independent of persisted progress and boss reviews.
     if (action === "follow_up") {
       const prompt = resolveFollowUp(chunk, unit, body.selector);

@@ -817,3 +817,13 @@ details[open] > summary > .course-chevron, .course-toggle[aria-expanded=true] .c
 .walk code {display:block;background:#203b45;font:bold 19px/30px monospace;min-width:32px;text-align:center;border-radius:4px}
 .pile code {width:100%}
 .walk strong {flex:1;text-align:center}
+
+.pathlesson progress{width:100%;accent-color:var(--mint);height:12px}
+.pathstep{padding:20px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.pathstep label{display:flex;gap:12px;align-items:baseline;cursor:pointer;color:#fff}
+.pathstep input[type=checkbox]{width:19px;height:19px;flex:none;accent-color:var(--mint)}
+.pathstep p{margin:6px 0 6px 31px}
+.pathstep code,.pathstep a{margin-left:31px;font-size:16px}
+.pathlesson textarea{display:block;width:100%;min-height:110px;margin:8px 0;font:inherit;background:#08111a;color:white;border:1px solid #566e86;border-radius:8px;padding:12px}
+.pathlesson small{color:#bdd1e3}
+.course-sidebar .track-children .track-children .track-children .course-select{grid-template-columns:minmax(0,1fr) auto;overflow-wrap:anywhere}
