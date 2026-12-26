@@ -4,146 +4,185 @@
     "title": "Task Spec & Explicit Contracts",
     "moves": [
       {
-        "title": "Declare an expected count",
-        "explain": "A task describes observable success. Inside a Pydantic model, a field declared without a default must be supplied. A default count can quietly let the task's author omit the target.",
-        "demo": "from pydantic import BaseModel, ConfigDict\n\nclass Task(BaseModel):\n    model_config = ConfigDict(strict=True)  # Do not coerce a string count.\n    expected_rows: int  # An integer is required; no default is supplied.\n\nassert Task(expected_rows=2).expected_rows == 2",
+        "title": "Build a valid task from input",
+        "explain": "A task contract is the boundary where raw input becomes a valid task. The constructor rejects blank IDs and nonpositive counts after the function trims the ID. Without that boundary, bad inputs surface later as misleading run failures.",
+        "demo": "from pydantic import BaseModel, ConfigDict, Field\n\nclass Task(BaseModel):\n    model_config = ConfigDict(strict=True)\n    task_id: str = Field(min_length=1)\n    expected_rows: int = Field(gt=0)\n\ndef build_task(task_id: str, expected_rows: int) -> Task:\n    clean_id = task_id.strip()\n    return Task(task_id=clean_id, expected_rows=expected_rows)\n\nassert build_task(\" ledger \", 2).task_id == \"ledger\"",
         "language": "python",
         "imitate": {
-          "prompt": "A returns import needs an exact accepted-ID count. Type only the declaration for expected_accepted_ids.",
+          "prompt": "Implement build_returns_task(task_id, expected_rows). Trim whitespace from both ends of task_id. Return Task using the request's count, not a constant. The model shown above is already supplied. Write the whole function, not the model.",
           "answers": [
-            "expected_accepted_ids: int",
-            "expected_accepted_ids:int"
+            "def build_returns_task(task_id: str, expected_rows: int) -> Task:\n    clean_id = task_id.strip()\n    return Task(task_id=clean_id, expected_rows=expected_rows)",
+            "def build_returns_task(task_id: str, expected_rows: int) -> Task:\n    return Task(task_id=task_id.strip(), expected_rows=expected_rows)",
+            "def build_returns_task(task_id, expected_rows):\n    clean_id = task_id.strip()\n    return Task(task_id=clean_id, expected_rows=expected_rows)",
+            "def build_returns_task(task_id, expected_rows):\n    return Task(task_id=task_id.strip(), expected_rows=expected_rows)"
           ],
-          "feedback": "Declare the named field as a required integer. Do not assign a value."
+          "feedback": "Emit a complete function. Check how the task ID is normalized and whether the given row count reaches the Task constructor.",
+          "kind": "python-function"
         },
         "practice": [
           {
-            "prompt": "A shipment import needs an exact package count. Type only the declaration for expected_packages.",
+            "prompt": "Implement build_shipment_task(task_id, expected_rows). Trim the ID and normalize it to lowercase. Return Task using the request's count, not a constant. The model shown above is already supplied. Write the whole function, not the model.",
             "answers": [
-              "expected_packages: int",
-              "expected_packages:int"
+              "def build_shipment_task(task_id: str, expected_rows: int) -> Task:\n    clean_id = task_id.strip().lower()\n    return Task(task_id=clean_id, expected_rows=expected_rows)",
+              "def build_shipment_task(task_id: str, expected_rows: int) -> Task:\n    return Task(task_id=task_id.strip().lower(), expected_rows=expected_rows)",
+              "def build_shipment_task(task_id, expected_rows):\n    clean_id = task_id.strip().lower()\n    return Task(task_id=clean_id, expected_rows=expected_rows)",
+              "def build_shipment_task(task_id, expected_rows):\n    return Task(task_id=task_id.strip().lower(), expected_rows=expected_rows)"
             ],
-            "feedback": "Declare the named field as a required integer. Do not assign a value."
+            "feedback": "Emit a complete function. Check how the task ID is normalized and whether the given row count reaches the Task constructor.",
+            "kind": "python-function"
           },
           {
-            "prompt": "A reconciliation import needs an exact matched-row count. Type only the declaration for expected_matches.",
+            "prompt": "Implement build_reconcile_task(task_id, expected_rows). Trim the ID, then remove an optional leading \"job:\". A resulting blank ID must be rejected by Task. Return Task using the request's count, not a constant. The model shown above is already supplied. Write the whole function, not the model.",
             "answers": [
-              "expected_matches: int",
-              "expected_matches:int"
+              "def build_reconcile_task(task_id: str, expected_rows: int) -> Task:\n    clean_id = task_id.strip().removeprefix(\"job:\")\n    return Task(task_id=clean_id, expected_rows=expected_rows)",
+              "def build_reconcile_task(task_id: str, expected_rows: int) -> Task:\n    return Task(task_id=task_id.strip().removeprefix(\"job:\"), expected_rows=expected_rows)",
+              "def build_reconcile_task(task_id, expected_rows):\n    clean_id = task_id.strip().removeprefix(\"job:\")\n    return Task(task_id=clean_id, expected_rows=expected_rows)",
+              "def build_reconcile_task(task_id, expected_rows):\n    return Task(task_id=task_id.strip().removeprefix(\"job:\"), expected_rows=expected_rows)"
             ],
-            "feedback": "Declare the named field as a required integer. Do not assign a value."
+            "feedback": "Emit a complete function. Check how the task ID is normalized and whether the given row count reaches the Task constructor.",
+            "kind": "python-function"
           }
         ]
       },
       {
-        "title": "Record what the command reported",
-        "explain": "An observation records facts reported by a process, not whether the import worked. A real exit code of 0 is a process result; it is not a verifier verdict.",
-        "demo": "from pydantic import BaseModel, ConfigDict\n\nclass Observation(BaseModel):\n    model_config = ConfigDict(strict=True)  # Preserve the types of observed facts.\n    exit_code: int  # Process status.\n    stdout: str  # The text the process emitted.\n\nobservation = Observation(exit_code=0, stdout=\"imported two rows\")\nassert observation.exit_code == 0",
+        "title": "Capture a process observation",
+        "explain": "A process can finish with exit code 0 or return no exit status at all. They are different observations. Preserve what the process reported without turning it into a verdict.",
+        "demo": "from pydantic import BaseModel\nfrom typing import Literal\n\nclass Observation(BaseModel):\n    kind: Literal[\"finished\", \"no_exit\"]\n    exit_code: int | None\n    stdout: str\n\ndef capture_observation(exit_code: int | None, stdout: str) -> Observation:\n    if exit_code is None:\n        return Observation(kind=\"no_exit\", exit_code=None, stdout=stdout)\n    return Observation(kind=\"finished\", exit_code=exit_code, stdout=stdout)\n\nassert capture_observation(None, \"partial\").kind == \"no_exit\"\nassert capture_observation(0, \"done\").exit_code == 0",
         "language": "python",
         "imitate": {
-          "prompt": "The process returned code 2 and printed invalid row. Construct the Observation in one line.",
+          "prompt": "Implement capture_import(exit_code, stdout). Return kind no_exit with no exit code when it is None; otherwise return finished and preserve the exact exit code (including 0). Keep raw stdout in both branches. Use the supplied Observation model. Write the whole function.",
           "answers": [
-            "Observation(exit_code=2, stdout=\"invalid row\")",
-            "Observation(exit_code=2, stdout='invalid row')",
-            "Observation(stdout=\"invalid row\", exit_code=2)",
-            "Observation(stdout='invalid row', exit_code=2)"
+            "def capture_import(exit_code: int | None, stdout: str) -> Observation:\n    if exit_code is None:\n        return Observation(kind=\"no_exit\", exit_code=None, stdout=stdout)\n    return Observation(kind=\"finished\", exit_code=exit_code, stdout=stdout)",
+            "def capture_import(exit_code: int | None, stdout: str) -> Observation:\n    kind = \"no_exit\" if exit_code is None else \"finished\"\n    return Observation(kind=kind, exit_code=exit_code, stdout=stdout)",
+            "def capture_import(exit_code, stdout):\n    if exit_code is None:\n        return Observation(kind=\"no_exit\", exit_code=None, stdout=stdout)\n    return Observation(kind=\"finished\", exit_code=exit_code, stdout=stdout)",
+            "def capture_import(exit_code, stdout):\n    kind = \"no_exit\" if exit_code is None else \"finished\"\n    return Observation(kind=kind, exit_code=exit_code, stdout=stdout)"
           ],
-          "feedback": "Record the provided code and text. Do not add a verdict."
+          "feedback": "Check the missing-status branch separately from the branch for a real process exit. The integer 0 is an actual exit code.",
+          "kind": "python-function"
         },
         "practice": [
           {
-            "prompt": "The process returned code 0 and printed wrote ledger. Construct the Observation in one line.",
+            "prompt": "Implement capture_preview(exit_code, stdout). Return kind no_exit with no exit code when it is None; otherwise return finished and preserve the exact exit code (including 0). Retain at most the first 80 characters of stdout. Use the supplied Observation model. Write the whole function.",
             "answers": [
-              "Observation(exit_code=0, stdout=\"wrote ledger\")",
-              "Observation(exit_code=0, stdout='wrote ledger')",
-              "Observation(stdout=\"wrote ledger\", exit_code=0)",
-              "Observation(stdout='wrote ledger', exit_code=0)"
+              "def capture_preview(exit_code: int | None, stdout: str) -> Observation:\n    if exit_code is None:\n        return Observation(kind=\"no_exit\", exit_code=None, stdout=stdout[:80])\n    return Observation(kind=\"finished\", exit_code=exit_code, stdout=stdout[:80])",
+              "def capture_preview(exit_code: int | None, stdout: str) -> Observation:\n    kind = \"no_exit\" if exit_code is None else \"finished\"\n    return Observation(kind=kind, exit_code=exit_code, stdout=stdout[:80])",
+              "def capture_preview(exit_code, stdout):\n    if exit_code is None:\n        return Observation(kind=\"no_exit\", exit_code=None, stdout=stdout[:80])\n    return Observation(kind=\"finished\", exit_code=exit_code, stdout=stdout[:80])",
+              "def capture_preview(exit_code, stdout):\n    kind = \"no_exit\" if exit_code is None else \"finished\"\n    return Observation(kind=kind, exit_code=exit_code, stdout=stdout[:80])"
             ],
-            "feedback": "Keep the process code and stdout as separate fields."
+            "feedback": "Check the missing-status branch separately from the branch for a real process exit. The integer 0 is an actual exit code.",
+            "kind": "python-function"
           },
           {
-            "prompt": "Observation(exit_code=0, stdout='wrote ledger') is available, but nobody inspected the output database. Does the observation by itself prove success? Answer yes or no.",
+            "prompt": "Implement capture_summary(exit_code, stdout). Return kind no_exit with no exit code when it is None; otherwise return finished and preserve the exact exit code (including 0). Trim stdout at both ends in both branches. Use the supplied Observation model. Write the whole function.",
             "answers": [
-              "no"
+              "def capture_summary(exit_code: int | None, stdout: str) -> Observation:\n    if exit_code is None:\n        return Observation(kind=\"no_exit\", exit_code=None, stdout=stdout.strip())\n    return Observation(kind=\"finished\", exit_code=exit_code, stdout=stdout.strip())",
+              "def capture_summary(exit_code: int | None, stdout: str) -> Observation:\n    kind = \"no_exit\" if exit_code is None else \"finished\"\n    return Observation(kind=kind, exit_code=exit_code, stdout=stdout.strip())",
+              "def capture_summary(exit_code, stdout):\n    if exit_code is None:\n        return Observation(kind=\"no_exit\", exit_code=None, stdout=stdout.strip())\n    return Observation(kind=\"finished\", exit_code=exit_code, stdout=stdout.strip())",
+              "def capture_summary(exit_code, stdout):\n    kind = \"no_exit\" if exit_code is None else \"finished\"\n    return Observation(kind=kind, exit_code=exit_code, stdout=stdout.strip())"
             ],
-            "feedback": "Distinguish what the command said from what was independently established."
+            "feedback": "Check the missing-status branch separately from the branch for a real process exit. The integer 0 is an actual exit code.",
+            "kind": "python-function"
           }
         ]
       },
       {
-        "title": "Specify an action without granting authority",
-        "explain": "An action is the allowed request shape. Literal limits the operation to one declared string, and extra='forbid' rejects unexpected fields. This record does not execute anything.",
-        "demo": "from typing import Literal\nfrom pydantic import BaseModel, ConfigDict\n\nclass Action(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")  # Unknown keys are rejected.\n    kind: Literal[\"run_import\"]  # Accept precisely the named operation.\n\nassert Action(kind=\"run_import\").kind == \"run_import\"",
+        "title": "Turn input into an allowed action",
+        "explain": "Normalize the request, reject blank input, then let Action reject any operation outside its declared choices. This produces a request object, not permission to run it.",
+        "demo": "from pydantic import BaseModel, ConfigDict\nfrom typing import Literal\n\nclass Action(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    kind: Literal[\"run_import\", \"inspect_ledger\"]\n\ndef parse_action(name: str) -> Action:\n    clean = name.strip()\n    if not clean:\n        raise ValueError(\"action name required\")\n    return Action(kind=clean)\n\nassert parse_action(\" inspect_ledger \").kind == \"inspect_ledger\"",
         "language": "python",
         "imitate": {
-          "prompt": "For the reconciliation tool, declare the kind field to accept only reconcile. Type just the annotated field.",
+          "prompt": "Implement parse_import_action(name). Trim the operation name. If the name is blank after trimming, raise ValueError(\"action name required\"). Construct the supplied Action so it can reject an unsupported operation. Do not execute anything. Write the whole function.",
           "answers": [
-            "kind: Literal[\"reconcile\"]",
-            "kind: Literal['reconcile']"
+            "def parse_import_action(name: str) -> Action:\n    if not name.strip():\n        raise ValueError(\"action name required\")\n    clean = name.strip()\n    return Action(kind=clean)",
+            "def parse_import_action(name: str) -> Action:\n    clean = name.strip()\n    if not clean:\n        raise ValueError(\"action name required\")\n    return Action(kind=clean)",
+            "def parse_import_action(name: str) -> Action:\n    if not name.strip():\n        raise ValueError(\"action name required\")\n    return Action(kind=name.strip())",
+            "def parse_import_action(name):\n    if not name.strip():\n        raise ValueError(\"action name required\")\n    clean = name.strip()\n    return Action(kind=clean)",
+            "def parse_import_action(name):\n    clean = name.strip()\n    if not clean:\n        raise ValueError(\"action name required\")\n    return Action(kind=clean)",
+            "def parse_import_action(name):\n    if not name.strip():\n        raise ValueError(\"action name required\")\n    return Action(kind=name.strip())"
           ],
-          "feedback": "Narrow kind to exactly the named operation, not the entire str type."
+          "feedback": "Check the blank-input branch and pass the normalized name to Action. A bare string is not an Action.",
+          "kind": "python-function"
         },
         "practice": [
           {
-            "prompt": "For an import-status tool, declare kind to accept only read_status.",
+            "prompt": "Implement parse_console_action(name). Trim the operation name, then lowercase it. If the name is blank after trimming, raise ValueError(\"action name required\"). Construct the supplied Action so it can reject an unsupported operation. Do not execute anything. Write the whole function.",
             "answers": [
-              "kind: Literal[\"read_status\"]",
-              "kind: Literal['read_status']"
+              "def parse_console_action(name: str) -> Action:\n    if not name.strip():\n        raise ValueError(\"action name required\")\n    clean = name.strip().lower()\n    return Action(kind=clean)",
+              "def parse_console_action(name: str) -> Action:\n    clean = name.strip().lower()\n    if not clean:\n        raise ValueError(\"action name required\")\n    return Action(kind=clean)",
+              "def parse_console_action(name: str) -> Action:\n    if not name.strip():\n        raise ValueError(\"action name required\")\n    return Action(kind=name.strip().lower())",
+              "def parse_console_action(name):\n    if not name.strip():\n        raise ValueError(\"action name required\")\n    clean = name.strip().lower()\n    return Action(kind=clean)",
+              "def parse_console_action(name):\n    clean = name.strip().lower()\n    if not clean:\n        raise ValueError(\"action name required\")\n    return Action(kind=clean)",
+              "def parse_console_action(name):\n    if not name.strip():\n        raise ValueError(\"action name required\")\n    return Action(kind=name.strip().lower())"
             ],
-            "feedback": "Declare a type annotation with one allowed operation."
+            "feedback": "Check the blank-input branch and pass the normalized name to Action. A bare string is not an Action.",
+            "kind": "python-function"
           },
           {
-            "prompt": "For a preview-only tool, declare kind to accept only preview_import.",
+            "prompt": "Implement parse_cli_action(name). Trim the operation name and replace each \"-\" with \"_\". If the name is blank after trimming, raise ValueError(\"action name required\"). Construct the supplied Action so it can reject an unsupported operation. Do not execute anything. Write the whole function.",
             "answers": [
-              "kind: Literal[\"preview_import\"]",
-              "kind: Literal['preview_import']"
+              "def parse_cli_action(name: str) -> Action:\n    if not name.strip():\n        raise ValueError(\"action name required\")\n    clean = name.strip().replace(\"-\", \"_\")\n    return Action(kind=clean)",
+              "def parse_cli_action(name: str) -> Action:\n    clean = name.strip().replace(\"-\", \"_\")\n    if not clean:\n        raise ValueError(\"action name required\")\n    return Action(kind=clean)",
+              "def parse_cli_action(name: str) -> Action:\n    if not name.strip():\n        raise ValueError(\"action name required\")\n    return Action(kind=name.strip().replace(\"-\", \"_\"))",
+              "def parse_cli_action(name):\n    if not name.strip():\n        raise ValueError(\"action name required\")\n    clean = name.strip().replace(\"-\", \"_\")\n    return Action(kind=clean)",
+              "def parse_cli_action(name):\n    clean = name.strip().replace(\"-\", \"_\")\n    if not clean:\n        raise ValueError(\"action name required\")\n    return Action(kind=clean)",
+              "def parse_cli_action(name):\n    if not name.strip():\n        raise ValueError(\"action name required\")\n    return Action(kind=name.strip().replace(\"-\", \"_\"))"
             ],
-            "feedback": "Do not make a broad text field or an assignment."
+            "feedback": "Check the blank-input branch and pass the normalized name to Action. A bare string is not an Action.",
+            "kind": "python-function"
           }
         ]
       },
       {
-        "title": "Bind the verdict to its reward",
-        "explain": "The verifier result distinguishes a valid pass, a measured mismatch and missing evidence. PASS maps to 1, FAIL to 0, UNSCORED to None. A contradictory verdict and reward can quietly corrupt later decisions even when both fields have valid types.",
-        "demo": "from typing import Literal\nfrom pydantic import BaseModel, ConfigDict, model_validator\n\nclass VerifierResult(BaseModel):\n    model_config = ConfigDict(strict=True)  # Reject coercion such as 0 from \"0\".\n    verdict: Literal[\"PASS\", \"FAIL\", \"UNSCORED\"]\n    reward: int | None\n\n    @model_validator(mode=\"after\")\n    def check_reward(self) -> \"VerifierResult\":\n        expected = {\"PASS\": 1, \"FAIL\": 0, \"UNSCORED\": None}[self.verdict]\n        if self.reward != expected:\n            raise ValueError(\"reward disagrees with verdict\")\n        return self\nassert VerifierResult(verdict=\"UNSCORED\", reward=None).reward is None",
+        "title": "Classify verified evidence",
+        "explain": "The verifier maps trusted evidence to a verdict. Missing evidence is not a mismatch. Check None before comparing numbers; a measured zero is still evidence.",
+        "demo": "from pydantic import BaseModel, ConfigDict\nfrom typing import Literal\n\nclass VerifierResult(BaseModel):\n    model_config = ConfigDict(strict=True)\n    verdict: Literal[\"PASS\", \"FAIL\", \"UNSCORED\"]\n    reward: Literal[0, 1] | None\n\ndef grade_count(expected: int, observed: int | None) -> VerifierResult:\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if observed == expected:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    return VerifierResult(verdict=\"FAIL\", reward=0)\n\nassert grade_count(2, None).reward is None\nassert grade_count(2, 2).verdict == \"PASS\"\nassert grade_count(2, 0).verdict == \"FAIL\"",
         "language": "python",
         "imitate": {
-          "prompt": "The verifier got trustworthy rows but was missing one required row. Return just the verdict and Python reward separated by a comma.",
+          "prompt": "Implement grade_returns(expected, observed). The observed count must equal the expected count. Return one supplied VerifierResult: missing evidence is UNSCORED/None, a match is PASS/1, and a mismatch is FAIL/0. Write the whole function.",
           "answers": [
-            "FAIL, 0",
-            "FAIL,0"
+            "def grade_returns(expected: int, observed: int | None) -> VerifierResult:\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if observed == expected:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    return VerifierResult(verdict=\"FAIL\", reward=0)",
+            "def grade_returns(expected: int, observed: int | None) -> VerifierResult:\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if observed == expected:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    else:\n        return VerifierResult(verdict=\"FAIL\", reward=0)",
+            "def grade_returns(expected, observed):\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if observed == expected:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    return VerifierResult(verdict=\"FAIL\", reward=0)",
+            "def grade_returns(expected, observed):\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if observed == expected:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    else:\n        return VerifierResult(verdict=\"FAIL\", reward=0)"
           ],
-          "feedback": "Decide whether it has valid evidence of a mismatch, or lacks evidence entirely."
+          "feedback": "Check that missing evidence has its own branch before you compare values. Return a VerifierResult on all three paths.",
+          "kind": "python-function"
         },
         "practice": [
           {
-            "prompt": "The verifier could not collect the result database. Return the verdict and Python reward separated by a comma.",
+            "prompt": "Implement grade_nonempty(observed). A verified count strictly above zero is a match. Return one supplied VerifierResult: missing evidence is UNSCORED/None, a match is PASS/1, and a mismatch is FAIL/0. Write the whole function.",
             "answers": [
-              "UNSCORED, None",
-              "UNSCORED,None"
+              "def grade_nonempty(observed: int | None) -> VerifierResult:\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if observed > 0:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    return VerifierResult(verdict=\"FAIL\", reward=0)",
+              "def grade_nonempty(observed: int | None) -> VerifierResult:\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if observed > 0:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    else:\n        return VerifierResult(verdict=\"FAIL\", reward=0)",
+              "def grade_nonempty(observed):\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if observed > 0:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    return VerifierResult(verdict=\"FAIL\", reward=0)",
+              "def grade_nonempty(observed):\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if observed > 0:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    else:\n        return VerifierResult(verdict=\"FAIL\", reward=0)"
             ],
-            "feedback": "Do not give a numeric reward when the result cannot be measured."
+            "feedback": "Check that missing evidence has its own branch before you compare values. Return a VerifierResult on all three paths.",
+            "kind": "python-function"
           },
           {
-            "prompt": "The verifier inspected the artifact and every required row matched. Return the verdict and Python reward separated by a comma.",
+            "prompt": "Implement grade_bounded_count(expected, observed). A match is a verified count in the interval from zero to expected, inclusive. Return one supplied VerifierResult: missing evidence is UNSCORED/None, a match is PASS/1, and a mismatch is FAIL/0. Write the whole function.",
             "answers": [
-              "PASS, 1",
-              "PASS,1"
+              "def grade_bounded_count(expected: int, observed: int | None) -> VerifierResult:\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if 0 <= observed <= expected:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    return VerifierResult(verdict=\"FAIL\", reward=0)",
+              "def grade_bounded_count(expected: int, observed: int | None) -> VerifierResult:\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if 0 <= observed <= expected:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    else:\n        return VerifierResult(verdict=\"FAIL\", reward=0)",
+              "def grade_bounded_count(expected, observed):\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if 0 <= observed <= expected:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    return VerifierResult(verdict=\"FAIL\", reward=0)",
+              "def grade_bounded_count(expected, observed):\n    if observed is None:\n        return VerifierResult(verdict=\"UNSCORED\", reward=None)\n    if 0 <= observed <= expected:\n        return VerifierResult(verdict=\"PASS\", reward=1)\n    else:\n        return VerifierResult(verdict=\"FAIL\", reward=0)"
             ],
-            "feedback": "A measured match is different from an unverified success claim."
+            "feedback": "Check that missing evidence has its own branch before you compare values. Return a VerifierResult on all three paths.",
+            "kind": "python-function"
           }
         ]
       }
     ],
     "cold": {
-      "prompt": "Build a runnable Python contract for a returns CSV imported into SQLite. Define Task with the required expected accepted-ID count, Action that allows only run_returns_import, Observation that records the process exit code and stdout, and VerifierResult carrying verdict and reward. Show a process reporting accepted=3 with exit code 0 in two runs: in A no result database was collected; in B the result was independently observed to have only two accepted IDs. Include a negative validation check for any contradictory result.",
+      "prompt": "Write a small runnable Python module that combines this step's moves for a returns importer. Define Task(task_id, expected_rows), Action restricted to run_import and inspect_ledger, Observation(kind, exit_code, stdout), and VerifierResult(verdict, reward). Implement the four factories from practice: build_task trims the ID, parse_action trims and rejects unsupported operations, capture_observation distinguishes no exit status from a real exit, and grade_count compares independently observed rows. Use Task 'returns-01' expecting 3 rows. Both process observations report exit 0 with the same stdout: one verified count is 2; the other is missing. Show a third verified matching count and assert the three verdict/reward pairs. Also prove the action parser rejects an unsupported request. Write runnable code with local assertions.",
       "rubric": [
-        "Task declares expected_accepted_ids as a required integer with no default.",
-        "Action restricts the request to run_returns_import; Observation represents process evidence and does not declare a verdict.",
-        "Run A is UNSCORED/None, and valid mismatch B is FAIL/0 despite identical stdout and exit statuses.",
-        "Result validation rejects a contradictory verdict/reward tuple and the code includes a concrete negative check."
+        "build_task trims the ID and validates the required positive count using the supplied Task shape.",
+        "parse_action constructs an Action restricted to run_import and inspect_ledger and includes a concrete assertion or exception test for rejection; capture_observation separates a missing exit status from zero.",
+        "grade_count returns UNSCORED/None for missing evidence, FAIL/0 for an independently observed mismatch, and PASS/1 for a verified match.",
+        "Runnable assertions cover the three reported fixture outcomes without treating stdout itself as grade evidence."
       ],
-      "feedback": "The contract must account for both runs; a shared exit code does not establish a shared outcome."
+      "feedback": "The submission must show the code path for each observable result, including a missing artifact, a verified mismatch, and a verified match."
     },
     "defense": [
       {
@@ -164,14 +203,14 @@
       }
     ],
     "coldRetry": {
-      "prompt": "Build a runnable Python contract for importing shipment records from CSV into SQLite. Require an exact expected package count and permit only the run_shipment_import action. In trial A the process exits zero and says imported=4, but the independently read database contains three packages. In trial B the same message and exit status appear, but the verifier has no database. Record both decisions and show an invalid reward being rejected.",
-      "feedback": "Your response needs to account for both trials and include evidence that an inconsistent result cannot be constructed.",
+      "prompt": "Write a small runnable Python module that combines this step's moves for a shipment importer. Define Task(task_id, expected_rows), Action restricted to run_import and inspect_ledger, Observation(kind, exit_code, stdout), and VerifierResult(verdict, reward). Implement the four factories from practice: build_task trims the ID, parse_action trims and rejects unsupported operations, capture_observation distinguishes no exit status from a real exit, and grade_count compares independently observed rows. Use Task 'shipment-01' expecting 4 rows. Both process observations report exit 0 with the same stdout: one verified count is 3; the other is missing. Show a third verified matching count and assert the three verdict/reward pairs. Also prove the action parser rejects an unsupported request. Write runnable code with local assertions.",
       "rubric": [
-        "Task defines a required integer count with no default.",
-        "Action restricts the allowed request to run_shipment_import and Observation contains exit code and stdout without a verdict.",
-        "Trial A records FAIL/0, and trial B records UNSCORED/None.",
-        "VerifierResult enforces verdict/reward consistency and the code exercises the invalid combination."
-      ]
+        "build_task trims the ID and validates the required positive count using the supplied Task shape.",
+        "parse_action constructs an Action restricted to run_import and inspect_ledger and includes a concrete assertion or exception test for rejection; capture_observation separates a missing exit status from zero.",
+        "grade_count returns UNSCORED/None for missing evidence, FAIL/0 for an independently observed mismatch, and PASS/1 for a verified match.",
+        "Runnable assertions cover the three reported fixture outcomes without treating stdout itself as grade evidence."
+      ],
+      "feedback": "The submission must show the code path for each observable result, including a missing artifact, a verified mismatch, and a verified match."
     },
     "defenseRetry": [
       {

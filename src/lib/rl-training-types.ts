@@ -1,4 +1,9 @@
-export type Rep = { prompt: string; answers: string[]; feedback: string };
+export type Rep = {
+  prompt: string;
+  answers: string[];
+  feedback: string;
+  kind?: "python-function";
+};
 export type Case = { prompt: string; rubric: string[]; feedback: string };
 export type Move = {
   title: string;
@@ -50,5 +55,6 @@ export type TrainingView = {
   demo?: { body: string; language: Move["language"] };
   signedIn: boolean;
   canReview: boolean;
+  answerKind?: "python-function";
 };
 export const trainingHash = "#rl-interview-training";

@@ -119,6 +119,13 @@ export function trainingView(
     status: state.status,
     text,
     ...(demo ? { demo } : {}),
+    ...((state.phase === "imitate"
+      ? move.imitate.kind
+      : state.phase === "practice"
+        ? move.practice[state.rep].kind
+        : undefined) === "python-function"
+      ? { answerKind: "python-function" as const }
+      : {}),
     signedIn,
     canReview,
   };
@@ -132,6 +139,46 @@ export function normalized(value: string): string {
     /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|--[a-z][a-z\d-]*|==|!=|<=|>=|:=|->|[\p{L}\p{N}_]+|[^\s]/gu,
   );
   return matches?.join("\u001f") ?? "";
+}
+// Canonicalize a short authored Python function without running submitted code.
+export function normalizedFunction(source: string): string | null {
+  const levels = [0];
+  const tokens: string[] = [];
+  for (const line of source.trim().split(/\r?\n/)) {
+    if (!line.trim() || line.trimStart().startsWith("#")) continue;
+    const indent = line.match(/^ */)?.[0].length ?? 0;
+    if (line[indent] === "\t") return null;
+    const matched = line
+      .trim()
+      .match(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|#.*$/g);
+    const comment = matched?.find((token) => token.startsWith("#"));
+    const statement =
+      comment === undefined
+        ? line.trim()
+        : line.trim().slice(0, -comment.length).trimEnd();
+    const previous = levels.at(-1) ?? 0;
+    if (indent > previous) {
+      if (!tokens.at(-1)?.endsWith(":")) return null;
+      levels.push(indent);
+    } else {
+      while (levels.length > 1 && indent < levels[levels.length - 1])
+        levels.pop();
+      if (indent !== levels.at(-1)) return null;
+    }
+    const parts = normalized(statement)
+      .split("\u001f")
+      .map((token) =>
+        /^["']/.test(token) &&
+        token[0] === token.at(-1) &&
+        !token.includes("\\")
+          ? JSON.stringify(token.slice(1, -1))
+          : token,
+      );
+    tokens.push(`${levels.length - 1}:${parts.join("\u001f")}`);
+  }
+  return tokens.length >= 2 && tokens[0].startsWith("0:def\u001f")
+    ? tokens.join("\n")
+    : null;
 }
 export async function actTraining(
   state: TrainingState,
@@ -160,10 +207,16 @@ export async function actTraining(
   if (state.phase === "imitate" || state.phase === "practice") {
     const rep =
       state.phase === "imitate" ? move.imitate : move.practice[state.rep];
-    const expected = new Set(rep.answers.map(normalized));
+    const normalize =
+      rep.kind === "python-function" ? normalizedFunction : normalized;
+    const expected = new Set(
+      rep.answers.map(normalize).filter((value) => value !== null),
+    );
+    const attempt = normalize(input.answer);
     if (
-      input.answer.includes("\n") ||
-      !expected.has(normalized(input.answer))
+      (rep.kind !== "python-function" && input.answer.includes("\n")) ||
+      attempt === null ||
+      !expected.has(attempt)
     ) {
       return {
         state: next(state.phase, { status: rep.feedback }),

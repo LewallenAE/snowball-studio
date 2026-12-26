@@ -15,45 +15,51 @@ try {
     if (response.url().endsWith("/api/rl-training"))
       bodies.push(response.json());
   });
-  await page.goto(url + "/#rl-interview-training");
+  await page.goto(url + "/#rl-interview-train");
   const lesson = page.getByRole("region", {
     name: "RL Environment and Eval Engineering Training",
   });
   await lesson
-    .getByRole("heading", { name: "Declare an expected count" })
+    .getByRole("heading", { name: "Build a valid task from input" })
     .waitFor();
+  assert.match(page.url(), /#rl-interview-training$/);
   assert.equal(await lesson.locator("pre").count(), 0);
   await lesson.getByRole("button", { name: "Show the worked example" }).click();
   await lesson.getByRole("heading", { name: "Demonstrate" }).waitFor();
   const example = lesson.locator('pre[aria-label="Worked example code"]');
   const original = await example.textContent();
-  assert.match(original, /expected_rows: int/);
+  assert.match(original, /def build_task/);
   await lesson.getByRole("button", { name: "Imitate this move" }).click();
   await lesson.getByRole("heading", { name: "Imitate", exact: true }).waitFor();
   assert.equal(await example.textContent(), original);
-  const editor = lesson.getByRole("textbox");
+  const editor = lesson.getByRole("textbox", { name: "Your function" });
   await editor.fill("expected_accepted_ids: str");
   await lesson.getByRole("button", { name: "Check this rep" }).click();
   await lesson
     .getByRole("status")
-    .filter({ hasText: "required integer" })
+    .filter({ hasText: "Emit a complete function" })
     .waitFor();
   await page.reload();
   await lesson.getByRole("heading", { name: "Imitate", exact: true }).waitFor();
   assert.equal(await editor.inputValue(), "expected_accepted_ids: str");
   assert.equal(await example.textContent(), original);
-  await editor.fill("expected_accepted_ids: int");
+  await editor.fill(`def build_returns_task(task_id, expected_rows):
+    return Task(task_id=task_id.strip(), expected_rows=expected_rows)`);
   await lesson.getByRole("button", { name: "Check this rep" }).click();
   await lesson.getByRole("heading", { name: "Practice · 1 of 2" }).waitFor();
   assert.equal(await example.textContent(), original);
-  await editor.fill("expected_packages: int");
+  await editor.fill(`def build_shipment_task(task_id, expected_rows):
+    clean_id = task_id.strip().lower()
+    return Task(task_id=clean_id, expected_rows=expected_rows)`);
   await lesson.getByRole("button", { name: "Check this rep" }).click();
   await lesson.getByRole("heading", { name: "Practice · 2 of 2" }).waitFor();
   assert.equal(await example.textContent(), original);
-  await editor.fill("expected_matches: int");
+  await editor.fill(`def build_reconcile_task(task_id, expected_rows):
+    clean_id = task_id.strip().removeprefix('job:')
+    return Task(task_id=clean_id, expected_rows=expected_rows)`);
   await lesson.getByRole("button", { name: "Check this rep" }).click();
   await lesson
-    .getByRole("heading", { name: "Record what the command reported" })
+    .getByRole("heading", { name: "Capture a process observation" })
     .waitFor();
   assert.equal(
     await page.evaluate(
@@ -72,7 +78,7 @@ try {
     /"answers"|"rubric"|Grader-First Validation|Async Rollout/,
   );
   console.log(
-    "Training smoke passed against the actual API: guest EDIP gates, reload, mobile, and no future lesson payload.",
+    "Training smoke passed against the actual API: old bookmark routes to Training, full functions pass, refresh retains the rep, example stays visible, next function opens.",
   );
 } finally {
   await browser.close();

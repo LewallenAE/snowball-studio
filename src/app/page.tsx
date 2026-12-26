@@ -6,7 +6,6 @@ import { caissonHash } from "../lib/caisson-types";
 import { CaissonQualifications } from "./caisson-qualifications";
 import { RlInterviewGuide } from "./rl-interview-guide";
 import { guideHash } from "../content/rl-interview";
-import { RlMicroLoop } from "./rl-micro-loop";
 import { microLoopHash } from "../content/rl-micro-loop";
 import { RlTraining } from "./rl-training";
 import { trainingHash } from "../lib/rl-training-types";
@@ -212,7 +211,8 @@ export default function Review() {
       if (!caissonHash.test(hash) && !guideHash.test(hash) && hash !== microLoopHash && hash !== trainingHash) return;
       const index = modules.findIndex((module) => module.id === 5);
       if (index >= 0) {
-        setLane(hash === trainingHash ? "Training" : hash === microLoopHash ? "Micro-Drills" : guideHash.test(hash) ? "Interview Prep" : "Curriculum");
+        if (hash === microLoopHash) window.history.replaceState(window.history.state, "", trainingHash);
+        setLane(hash === trainingHash || hash === microLoopHash ? "Training" : guideHash.test(hash) ? "Interview Prep" : "Curriculum");
         setModule(index);
         setUnit(0);
         setStep(0);
@@ -222,7 +222,7 @@ export default function Review() {
     window.addEventListener("hashchange", chooseCaissonFromHash);
     return () => window.removeEventListener("hashchange", chooseCaissonFromHash);
   }, []);
-  const [lane, setLane] = useState<"Training" | "Micro-Drills" | "Interview Prep" | "Curriculum" | "Local Workbook" | "Legacy Units">("Training");
+  const [lane, setLane] = useState<"Training" | "Interview Prep" | "Curriculum" | "Local Workbook" | "Legacy Units">("Training");
   const [sidebar, setSidebar] = useState<HTMLDivElement | null>(null);
   const locked = saved?.locked ?? [];
   const completeBosses = new Set(saved?.qualifiedBosses ?? []);
@@ -363,17 +363,15 @@ export default function Review() {
             />
           )}
           {caisson && <nav className="dsa-lanes" aria-label="Applied AI workspace">
-            {(["Training","Micro-Drills","Interview Prep","Curriculum","Local Workbook","Legacy Units"] as const).map(name =>
+            {(["Training","Interview Prep","Curriculum","Local Workbook","Legacy Units"] as const).map(name =>
               <button key={name} aria-pressed={lane === name} onClick={() => {
                   setLane(name);
                   if (name === "Training") window.history.replaceState(window.history.state, "", trainingHash);
-                  else if (name === "Micro-Drills") window.history.replaceState(window.history.state, "", microLoopHash);
                   else if (name === "Interview Prep") window.history.replaceState(window.history.state, "", "#rl-interview-0");
                   else if (guideHash.test(window.location.hash) || window.location.hash === microLoopHash || window.location.hash === trainingHash) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
                 }}>{name}</button>)}
           </nav>}
           {caisson && lane === "Training" && <RlTraining key={draftScope ?? "loading"} sessionKey={draftScope} />}
-          {caisson && lane === "Micro-Drills" && <RlMicroLoop />}
           {caisson && lane === "Interview Prep" && <RlInterviewGuide />}
           {qualification && <CaissonQualifications sidebar={sidebar} key={draftScope ?? "loading"} />}
           {caisson && lane === "Local Workbook" && <>

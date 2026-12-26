@@ -20,12 +20,12 @@ export function RlTraining({ sessionKey }: { sessionKey: string | null }) {
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [guestView, saveGuestView, guestReady] = useTabDraft(
-    "rl-training-guest-view",
+    "rl-training-functions-guest-view",
   );
   const guestRestore = useRef("");
   guestRestore.current = guestView;
   const [draft, saveDraft, ready] = useTabDraft(
-    "rl-training",
+    "rl-training-functions",
     view?.step ?? 0,
     view?.move ?? 0,
     view?.phase ?? "load",
@@ -214,9 +214,11 @@ export function RlTraining({ sessionKey }: { sessionKey: string | null }) {
                 </p>
               )}
               <label htmlFor="rl-training-answer">
-                {view.phase === "practice" || view.phase === "imitate"
-                  ? "Your rep"
-                  : "Your code or defense"}
+                {view.answerKind === "python-function"
+                  ? "Your function"
+                  : view.phase === "practice" || view.phase === "imitate"
+                    ? "Your rep"
+                    : "Your code or defense"}
               </label>
               <textarea
                 id="rl-training-answer"
@@ -224,7 +226,13 @@ export function RlTraining({ sessionKey }: { sessionKey: string | null }) {
                 maxLength={8000}
                 spellCheck={false}
                 disabled={!ready || pending}
-                rows={view.phase === "cold" ? 12 : 3}
+                rows={
+                  view.phase === "cold"
+                    ? 12
+                    : view.answerKind === "python-function"
+                      ? 8
+                      : 3
+                }
                 onChange={(event) => saveDraft(event.target.value)}
               />
               <button

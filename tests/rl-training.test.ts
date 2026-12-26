@@ -4,6 +4,7 @@ import {
   actTraining,
   initialTraining,
   normalized,
+  normalizedFunction,
   parseTraining,
   trainingSteps,
   trainingView,
@@ -227,4 +228,40 @@ test("training origin checks handle Next hostname normalization without trusting
     trainingSameOrigin(req("http://preview.example", "preview.example")),
     false,
   );
+});
+
+test("Step 1 requires complete function reps and tolerates ordinary Python formatting", async () => {
+  const step = trainingSteps[0];
+  for (const move of step.moves) {
+    for (const rep of [move.imitate, ...move.practice]) {
+      assert.equal(rep.kind, "python-function");
+      assert.ok(rep.answers.every((answer) => normalizedFunction(answer)));
+    }
+  }
+  const state = { ...initialTraining, phase: "imitate" as const };
+  const oneLine = await actTraining(
+    state,
+    needs(state, "submit", "expected_accepted_ids: int"),
+    true,
+    approve,
+  );
+  assert.equal(oneLine.passed, false);
+  const answer = step.moves[0].imitate.answers[0];
+  const noIndent = answer.replaceAll("    ", "");
+  assert.notEqual(normalizedFunction(noIndent), normalizedFunction(answer));
+  assert.equal(
+    normalizedFunction(answer.replaceAll("    ", "  ")),
+    normalizedFunction(answer),
+  );
+  assert.equal(
+    normalizedFunction(answer + " # explanation"),
+    normalizedFunction(answer),
+  );
+  const next = await actTraining(
+    state,
+    needs(state, "submit", answer),
+    true,
+    approve,
+  );
+  assert.equal(next.state.phase, "practice");
 });
