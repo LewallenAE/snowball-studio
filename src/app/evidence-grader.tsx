@@ -1,4 +1,5 @@
 "use client";
+import type { GradingGroup } from "../lib/grading-models";
 import {useEffect,useState} from "react";
 
 type Review = {model:string; passed:boolean; findings:string; nextStep:string};
@@ -14,7 +15,7 @@ async function request(body:object, signal?:AbortSignal) {
 
 export function EvidenceGrader({topic,scope,evidence}:{topic:string;scope:string;evidence:string}) {
   const preference="snowball.evidence.model:"+scope;
-  const [models,setModels]=useState<string[]>([]);
+  const [groups,setGroups]=useState<GradingGroup[]>([]);
   const [model,select]=useState("");
   const [notice,say]=useState("Loading grading models…");
   const [attempt,retry]=useState(0);
@@ -24,14 +25,15 @@ export function EvidenceGrader({topic,scope,evidence}:{topic:string;scope:string
     if(scope==="guest"){say("Sign in as the studio owner to use AI grading.");return}
     const controller=new AbortController();
     say("Loading grading models…");
-    request({action:"models"},controller.signal).then(data=>{
+    request({action:"grading_models"},controller.signal).then(data=>{
       if(controller.signal.aborted) return;
       if(!data.canUseAI){say("AI grading requires the studio owner account.");return}
-      const choices:string[]=data.models;
+      const list:GradingGroup[]=data.groups;
+      const choices=list.flatMap(g=>g.models.map(m=>m.id));
       if(!choices.length){say("No grading models are configured here.");return}
       let saved="";
       try {saved=localStorage.getItem(preference)??""}catch{}
-      setModels(choices);
+      setGroups(list);
       select(choices.includes(saved)?saved:choices[0]);
       say("");
     }).catch(e=>{if(!controller.signal.aborted) say(e.message)});
@@ -49,25 +51,34 @@ export function EvidenceGrader({topic,scope,evidence}:{topic:string;scope:string
     finally{setBusy(false)}
   }
   const result=review?.source===evidence ? review.result : undefined;
+  const selected=groups.flatMap(g=>g.models).find(m=>m.id===model);
   const long=evidence.length>24000;
   return <section aria-label="Build evidence grading">
     <div className="dsbar">
-      <label>Grading model{" "}
-        <select style={{maxWidth:"100%"}} disabled={busy||!models.length} value={model} onChange={e=>{
+      <label style={{minWidth:0,maxWidth:"100%"}}>Grading model{" "}
+        <select style={{maxWidth:"100%"}} disabled={busy||!groups.length} value={model} onChange={e=>{
           select(e.target.value);setReview(undefined);say("");
           try{localStorage.setItem(preference,e.target.value)}catch{}
         }}>
-          {!models.length && <option value="">No model available</option>}
-          {models.map(m=><option key={m} value={m}>{m}</option>)}
+          {!groups.length && <option value="">No model available</option>}
+          {groups.map(group=><optgroup key={group.provider} label={group.provider}>
+            {group.models.map(m=><option key={m.id} value={m.id}>
+              {m.label} · {m.estimate===null?"Price unavailable":"~$"+Number(m.estimate.toFixed(6))}
+            </option>)}
+          </optgroup>)}
         </select>
       </label>
       <button className="solid" disabled={busy||!model||!evidence.trim()||long} onClick={grade}>
         {busy?"Grading…":"Grade evidence"}
       </button>
     </div>
+    {selected && <div style={{marginBottom:8}}><small>
+      Estimated USD per grade for 2,000 input and 500 output tokens.
+      {selected.input!==null && <> Selected rates · ${selected.input} input / ${selected.output} output per million tokens.</>}
+    </small></div>}
     <small>Grading sends the text above to the selected model. Paste the relevant output directly. Links are not opened.</small>
     <div role="status" aria-live="polite">
-      {notice && <p>{notice} {!models.length && scope!=="guest" && !notice.startsWith("Loading") &&
+      {notice && <p>{notice} {!groups.length && scope!=="guest" && !notice.startsWith("Loading") &&
         <button onClick={()=>retry(n=>n+1)}>Retry</button>}</p>}
       {long && <p>Shorten your submission to 24,000 characters to grade it.</p>}
       {result && <div className="dsresults">

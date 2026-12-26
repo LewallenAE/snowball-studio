@@ -1,3 +1,4 @@
+import { extraGraders } from "./grading-models";
 export class PracticeError extends Error {}
 export type Profile = {
   id: string;
@@ -6,7 +7,7 @@ export type Profile = {
   key: string;
   url?: string;
 };
-export function profiles(): Profile[] {
+export function profiles(grading=false): Profile[] {
   const env = process.env;
   const selected =
     env.LLM_PROVIDER?.trim().toLowerCase() ||
@@ -58,7 +59,7 @@ export function profiles(): Profile[] {
             ? v
             : "",
       );
-    const models = [...tiers, defaults].join(",");
+    const models = [...tiers, defaults, ...(grading ? extraGraders(provider) : [])].join(",");
     for (const model of new Set(
       models
         .split(",")
@@ -78,8 +79,8 @@ export function profiles(): Profile[] {
     (a, b) => Number(b.provider === selected) - Number(a.provider === selected),
   );
 }
-export function profile(id?: string) {
-  const available = profiles();
+export function profile(id?: string, grading=false) {
+  const available = profiles(grading);
   const fast = process.env.LLM_FAST_MODEL?.trim();
   const chosen =
     id === undefined || id === ""

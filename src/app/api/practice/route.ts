@@ -1,3 +1,4 @@
+import { groupGraders } from "../../../lib/grading-models";
 import { gradeEvidence } from "../../../lib/grade-evidence";
 import { generateDsa, reviewDsa } from "../../../lib/dsa-boss";
 import { concepts } from "../../dsa-data";
@@ -53,6 +54,11 @@ export async function POST(req: Request) {
   if (!account) return reply({ error: "Sign in with a verified email." }, 401);
   const { subject, canUseAI } = account;
   const body = await req.json().catch(() => null);
+  if (body?.action === "grading_models")
+    return reply({
+      groups: canUseAI ? groupGraders(profiles(true).map(p=>p.id)) : [],
+      canUseAI,
+    });
   if (body?.action === "models")
     return reply({
       models: canUseAI ? profiles().map((p) => p.id) : [],

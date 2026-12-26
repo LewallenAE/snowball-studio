@@ -33,9 +33,10 @@ export async function ask(
     maxTokens = 500,
     schema = format.schema,
     strictJson = false,
-  }: { system?: string; maxTokens?: number; schema?: object; strictJson?: boolean } = {},
+    grading = false,
+  }: { system?: string; maxTokens?: number; schema?: object; strictJson?: boolean; grading?: boolean } = {},
 ) {
-  const { provider, model, key, url: custom } = profile(id);
+  const { provider, model, key, url: custom } = profile(id,grading);
   const messages = [{ role: "user", content: instruction }];
   const chat = system
     ? [{ role: "system", content: system }, ...messages]
@@ -44,7 +45,7 @@ export async function ask(
     model,
     messages,
     max_tokens: maxTokens,
-    thinking: { type: "disabled" },
+    ...(grading ? {} : { thinking: { type: "disabled" } }),
     ...(system
       ? {
           system: [
@@ -94,6 +95,7 @@ export async function ask(
                   model,
                   messages: chat,
                   max_completion_tokens: maxTokens,
+                  ...(grading && model.startsWith("gpt-6") ? {reasoning_effort:"low"} : {}),
                   response_format: {
                     type: "json_schema",
                     json_schema: { name: "studio", strict: true, schema },
@@ -113,7 +115,7 @@ export async function ask(
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(16500),
+      signal: AbortSignal.timeout(grading ? 27000 : 16500),
       redirect: "error",
       cache: "no-store",
     });
