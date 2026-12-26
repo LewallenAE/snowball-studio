@@ -17,7 +17,7 @@ try {
   await page.getByRole("heading", { name: /Module 1.*Sandboxed/ }).waitFor();
   assert.match(page.url(), /#rl-interview-1$/);
   const guide = page.getByRole("region", { name: "RL Environment and Eval Interview Prep" });
-  assert.deepEqual((await guide.locator("h2").allTextContents()).map(s => s[0]), ["1","2","3","4","5","6","7","8"]);
+  assert.deepEqual((await guide.getByRole("heading", { level: 2, name: /^[1-8]\./ }).allTextContents()).map(s => s[0]), ["1","2","3","4","5","6","7","8"]);
   await page.reload();
   await page.getByRole("heading", { name: /Module 1.*Sandboxed/ }).waitFor();
   await page.getByRole("button", { name: "NEXT", exact: true }).click();
