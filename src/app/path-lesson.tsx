@@ -1,5 +1,6 @@
 "use client";
 import {useState,useEffect,useContext} from "react";
+import {EvidenceGrader} from "./evidence-grader";
 import {DraftScope} from "./tab-drafts";
 import {paths,topics} from "../content/engineering-paths";
 
@@ -61,8 +62,9 @@ export function PathLesson({id,choose}:{id:string;choose:(id:string)=>void}) {
       <p>{t.action}</p>
       {t.url && <a href={t.url} target="_blank" rel="noreferrer">Open resource ↗</a>}
     </section>)}
-    <label>Build evidence<textarea value={notes} placeholder="Record a commit, test result or observation…" onChange={e=>save(done,e.target.value)}/></label>
+    <label>Build evidence<textarea value={notes} placeholder="Paste code, test output or observed results. Remove secrets before grading." onChange={e=>save(done,e.target.value)}/></label>
     <small role="status">{warn?"Storage unavailable. Changes will be lost when you leave.":"Self-checks and notes are saved in this browser."}</small>
+    <EvidenceGrader key={key} topic={id} scope={scope} evidence={notes}/>
     <div className="dsbar">
       {previous && <button onClick={()=>choose(previous)}>← Previous</button>}
       {next ? <button className="solid" onClick={()=>choose(next)}>Next · {nextTitle} →</button> : <b>End of {path.title}</b>}

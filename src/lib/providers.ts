@@ -18,6 +18,7 @@ export function profiles(): Profile[] {
     const prefix = provider === "compatible" ? "LLM" : provider.toUpperCase();
     const key =
       env[prefix + "_API_KEY"]?.trim() ||
+      (provider === "gemini" ? env.Google_AI_Snowball_Studio?.trim() : undefined) ||
       (primary && !env.LLM_BASE_URL ? env.LLM_API_KEY?.trim() : undefined);
     let url: string | undefined;
     if (provider === "compatible") {
@@ -46,7 +47,7 @@ export function profiles(): Profile[] {
     const defaults =
       env[prefix + "_MODELS"] ||
       (primary ? env.LLM_MODEL : undefined) ||
-      (provider === "openai" ? "gpt-4.1-mini" : "");
+      (provider === "openai" ? "gpt-4.1-mini" : provider === "gemini" ? "gemini-3.1-flash-lite" : "");
     const tiers = [env.LLM_FAST_MODEL, env.LLM_REVIEW_MODEL]
       .map((v) => v?.trim())
       .map((v) =>

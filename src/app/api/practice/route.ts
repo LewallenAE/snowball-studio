@@ -1,3 +1,4 @@
+import { gradeEvidence } from "../../../lib/grade-evidence";
 import { generateDsa, reviewDsa } from "../../../lib/dsa-boss";
 import { concepts } from "../../dsa-data";
 import { redactBossOutput } from "../../../lib/boss-evidence";
@@ -57,6 +58,16 @@ export async function POST(req: Request) {
       models: canUseAI ? profiles().map((p) => p.id) : [],
       canUseAI,
     });
+  if (body?.action === "grade_evidence") {
+    if (!canUseAI) return reply({error:"AI grading requires the studio owner account."},403);
+    try {
+      return reply(await gradeEvidence(body.topic,body.evidence,body.model));
+    } catch(error) {
+      return error instanceof PracticeError
+        ? reply({error:error.message},422)
+        : reply({error:"The grader is unavailable. Try again."},503);
+    }
+  }
   const catalog = body?.sprint === true ? express : chunks;
   const units =
     body?.sprint === true ? milestones : tracks.flatMap((t) => t.units);
