@@ -1,7 +1,5 @@
 "use client";
 import Practice from "./practice";
-import { AiProject } from "./ai-project";
-import { AiEvalLane } from "./ai-eval-lane";
 import { caissonHash } from "../lib/caisson-types";
 import { CaissonQualifications } from "./caisson-qualifications";
 import { RlInterviewGuide } from "./rl-interview-guide";
@@ -17,6 +15,7 @@ import { isSprintTestLesson } from "../content/sprint-test-setup";
 import { SprintTypingPractice } from "./sprint-typing-practice";
 import { FloatingMentor } from "./floating-mentor";
 import { PythonLadder, pythonFamilies } from "./python-ladder";
+import { learningLevels } from "../lib/levels";
 import { LearningProgress } from "./learning-progress";
 import type { SavedProgress } from "../lib/levels";
 import { FollowUp } from "./follow-up";
@@ -28,7 +27,9 @@ import { chunks, modules as baseModules } from "../content/tracks";
 import { withInterviewDefense } from "../content/defense";
 import { grade } from "../lib/leak-validator";
 import type { InterviewDefenseEntry, IsolatedTemplate } from "../content/types";
-const modules = baseModules.map(withInterviewDefense);
+const courses = baseModules.filter(t => t.id !== 5);
+const modules = courses.map(withInterviewDefense);
+const caissonIndex = modules.length;
 
 function Drill({
   rep,
@@ -209,7 +210,7 @@ export default function Review() {
     function chooseCaissonFromHash() {
       const hash = window.location.hash;
       if (!caissonHash.test(hash) && !guideHash.test(hash) && hash !== microLoopHash && hash !== trainingHash) return;
-      const index = modules.findIndex((module) => module.id === 5);
+      const index = caissonIndex;
       if (index >= 0) {
         if (hash === microLoopHash) window.history.replaceState(window.history.state, "", trainingHash);
         setLane(hash === trainingHash || hash === microLoopHash ? "Training" : guideHash.test(hash) ? "Interview Prep" : "Curriculum");
@@ -222,24 +223,26 @@ export default function Review() {
     window.addEventListener("hashchange", chooseCaissonFromHash);
     return () => window.removeEventListener("hashchange", chooseCaissonFromHash);
   }, []);
-  const [lane, setLane] = useState<"Training" | "Interview Prep" | "Curriculum" | "Local Workbook" | "Legacy Units">("Training");
+  const [lane, setLane] = useState<"Training" | "Interview Prep" | "Curriculum">("Training");
   const [sidebar, setSidebar] = useState<HTMLDivElement | null>(null);
   const locked = saved?.locked ?? [];
   const completeBosses = new Set(saved?.qualifiedBosses ?? []);
-  const track = modules[m],
+  const [menu, setMenu] = useState(false);
+  const caisson = m === caissonIndex;
+  const track = modules[caisson ? 0 : m],
     unit = track.units[u],
     active = unit.chunks[step],
     boss = !active;
-  const caisson = track.id === 5;
   const qualification = caisson && lane === "Curriculum";
-  const legacy = !caisson || lane === "Legacy Units";
+  const legacy = !caisson;
+  const bars = learningLevels(courses, saved ?? { locked: [], qualifiedBosses: [] }).bars;
   const lastLessonId = unit.chunks.at(-1)?.id ?? "";
   const python = track.id === 4;
   const showLadder = python && pythonLane === "interview";
   const defense = active && unit.interviewDefense?.[active.id];
   function go(i: number, j = 0, k = 0) {
     if (
-      modules[i].id !== 5 &&
+      i !== caissonIndex &&
       (caissonHash.test(window.location.hash) || guideHash.test(window.location.hash) || window.location.hash === microLoopHash || window.location.hash === trainingHash)
     ) {
       window.history.replaceState(
@@ -248,6 +251,7 @@ export default function Review() {
         window.location.pathname + window.location.search,
       );
     }
+    setMenu(false);
     setModule(i);
     setUnit(j);
     setStep(k);
@@ -258,7 +262,6 @@ export default function Review() {
       t.units.some((v) => v.chunks.some((c) => c.id === id));
     const i = has(track) ? m : modules.findIndex(has);
     if (i < 0) return;
-    if (modules[i].id === 5) setLane("Legacy Units");
     if (modules[i].id === 4) setPythonLane("manipulation");
     const j = modules[i].units.findIndex((v) =>
       v.chunks.some((c) => c.id === id),
@@ -269,64 +272,77 @@ export default function Review() {
       modules[i].units[j].chunks.findIndex((c) => c.id === id),
     );
   }
+  function courseRow(i: number) {
+    const selected = i === m;
+    const course = modules[i];
+    const bar = bars[i];
+    return (
+      <div key={course.id} className="course-row">
+        <button className="course-select" aria-pressed={selected}
+          onClick={() => { if (!selected) go(i); else setMenu(false); }}>
+          <span>{course.title}</span>
+          {saved && <span className="course-count">{bar.done}/{bar.total}</span>}
+          {!selected && <i className="course-chevron" aria-hidden="true" />}
+          {selected && <progress aria-label="Course completion" value={bar.done} max={bar.total || 1} />}
+        </button>
+        {selected && !showLadder && <nav key={m} aria-label="Unit steps">
+          {track.units.map((v, j) => {
+            const done = v.chunks.filter(c => locked.includes(c.id)).length + Number(completeBosses.has(v.title));
+            const total = v.chunks.length + 1;
+            return (
+              <details key={v.title} open={u === j}>
+                <summary>
+                  <span className="course-number">{String(j + 1).padStart(2, "0")}</span>
+                  <span>{v.title.replace(/^\d+\s*[·.:–-]\s*/, "")}</span>
+                  <span className="course-count" aria-label={done + " of " + total + " complete"}>{done}/{total}</span>
+                  <i className="course-chevron" aria-hidden="true" />
+                </summary>
+                <div className="course-lessons">
+                  {v.chunks.map((c, k) =>
+                    <button key={c.id} aria-pressed={u === j && step === k} onClick={() => go(m,j,k)}>
+                      <span className="course-mark" data-done={locked.includes(c.id)} aria-hidden="true">{locked.includes(c.id) ? "✓" : ""}</span>
+                      {c.name}
+                    </button>
+                  )}
+                  <button aria-pressed={u === j && boss} onClick={() => go(m,j,v.chunks.length)}
+                    aria-label={completeBosses.has(v.title) ? "Unit Boss, complete" : undefined}>
+                    <span className="course-mark" data-done={completeBosses.has(v.title)} aria-hidden="true">{completeBosses.has(v.title) ? "✓" : ""}</span>
+                    Unit Boss
+                  </button>
+                </div>
+              </details>
+            );
+          })}
+        </nav>}
+      </div>
+    );
+  }
   return (
     <DraftScope.Provider value={draftScope}>
       <main className={qualification ? "qualification-layout" : undefined}>
-        <aside>
-          <small>PROJECT SPRINT</small>
-          <button aria-pressed={m === 0} onClick={() => go(0)}>
-            <span>01</span>
-            {modules[0].title}
+        <aside className="course-sidebar">
+          <button className="course-toggle" aria-expanded={menu} aria-controls="course-list" onClick={() => setMenu(!menu)}>
+            {caisson ? "Caisson" : track.title}<i className="course-chevron" aria-hidden="true" />
           </button>
-          <small>SKILL TRACKS</small>
-          {modules.slice(1).map((t, index) => {
-            const i = index + 1;
-            return (
-              <button key={t.id} aria-pressed={m === i} onClick={() => go(i)}>
-                <span>{String(i + 1).padStart(2, "0")}</span>
-                {t.title}
+          <div id="course-list" data-expanded={menu}>
+            <details key={m === 0 ? "active" : "other"} open={m === 0} className="course-group">
+              <summary>Project sprint<i className="course-chevron" aria-hidden="true" /></summary>
+              {courseRow(0)}
+            </details>
+            <details key={m === 0 ? "skills" : "current-skills"} open className="course-group">
+              <summary>Skill tracks<i className="course-chevron" aria-hidden="true" /></summary>
+              {modules.slice(1).map((_,i) => courseRow(i+1))}
+              <button className="course-select" aria-pressed={caisson} onClick={() => go(caissonIndex)}>
+                <span>Caisson · RL environments &amp; evals</span>
+                {!caisson && <i className="course-chevron" aria-hidden="true" />}
               </button>
-            );
-          })}
-          {qualification && <div ref={setSidebar} />}
-          {legacy && <nav key={m} aria-label="Unit steps" hidden={showLadder}>
-            <small>{m === 0 ? "BUILD TICKETS · ONE GO REPO" : "UNITS"}</small>
-            {track.units.map((v, j) => (
-              <details key={v.title} open={u === j}>
-                <summary>{v.title}</summary>
-                {v.chunks.map((c, k) => (
-                  <button
-                    key={c.id}
-                    aria-pressed={u === j && step === k}
-                    onClick={() => go(m, j, k)}
-                  >
-                    {locked.includes(c.id) ? "✓ " : k + 1 + ". "}
-                    {c.name}
-                  </button>
-                ))}
-                <button
-                  aria-pressed={u === j && boss}
-                  aria-label={
-                    completeBosses.has(v.title)
-                      ? "Unit Boss, complete"
-                      : undefined
-                  }
-                  onClick={() => go(m, j, v.chunks.length)}
-                >
-                  {completeBosses.has(v.title) && (
-                    <span className="boss-complete" aria-hidden="true">
-                      ✓{" "}
-                    </span>
-                  )}
-                  Unit Boss →
-                </button>
-              </details>
-            ))}
-          </nav>}
+              {qualification && <div ref={setSidebar} onClick={e => {if ((e.target as Element).closest("button")) setMenu(false);}} />}
+            </details>
+          </div>
         </aside>
         <section>
-          {!qualification && <LearningProgress
-            tracks={baseModules}
+          {legacy && <LearningProgress
+            tracks={courses}
             selected={track.id}
             saved={saved}
           />}
@@ -362,8 +378,8 @@ export default function Review() {
               onLesson={jump}
             />
           )}
-          {caisson && <nav className="dsa-lanes" aria-label="Applied AI workspace">
-            {(["Training","Interview Prep","Curriculum","Local Workbook","Legacy Units"] as const).map(name =>
+          {caisson && <nav className="dsa-lanes" aria-label="Caisson workspace">
+            {(["Training","Interview Prep","Curriculum"] as const).map(name =>
               <button key={name} aria-pressed={lane === name} onClick={() => {
                   setLane(name);
                   if (name === "Training") window.history.replaceState(window.history.state, "", trainingHash);
@@ -374,11 +390,6 @@ export default function Review() {
           {caisson && lane === "Training" && <RlTraining key={draftScope ?? "loading"} sessionKey={draftScope} />}
           {caisson && lane === "Interview Prep" && <RlInterviewGuide />}
           {qualification && <CaissonQualifications sidebar={sidebar} key={draftScope ?? "loading"} />}
-          {caisson && lane === "Local Workbook" && <>
-            <h1>Local Workbook</h1>
-            <AiEvalLane unit={0} />
-            {track.units.map((unit,index) => <AiProject key={unit.title} index={index} open={index === 0} />)}
-          </>}
           {legacy && <div hidden={showLadder} className="dsa-lesson-view">
             {python && (
               <p className="dsa-intro">

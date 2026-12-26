@@ -57,7 +57,7 @@ export function learningLevels(tracks: readonly Track[], saved: SavedProgress) {
     },
     {
       title: "Motherfucking Wizard",
-      description: "You completed the sprint and all six skill tracks.",
+      description: "You completed the sprint and all skill tracks.",
       requires: tracks.map((track) => track.id),
     },
   ].map((milestone) => ({
