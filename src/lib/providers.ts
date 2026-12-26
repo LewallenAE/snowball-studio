@@ -18,6 +18,7 @@ export function profiles(): Profile[] {
     const prefix = provider === "compatible" ? "LLM" : provider.toUpperCase();
     const key =
       env[prefix + "_API_KEY"]?.trim() ||
+      (provider === "openai" ? env.Open_AI_API_Key?.trim() : undefined) ||
       (provider === "gemini" ? env.Google_AI_Snowball_Studio?.trim() : undefined) ||
       (primary && !env.LLM_BASE_URL ? env.LLM_API_KEY?.trim() : undefined);
     let url: string | undefined;
