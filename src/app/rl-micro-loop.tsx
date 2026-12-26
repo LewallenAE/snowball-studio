@@ -71,9 +71,12 @@ export function RlMicroLoop() {
           )}
           {state.stage === "demonstrate" && (
             <>
-              <pre>
-                <code>{demo.line}</code>
-              </pre>
+              <figure>
+                <figcaption>Worked example</figcaption>
+                <pre aria-label="Worked example code">
+                  <code>{demo.line}</code>
+                </pre>
+              </figure>
               <p>
                 <code>expected_rows</code> is the name. <code>int</code> is the
                 type. No <code>=</code> means no default.
@@ -97,6 +100,12 @@ export function RlMicroLoop() {
           )}
           {rep && (
             <>
+              <figure>
+                <figcaption>Worked example</figcaption>
+                <pre aria-label="Worked example code">
+                  <code>{demo.line}</code>
+                </pre>
+              </figure>
               <p>
                 <strong>{rep.label}.</strong> {rep.detail} Name it{" "}
                 <code>{rep.field}</code>. Type just that line.
@@ -136,9 +145,9 @@ export function RlMicroLoop() {
                   onClick={() => save(JSON.stringify(advanceMicro(state)))}
                 >
                   {state.stage === "imitate"
-                    ? "Start the cold reps"
+                    ? "Start practice"
                     : state.practiceIndex === 0
-                      ? "Next cold rep"
+                      ? "Next practice rep"
                       : "Finish this micro-loop"}
                 </button>
               )}
@@ -147,9 +156,8 @@ export function RlMicroLoop() {
           {state.stage === "complete" && (
             <>
               <p>
-                You declared a required count in two new scenarios without the
-                example. This micro-loop is complete; Step 1 is not yet
-                qualified.
+                You practiced declaring a required count in two new scenarios.
+                This micro-loop is complete; Step 1 is not yet qualified.
               </p>
               <button onClick={() => save("")}>Repeat this micro-loop</button>
             </>

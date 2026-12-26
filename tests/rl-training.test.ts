@@ -54,7 +54,7 @@ test("the authored sequence includes 12 ordered steps and one worked example + t
   );
 });
 
-test("cut the payload to one stage, without rubric, references, or future topics", () => {
+test("keep the current example visible in guided work without leaking future topics or answers", () => {
   for (const phase of [
     "explain",
     "demonstrate",
@@ -64,7 +64,9 @@ test("cut the payload to one stage, without rubric, references, or future topics
     "defense",
   ] as const) {
     const value = trainingView({ ...initialTraining, phase }, true, true);
-    assert.equal(Object.hasOwn(value, "demo"), phase === "demonstrate");
+    const guided = ["demonstrate", "imitate", "practice"].includes(phase);
+    assert.equal(Object.hasOwn(value, "demo"), guided);
+    if (guided) assert.equal(value.demo?.body, trainingSteps[0].moves[0].demo);
     assert.doesNotMatch(
       JSON.stringify(value),
       /forbidden_forward_topics|Grader-First Validation|"rubric"|"answers"|expected_matches: int/,

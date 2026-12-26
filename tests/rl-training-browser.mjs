@@ -25,7 +25,12 @@ try {
   assert.equal(await lesson.locator("pre").count(), 0);
   await lesson.getByRole("button", { name: "Show the worked example" }).click();
   await lesson.getByRole("heading", { name: "Demonstrate" }).waitFor();
+  const example = lesson.locator('pre[aria-label="Worked example code"]');
+  const original = await example.textContent();
+  assert.match(original, /expected_rows: int/);
   await lesson.getByRole("button", { name: "Imitate this move" }).click();
+  await lesson.getByRole("heading", { name: "Imitate", exact: true }).waitFor();
+  assert.equal(await example.textContent(), original);
   const editor = lesson.getByRole("textbox");
   await editor.fill("expected_accepted_ids: str");
   await lesson.getByRole("button", { name: "Check this rep" }).click();
@@ -36,12 +41,15 @@ try {
   await page.reload();
   await lesson.getByRole("heading", { name: "Imitate", exact: true }).waitFor();
   assert.equal(await editor.inputValue(), "expected_accepted_ids: str");
+  assert.equal(await example.textContent(), original);
   await editor.fill("expected_accepted_ids: int");
   await lesson.getByRole("button", { name: "Check this rep" }).click();
   await lesson.getByRole("heading", { name: "Practice · 1 of 2" }).waitFor();
+  assert.equal(await example.textContent(), original);
   await editor.fill("expected_packages: int");
   await lesson.getByRole("button", { name: "Check this rep" }).click();
   await lesson.getByRole("heading", { name: "Practice · 2 of 2" }).waitFor();
+  assert.equal(await example.textContent(), original);
   await editor.fill("expected_matches: int");
   await lesson.getByRole("button", { name: "Check this rep" }).click();
   await lesson
@@ -52,6 +60,11 @@ try {
       () => document.documentElement.scrollWidth > innerWidth,
     ),
     false,
+  );
+  assert.equal(
+    await example.count(),
+    0,
+    "Don't show the previous move's example in the new explanation",
   );
   const payloads = JSON.stringify(await Promise.all(bodies));
   assert.doesNotMatch(

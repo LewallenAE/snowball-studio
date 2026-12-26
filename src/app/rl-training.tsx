@@ -165,9 +165,12 @@ export function RlTraining({ sessionKey }: { sessionKey: string | null }) {
             {view.text}
           </div>
           {view.demo && (
-            <pre>
-              <code>{view.demo.body}</code>
-            </pre>
+            <figure>
+              <figcaption>Worked example</figcaption>
+              <pre aria-label="Worked example code">
+                <code>{view.demo.body}</code>
+              </pre>
+            </figure>
           )}
           {view.demo && view.demo.language === "python" && (
             <details>

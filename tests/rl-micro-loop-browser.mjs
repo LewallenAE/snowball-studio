@@ -36,7 +36,7 @@ try {
     .filter({ hasText: "must require an integer" })
     .waitFor();
   assert.equal(
-    await lesson.getByRole("button", { name: "Start the cold reps" }).count(),
+    await lesson.getByRole("button", { name: "Start practice" }).count(),
     0,
   );
 
@@ -48,8 +48,9 @@ try {
   assert.equal(await editor.inputValue(), "expected_accepted_ids: str");
   await editor.fill("expected_accepted_ids: int");
   await lesson.getByRole("button", { name: "Check this rep" }).click();
-  await lesson.getByRole("button", { name: "Start the cold reps" }).click();
-  assert.equal(await lesson.locator("pre").count(), 0);
+  await lesson.getByRole("button", { name: "Start practice" }).click();
+  const example = lesson.locator('pre[aria-label="Worked example code"]');
+  assert.equal(await example.textContent(), "expected_rows: int");
   assert.equal(await editor.inputValue(), "");
   assert.equal(
     await lesson.getByText("expected_matches", { exact: true }).count(),
@@ -58,11 +59,12 @@ try {
 
   await editor.fill("expected_packages: int");
   await lesson.getByRole("button", { name: "Check this rep" }).click();
-  await lesson.getByRole("button", { name: "Next cold rep" }).click();
+  await lesson.getByRole("button", { name: "Next practice rep" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await lesson
     .getByRole("heading", { name: "Practice · Rep 2 of 2" })
     .waitFor();
+  assert.equal(await example.textContent(), "expected_rows: int");
   assert.equal(
     await page.evaluate(
       () => document.documentElement.scrollWidth > innerWidth,
@@ -75,7 +77,7 @@ try {
   await lesson.getByText(/Step 1 is not yet qualified/).waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    "Micro-loop smoke passed: teach, show, imitate, correct, reload, cold reps, and mobile.",
+    "Micro-loop smoke passed: teach, show, imitate, correct, reload, guided practice, and mobile.",
   );
 } finally {
   await browser.close();

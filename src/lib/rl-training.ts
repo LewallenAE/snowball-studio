@@ -72,14 +72,19 @@ export function trainingView(
 ): TrainingView {
   const { step, move } = current(state);
   let text: string;
-  let demo: TrainingView["demo"];
+  const showExample =
+    state.phase === "demonstrate" ||
+    state.phase === "imitate" ||
+    state.phase === "practice";
+  const demo = showExample
+    ? { body: move.demo, language: move.language }
+    : undefined;
   switch (state.phase) {
     case "explain":
       text = move.explain;
       break;
     case "demonstrate":
       text = move.explain;
-      demo = { body: move.demo, language: move.language };
       break;
     case "imitate":
       text = move.imitate.prompt;
@@ -169,7 +174,8 @@ export async function actTraining(
       return {
         state: next("practice", {
           rep: 0,
-          status: "Correct. Now do the same move without the reference.",
+          status:
+            "Correct. Keep the worked example beside you and try the next variation.",
         }),
         passed: true,
       };
