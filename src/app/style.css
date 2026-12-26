@@ -792,3 +792,28 @@ details[open] > summary > .course-chevron, .course-toggle[aria-expanded=true] .c
 @media (max-width:420px) {
   .track-children { margin-left:5px; padding-left:4px; }
 }
+
+.dslesson {font-size:18px;line-height:1.65;min-width:0;padding-bottom:60px}
+.dslesson p {max-width:80ch;color:#e1eaf6;font-size:18px}
+.dslesson h2 {margin:28px 0 12px}
+.dslesson code,.dslesson a,.dslesson .pass {color:var(--mint)}
+.dslesson .miss {color:#ffb69f}
+.dsbar {display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.dsbar b,.dsbar .pile {margin-right:auto}
+.dslesson button,.dslesson select {font-weight:600;font-family:inherit;font-size:15px;padding:9px 14px;border:1px solid #52647a;background:#142132;color:#eef6ff;border-radius:7px;cursor:pointer}
+.dslesson button:disabled {opacity:.5;cursor:default}
+.dslesson button:hover,.dslesson button[aria-pressed=true] {color:var(--mint);border-color:var(--mint);background:#153738}
+.dslesson button.solid,.dslesson .now {background:var(--mint);color:#082325}
+.dslesson button.solid {margin-left:auto;font-weight:700}
+.dsbox,.walk {background:#111c2a;border:1px solid #3e5268;border-radius:12px;padding:2px 18px;margin:18px 0;overflow:hidden}
+.dsbox.dsfull {position:fixed;inset:0;z-index:9999;overflow:auto;margin:0;border-radius:0}
+.dsedit {display:grid;grid-template-columns:52px minmax(0,1fr);background:#080f19;margin:0 -18px}
+.dsedit textarea,.dsedit pre {margin:0;border:0;border-radius:0;padding:16px 12px;background:transparent;font:16px/26px ui-monospace,monospace;white-space:pre;color:#eff7ff;resize:none;width:100%;box-sizing:border-box}
+.dsedit textarea:focus {outline:1px solid var(--mint);outline-offset:-1px}
+.dsedit pre {color:#92afc6;text-align:right;overflow:hidden;height:0;min-height:100%;border-right:1px solid #314259}
+.dsresults {font:15px/1.8 monospace;overflow-wrap:anywhere;padding-bottom:14px}
+.tokens,.pile {display:flex;gap:4px;align-items:center;justify-content:center}
+.pile {flex-direction:column-reverse;min-width:80px;min-height:108px;border:2px solid #506579;border-top:none;padding:5px}
+.walk code {display:block;background:#203b45;font:bold 19px/30px monospace;min-width:32px;text-align:center;border-radius:4px}
+.pile code {width:100%}
+.walk strong {flex:1;text-align:center}

@@ -40,7 +40,7 @@ export function learningLevels(tracks: readonly Track[], saved: SavedProgress) {
     {
       title: "Backend Interview Toolkit",
       description:
-        "Go Backend Sprint: Idle Engine + Python & DSA. You have a backend project story and Python coding patterns to practice in timed mocks.",
+        "Go Backend Sprint: Idle Engine + DSA. You have a backend project story and coding patterns to practice in timed mocks.",
       requires: [0, 4],
     },
     {

@@ -20,7 +20,7 @@ export const tracks: Track[] = [
     "Go Core & Concurrency",
     "PostgreSQL",
     "Go Backend",
-    "Python & DSA",
+    "DSA",
     "Applied AI & Post-Training",
     "Go Platform",
   ][i],

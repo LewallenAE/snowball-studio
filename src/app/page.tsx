@@ -14,6 +14,8 @@ import { SprintTestSetup } from "./sprint-test-setup";
 import { isSprintTestLesson } from "../content/sprint-test-setup";
 import { SprintTypingPractice } from "./sprint-typing-practice";
 import { FloatingMentor } from "./floating-mentor";
+import { DsaLesson } from "./dsa-lesson";
+import { concepts } from "./dsa-data";
 import { PythonLadder, pythonFamilies } from "./python-ladder";
 import { learningLevels } from "../lib/levels";
 import { LearningProgress } from "./learning-progress";
@@ -202,8 +204,8 @@ export default function Review() {
     [u, setUnit] = useState(0),
     [step, setStep] = useState(0),
     [saved, setSaved] = useState<SavedProgress | null>(null),
-    [pythonLane, setPythonLane] = useState<"manipulation" | "interview">(
-      "manipulation",
+    [pythonLane, setPythonLane] = useState<"concept" | "manipulation" | "interview">(
+      "concept",
     ),
     [pythonFamily, setPythonFamily] = useState(0),
     [pythonLevel, setPythonLevel] = useState(0);
@@ -240,6 +242,8 @@ export default function Review() {
   const bars = learningLevels(courses, saved ?? { locked: [], qualifiedBosses: [] }).bars;
   const lastLessonId = unit.chunks.at(-1)?.id ?? "";
   const python = track.id === 4;
+  const reading = python && pythonLane === "concept" && !!active;
+  const nextChunk = unit.chunks[step+1] ?? track.units[u+1]?.chunks[0];
   const showLadder = python && pythonLane === "interview";
   const defense = active && unit.interviewDefense?.[active.id];
   function go(i: number, j = 0, k = 0) {
@@ -313,7 +317,11 @@ export default function Review() {
           aria-controls={selected ? "outline-" + course.id : undefined}
           onClick={() => {
             if (selected) setOutlineOpen(open => !open);
-            else go(i);
+            else if (id === 4) {
+              setPythonLane("concept");
+              const j = course.units.findIndex(v=>v.chunks.some(c=>c.id==="pyParens"));
+              go(i,j,course.units[j].chunks.findIndex(c=>c.id==="pyParens"));
+            } else go(i);
           }}>
           <span>{course.title}</span>
           {saved && <span className="course-count">{bar.done}/{bar.total}</span>}
@@ -323,7 +331,7 @@ export default function Review() {
         {selected && <nav id={"outline-" + course.id} hidden={!outlineOpen} key={m} aria-label="Unit steps">
           {python && <button className="python-outline" aria-pressed={showLadder}
             onClick={() => { setPythonLane("interview"); setMenu(false); }}>
-            Interview Problem Ladder
+            Python interview ladder
           </button>}
           {track.units.map((v, j) => {
             const done = v.chunks.filter(c => locked.includes(c.id)).length + Number(completeBosses.has(v.title));
@@ -338,9 +346,9 @@ export default function Review() {
                 </summary>
                 <div className="course-lessons">
                   {v.chunks.map((c, k) =>
-                    <button key={c.id} aria-pressed={!showLadder && u === j && step === k} onClick={() => { if (python) setPythonLane("manipulation"); go(m,j,k); }}>
+                    <button key={c.id} aria-pressed={!showLadder && u === j && step === k} onClick={() => { if (python) setPythonLane("concept"); go(m,j,k); }}>
                       <span className="course-mark" data-done={locked.includes(c.id)} aria-hidden="true">{locked.includes(c.id) ? "✓" : ""}</span>
-                      {c.name}
+                      {python ? concepts[c.id].title : c.name}
                     </button>
                   )}
                   <button aria-pressed={!showLadder && u === j && boss} onClick={() => { if (python) setPythonLane("manipulation"); go(m,j,v.chunks.length); }}
@@ -372,16 +380,17 @@ export default function Review() {
                 {planned("CSS")}
                 {planned("JavaScript / TypeScript")}
               </>)}
-              {group("Back End", legacy && [1, 3, 4, 6].includes(track.id), <>
+              {group("Back End", legacy && [1, 3, 6].includes(track.id), <>
                 {group("Go", legacy && [1, 3, 6].includes(track.id), <>
                   {courseRow(1)}
                   {courseRow(3)}
                   {courseRow(6)}
                 </>)}
-                {group("Python", python, courseRow(4))}
+                {planned("Python")}
                 {planned("Node.js")}
               </>)}
               {group("Databases", legacy && track.id === 2, courseRow(2))}
+              {courseRow(4)}
               {group("AI / ML", caisson, <>
                 {planned("Post-Training")}
                 {group("RL Environment Engineering", caisson && !qualification, <>
@@ -415,19 +424,20 @@ export default function Review() {
             <div
               className="dsa-lanes"
               role="group"
-              aria-label="Python and DSA lanes"
+              aria-label="DSA modes"
             >
+              <button aria-pressed={reading} onClick={()=>{setPythonLane("concept"); if(boss) go(m,u,0)}}>Concepts</button>
               <button
-                aria-pressed={!showLadder}
+                aria-pressed={pythonLane==="manipulation"}
                 onClick={() => setPythonLane("manipulation")}
               >
-                Manipulation Lab
+                Python drills
               </button>
               <button
                 aria-pressed={showLadder}
                 onClick={() => setPythonLane("interview")}
               >
-                Interview Problem Ladder
+                Python interview ladder
               </button>
             </div>
           )}
@@ -450,12 +460,13 @@ export default function Review() {
           {caisson && lane === "Training" && <RlTraining key={draftScope ?? "loading"} sessionKey={draftScope} />}
           {caisson && lane === "Interview Prep" && <RlInterviewGuide />}
           {qualification && <CaissonQualifications sidebar={sidebar} key={draftScope ?? "loading"} />}
-          {legacy && <div hidden={showLadder} className="dsa-lesson-view">
+          {reading && <DsaLesson key={active.id} id={active.id} next={nextChunk?.id} advance={() => unit.chunks[step+1] ? go(m,u,step+1) : go(m,u+1)}/>}
+          {legacy && !reading && <div hidden={showLadder} className="dsa-lesson-view">
             {python && (
               <p className="dsa-intro">
                 <strong>Manipulation Lab:</strong> drill Python operations and
                 pattern mechanics. For worked interview problems and variations,
-                choose Interview Problem Ladder.
+                choose Python interview ladder.
               </p>
             )}
             <small>

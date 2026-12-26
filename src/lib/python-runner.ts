@@ -122,20 +122,41 @@ addEventListener("message", (event) => {
 }, {once: true});
 </script>`;
 
+// JavaScript also runs in an opaque frame. Only the worker receives the submission.
+const jsHarness = String.raw`
+;self.onmessage = ({data}) => {
+  const cases = data.examples.map(([x, y]) => {
+    const test = "solve(" + JSON.stringify(x) + ")";
+    const expected = JSON.stringify(y);
+    try {
+      const actual = JSON.stringify(solve(x));
+      return {test, expected, actual: (actual ?? "undefined").slice(0,500), passed: actual === expected};
+    } catch (error) {
+      return {test, expected, passed:false, error:String(error).slice(0,500)};
+    }
+  });
+  postMessage({kind:"result", cases, output:""});
+};`;
+const jsPage = sandboxPage
+  .replace("'wasm-unsafe-eval' " + CDN + "; connect-src " + CDN, "; connect-src 'none'")
+  .replace(JSON.stringify(workerCode), () => "event.data.source, " + JSON.stringify("\n" + jsHarness))
+  .replace("worker.postMessage(event.data);", 'port.postMessage({kind:"running"}); worker.postMessage(event.data);')
+  .replace('worker.onerror = () => { port.postMessage({kind: "error"})', 'worker.onerror = e => { port.postMessage({kind:"result", cases:[], output:"", error:e.message || "Check JavaScript syntax."})');
+
 export function startPythonRun(
-  input: { source: string; checks: readonly string[]; anyPair: boolean },
+  input: { source: string; checks: readonly string[]; anyPair: boolean; examples?: [unknown,unknown][] },
   onRunning: () => void,
   onDone: (result: PythonResult) => void,
 ) {
   const frame = document.createElement("iframe");
   frame.hidden = true;
-  frame.title = "Isolated Python runner";
+  frame.title = input.examples ? "Isolated JavaScript runner" : "Isolated Python runner";
   frame.sandbox.add("allow-scripts");
   frame.referrerPolicy = "no-referrer";
   const channel = new MessageChannel();
   let closed = false;
   let timer = window.setTimeout(
-    () => fail("Python did not load. Check your connection and try again."),
+    () => fail(input.examples ? "JavaScript did not start." : "Python did not load. Check your connection and try again."),
     35000,
   );
 
@@ -171,14 +192,14 @@ export function startPythonRun(
       finish({ cases: data.cases, output: data.output, error: data.error });
     } else {
       fail(
-        "The Python runner could not start. Try again or check that your network allows the runtime download.",
+        input.examples ? "The JavaScript runner could not start." : "The Python runner could not start. Try again or check that your network allows the runtime download.",
       );
     }
   };
   frame.onload = () => {
     if (!closed) frame.contentWindow?.postMessage(input, "*", [channel.port2]);
   };
-  frame.srcdoc = sandboxPage;
+  frame.srcdoc = input.examples ? jsPage : sandboxPage;
   document.body.append(frame);
   return stop;
 }
