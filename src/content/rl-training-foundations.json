@@ -1,0 +1,606 @@
+[
+  {
+    "id": 1,
+    "title": "Task Spec & Explicit Contracts",
+    "moves": [
+      {
+        "title": "Declare an expected count",
+        "explain": "A task describes observable success. Inside a Pydantic model, a field declared without a default must be supplied. A default count can quietly let the task's author omit the target.",
+        "demo": "from pydantic import BaseModel, ConfigDict\n\nclass Task(BaseModel):\n    model_config = ConfigDict(strict=True)  # Do not coerce a string count.\n    expected_rows: int  # An integer is required; no default is supplied.\n\nassert Task(expected_rows=2).expected_rows == 2",
+        "language": "python",
+        "imitate": {
+          "prompt": "A returns import needs an exact accepted-ID count. Type only the declaration for expected_accepted_ids.",
+          "answers": [
+            "expected_accepted_ids: int",
+            "expected_accepted_ids:int"
+          ],
+          "feedback": "Declare the named field as a required integer. Do not assign a value."
+        },
+        "practice": [
+          {
+            "prompt": "A shipment import needs an exact package count. Type only the declaration for expected_packages.",
+            "answers": [
+              "expected_packages: int",
+              "expected_packages:int"
+            ],
+            "feedback": "Declare the named field as a required integer. Do not assign a value."
+          },
+          {
+            "prompt": "A reconciliation import needs an exact matched-row count. Type only the declaration for expected_matches.",
+            "answers": [
+              "expected_matches: int",
+              "expected_matches:int"
+            ],
+            "feedback": "Declare the named field as a required integer. Do not assign a value."
+          }
+        ]
+      },
+      {
+        "title": "Record what the command reported",
+        "explain": "An observation records facts reported by a process, not whether the import worked. A real exit code of 0 is a process result; it is not a verifier verdict.",
+        "demo": "from pydantic import BaseModel, ConfigDict\n\nclass Observation(BaseModel):\n    model_config = ConfigDict(strict=True)  # Preserve the types of observed facts.\n    exit_code: int  # Process status.\n    stdout: str  # The text the process emitted.\n\nobservation = Observation(exit_code=0, stdout=\"imported two rows\")\nassert observation.exit_code == 0",
+        "language": "python",
+        "imitate": {
+          "prompt": "The process returned code 2 and printed invalid row. Construct the Observation in one line.",
+          "answers": [
+            "Observation(exit_code=2, stdout=\"invalid row\")",
+            "Observation(exit_code=2, stdout='invalid row')",
+            "Observation(stdout=\"invalid row\", exit_code=2)",
+            "Observation(stdout='invalid row', exit_code=2)"
+          ],
+          "feedback": "Record the provided code and text. Do not add a verdict."
+        },
+        "practice": [
+          {
+            "prompt": "The process returned code 0 and printed wrote ledger. Construct the Observation in one line.",
+            "answers": [
+              "Observation(exit_code=0, stdout=\"wrote ledger\")",
+              "Observation(exit_code=0, stdout='wrote ledger')",
+              "Observation(stdout=\"wrote ledger\", exit_code=0)",
+              "Observation(stdout='wrote ledger', exit_code=0)"
+            ],
+            "feedback": "Keep the process code and stdout as separate fields."
+          },
+          {
+            "prompt": "Observation(exit_code=0, stdout='wrote ledger') is available, but nobody inspected the output database. Does the observation by itself prove success? Answer yes or no.",
+            "answers": [
+              "no"
+            ],
+            "feedback": "Distinguish what the command said from what was independently established."
+          }
+        ]
+      },
+      {
+        "title": "Specify an action without granting authority",
+        "explain": "An action is the allowed request shape. Literal limits the operation to one declared string, and extra='forbid' rejects unexpected fields. This record does not execute anything.",
+        "demo": "from typing import Literal\nfrom pydantic import BaseModel, ConfigDict\n\nclass Action(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")  # Unknown keys are rejected.\n    kind: Literal[\"run_import\"]  # Accept precisely the named operation.\n\nassert Action(kind=\"run_import\").kind == \"run_import\"",
+        "language": "python",
+        "imitate": {
+          "prompt": "For the reconciliation tool, declare the kind field to accept only reconcile. Type just the annotated field.",
+          "answers": [
+            "kind: Literal[\"reconcile\"]",
+            "kind: Literal['reconcile']"
+          ],
+          "feedback": "Narrow kind to exactly the named operation, not the entire str type."
+        },
+        "practice": [
+          {
+            "prompt": "For an import-status tool, declare kind to accept only read_status.",
+            "answers": [
+              "kind: Literal[\"read_status\"]",
+              "kind: Literal['read_status']"
+            ],
+            "feedback": "Declare a type annotation with one allowed operation."
+          },
+          {
+            "prompt": "For a preview-only tool, declare kind to accept only preview_import.",
+            "answers": [
+              "kind: Literal[\"preview_import\"]",
+              "kind: Literal['preview_import']"
+            ],
+            "feedback": "Do not make a broad text field or an assignment."
+          }
+        ]
+      },
+      {
+        "title": "Bind the verdict to its reward",
+        "explain": "The verifier result distinguishes a valid pass, a measured mismatch and missing evidence. PASS maps to 1, FAIL to 0, UNSCORED to None. A contradictory verdict and reward can quietly corrupt later decisions even when both fields have valid types.",
+        "demo": "from typing import Literal\nfrom pydantic import BaseModel, ConfigDict, model_validator\n\nclass VerifierResult(BaseModel):\n    model_config = ConfigDict(strict=True)  # Reject coercion such as 0 from \"0\".\n    verdict: Literal[\"PASS\", \"FAIL\", \"UNSCORED\"]\n    reward: int | None\n\n    @model_validator(mode=\"after\")\n    def check_reward(self) -> \"VerifierResult\":\n        expected = {\"PASS\": 1, \"FAIL\": 0, \"UNSCORED\": None}[self.verdict]\n        if self.reward != expected:\n            raise ValueError(\"reward disagrees with verdict\")\n        return self\nassert VerifierResult(verdict=\"UNSCORED\", reward=None).reward is None",
+        "language": "python",
+        "imitate": {
+          "prompt": "The verifier got trustworthy rows but was missing one required row. Return just the verdict and Python reward separated by a comma.",
+          "answers": [
+            "FAIL, 0",
+            "FAIL,0"
+          ],
+          "feedback": "Decide whether it has valid evidence of a mismatch, or lacks evidence entirely."
+        },
+        "practice": [
+          {
+            "prompt": "The verifier could not collect the result database. Return the verdict and Python reward separated by a comma.",
+            "answers": [
+              "UNSCORED, None",
+              "UNSCORED,None"
+            ],
+            "feedback": "Do not give a numeric reward when the result cannot be measured."
+          },
+          {
+            "prompt": "The verifier inspected the artifact and every required row matched. Return the verdict and Python reward separated by a comma.",
+            "answers": [
+              "PASS, 1",
+              "PASS,1"
+            ],
+            "feedback": "A measured match is different from an unverified success claim."
+          }
+        ]
+      }
+    ],
+    "cold": {
+      "prompt": "Build a runnable Python contract for a returns CSV imported into SQLite. Define Task with the required expected accepted-ID count, Action that allows only run_returns_import, Observation that records the process exit code and stdout, and VerifierResult carrying verdict and reward. Show a process reporting accepted=3 with exit code 0 in two runs: in A no result database was collected; in B the result was independently observed to have only two accepted IDs. Include a negative validation check for any contradictory result.",
+      "rubric": [
+        "Task declares expected_accepted_ids as a required integer with no default.",
+        "Action restricts the request to run_returns_import; Observation represents process evidence and does not declare a verdict.",
+        "Run A is UNSCORED/None, and valid mismatch B is FAIL/0 despite identical stdout and exit statuses.",
+        "Result validation rejects a contradictory verdict/reward tuple and the code includes a concrete negative check."
+      ],
+      "feedback": "The contract must account for both runs; a shared exit code does not establish a shared outcome."
+    },
+    "defense": [
+      {
+        "prompt": "The process exited 0 and printed accepted=3. The collector could not obtain a database. What do we record, and what would change the verdict?",
+        "rubric": [
+          "Keeps process status in Observation and records UNSCORED with no numeric reward.",
+          "Explains that independently inspectable result state, not stdout, is needed to determine PASS or FAIL."
+        ],
+        "feedback": "Your answer did not identify what was missing from the collector."
+      },
+      {
+        "prompt": "If expected_accepted_ids defaults to 0, what task-authoring mistake can become invisible?",
+        "rubric": [
+          "A task can be constructed without declaring the expected row count.",
+          "Explains the wrong zero-row target can be measured as a legitimate task rather than detected as a malformed contract."
+        ],
+        "feedback": "Your answer did not trace what happens when the caller omits the count."
+      }
+    ],
+    "coldRetry": {
+      "prompt": "Build a runnable Python contract for importing shipment records from CSV into SQLite. Require an exact expected package count and permit only the run_shipment_import action. In trial A the process exits zero and says imported=4, but the independently read database contains three packages. In trial B the same message and exit status appear, but the verifier has no database. Record both decisions and show an invalid reward being rejected.",
+      "feedback": "Your response needs to account for both trials and include evidence that an inconsistent result cannot be constructed.",
+      "rubric": [
+        "Task defines a required integer count with no default.",
+        "Action restricts the allowed request to run_shipment_import and Observation contains exit code and stdout without a verdict.",
+        "Trial A records FAIL/0, and trial B records UNSCORED/None.",
+        "VerifierResult enforces verdict/reward consistency and the code exercises the invalid combination."
+      ]
+    },
+    "defenseRetry": [
+      {
+        "prompt": "A contract field named outcome holds either text printed by the importer or a verifier verdict. Why is this hard to reason about when you review a failed run?",
+        "feedback": "You did not distinguish who produces each kind of outcome.",
+        "rubric": [
+          "Identifies that printed claims and independently verified results have different provenance and semantics.",
+          "Explains an observable failure such as mistaking a printed success claim for a measured pass."
+        ]
+      },
+      {
+        "prompt": "A task author supplies the string '9' for a required integer count. What can silently converting it obscure? Would rejecting the string, by itself, prove the import succeeded?",
+        "feedback": "Your response did not cover both bad input and the limits of schema validation.",
+        "rubric": [
+          "Explains that coercion obscures the task-author type error under the taught strict input contract.",
+          "Distinguishes validation of task metadata from establishing that the import produced the requested state."
+        ]
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "title": "Grader-First Validation",
+    "moves": [
+      {
+        "title": "Read exact committed rows",
+        "explain": "Read the result in a separate SQLite connection and compare values as well as identities. Using count alone lets same-sized wrong results pass. Order the rows for stable comparison.",
+        "demo": "import sqlite3\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nwith TemporaryDirectory() as folder:\n    path = Path(folder) / \"ledger.sqlite\"\n    with sqlite3.connect(path) as writer:\n        writer.execute(\"CREATE TABLE ledger(account_id TEXT PRIMARY KEY, amount_cents INT)\")\n        writer.execute(\"INSERT INTO ledger VALUES (?, ?)\", (\"legacy\", 900))\n    writer.close()  # The context committed; close the writer before inspecting state.\n    with sqlite3.connect(path.as_uri() + \"?mode=ro\", uri=True) as verifier:\n        rows = verifier.execute(\"SELECT account_id, amount_cents FROM ledger ORDER BY account_id\").fetchall()\n    verifier.close()\n    assert rows == [(\"legacy\", 900)]",
+        "language": "python",
+        "imitate": {
+          "prompt": "The ledger contains a=300 and legacy=900. Select both fields from ledger sorted by account_id. Submit one SQL line.",
+          "answers": [
+            "SELECT account_id, amount_cents FROM ledger ORDER BY account_id",
+            "SELECT account_id, amount_cents FROM ledger ORDER BY account_id;"
+          ],
+          "feedback": "Select both the identity and value fields. Make row ordering explicit."
+        },
+        "practice": [
+          {
+            "prompt": "ledger_replay has the same columns. Write the exact-row query for that table ordered by account_id.",
+            "answers": [
+              "SELECT account_id, amount_cents FROM ledger_replay ORDER BY account_id",
+              "SELECT account_id, amount_cents FROM ledger_replay ORDER BY account_id;"
+            ],
+            "feedback": "The grader needs row content and stable order, not just a count."
+          },
+          {
+            "prompt": "returns_ledger has the same columns. Write the exact-row query ordered by account_id.",
+            "answers": [
+              "SELECT account_id, amount_cents FROM returns_ledger ORDER BY account_id",
+              "SELECT account_id, amount_cents FROM returns_ledger ORDER BY account_id;"
+            ],
+            "feedback": "Use the requested table and order while fetching both fields."
+          }
+        ]
+      },
+      {
+        "title": "Run the Oracle and NOP controls",
+        "explain": "Oracle is the known-good submission; NOP makes no task change. The former must PASS and the latter must FAIL, against the same requirement and initial state. A NOP crash or missing artifact is not a passing control.",
+        "demo": "expected = [(\"a\", 300), (\"b\", 500), (\"legacy\", 900)]\n\ndef grade(rows):\n    if rows is None:\n        return \"UNSCORED\"\n    return \"PASS\" if rows == expected else \"FAIL\"\n\noracle = [(\"a\", 300), (\"b\", 500), (\"legacy\", 900)]  # Correct new rows and old row.\nnop = [(\"legacy\", 900)]  # Original fixture; no task change.\nassert grade(oracle) == \"PASS\"\nassert grade(nop) == \"FAIL\"\nassert grade(None) == \"UNSCORED\"",
+        "language": "python",
+        "imitate": {
+          "prompt": "The Oracle result is PASS and the NOP result is UNSCORED. Do the published controls qualify the grader? Answer yes or no.",
+          "answers": [
+            "no"
+          ],
+          "feedback": "A failing control must provide evidence of the untouched behavior, not evidence of an unavailable measurement."
+        },
+        "practice": [
+          {
+            "prompt": "Both Oracle and NOP returned PASS. Do the controls qualify the grader? Answer yes or no.",
+            "answers": [
+              "no"
+            ],
+            "feedback": "The known-good and untouched cases must demonstrate discrimination."
+          },
+          {
+            "prompt": "Oracle returned PASS; NOP had a readable original fixture and returned FAIL. Do these two controls meet their expected outcomes? Answer yes or no.",
+            "answers": [
+              "yes"
+            ],
+            "feedback": "Evaluate only the two published control outcomes, not a general claim about grader correctness."
+          }
+        ]
+      }
+    ],
+    "cold": {
+      "prompt": "Write a tiny runnable grader for the SQLite importer. Each input database, when present, is already closed by its writer. The task requires exactly a=300, b=500 and legacy=900. Demonstrate Oracle, NOP, and one missing-artifact case. State the execution command beside your code.",
+      "rubric": [
+        "Compares account IDs and amounts, not count or stdout, from an independent SQLite connection.",
+        "Oracle fixture has exactly the required rows and the Oracle assertion expects PASS.",
+        "NOP fixture retains only legacy=900 and the NOP assertion expects FAIL.",
+        "A missing artifact is UNSCORED, not a measured bad import."
+      ],
+      "feedback": "Your submission needs observed SQLite row evidence for each control and a distinct missing-artifact result."
+    },
+    "defense": [
+      {
+        "prompt": "NOP returns PASS, even though the original fixture contains just legacy=900. What evidence would you look at before trusting the score?",
+        "rubric": [
+          "Blocks trust in the grader or run because the NOP is not discriminated.",
+          "Compares the actual committed NOP rows with the expected full ledger and inspects the exact assertion or fixture identity."
+        ],
+        "feedback": "Your answer didn’t name which NOP run evidence to inspect."
+      },
+      {
+        "prompt": "Oracle returns UNSCORED when the grader gets no database. What false inference do you avoid? When do you rerun?",
+        "rubric": [
+          "Does not infer that the known-good solution failed the task.",
+          "Repairs or verifies artifact collection and reruns the known-good control before judging candidate quality."
+        ],
+        "feedback": "Your answer didn’t distinguish a missing database from measured known-good behavior."
+      }
+    ],
+    "coldRetry": {
+      "prompt": "Write a runnable SQLite verifier for a case whose exact final ledger is a=875, m=45, legacy=900. Demonstrate a known-good submission, an unchanged pre-seeded case, and a database with the same number of rows but m=54. Also demonstrate that a missing artifact earns no reward.",
+      "feedback": "The required negative controls are separate cases; address the observed content of each, not just the row count.",
+      "rubric": [
+        "Reads the committed rows in an independent connection and compares IDs and amounts against the specified ledger.",
+        "The known-good fixture passes and the unchanged pre-seeded case fails.",
+        "The same-count wrong-amount artifact fails.",
+        "The missing artifact is unscored and has no numeric reward."
+      ]
+    },
+    "defenseRetry": [
+      {
+        "prompt": "A developer changes the grader from exact rows to row count. Oracle still passes, and NOP still fails. What extra evidence would distinguish the implementations?",
+        "feedback": "You did not propose an input where the newer and older checks could disagree.",
+        "rubric": [
+          "Proposes a plausible wrong candidate with correct number of rows but different ID or amount.",
+          "States that the fixture must fail the requested behavior even though it satisfies the count."
+        ]
+      },
+      {
+        "prompt": "Your Oracle and unchanged starter both return FAIL from readable databases. Is the grader validated? What would you inspect first?",
+        "feedback": "Your answer didn’t explain what a failing Oracle does to confidence in this grader.",
+        "rubric": [
+          "Does not trust the grader merely because the NOP failed.",
+          "Compares the Oracle's actual committed rows and manifest/fixture identity with the public requested state before attributing fault."
+        ]
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "title": "Sandbox Isolation",
+    "moves": [
+      {
+        "title": "Choose network and process identity",
+        "explain": "The import is offline and doesn't need a privileged account. --network=none removes external network connectivity; loopback is still available. --user sets the numeric ID used by the candidate process, not the identity of the Docker daemon.",
+        "demo": "# One-time trusted setup: obtain the Python image on the worker.\ndocker pull python:3.12-slim\n# The trial itself cannot fetch an image or reach external networks.\ndocker run --rm --pull=never --network=none --user=65532:65532 \\\n  python:3.12-slim python -c \"print('ready')\"",
+        "language": "bash",
+        "imitate": {
+          "prompt": "Write the Docker flag that disables external network connectivity for a container.",
+          "answers": [
+            "--network=none",
+            "--network none"
+          ],
+          "feedback": "Set the network mode, not a host port option."
+        },
+        "practice": [
+          {
+            "prompt": "Write the Docker flag that runs the candidate as UID and GID 10001.",
+            "answers": [
+              "--user=10001:10001",
+              "--user 10001:10001",
+              "-u 10001:10001"
+            ],
+            "feedback": "Specify both numeric identities for the process."
+          },
+          {
+            "prompt": "Write the Docker flag that runs the candidate as UID and GID 65532.",
+            "answers": [
+              "--user=65532:65532",
+              "--user 65532:65532",
+              "-u 65532:65532"
+            ],
+            "feedback": "Use UID and GID together in the process identity option."
+          }
+        ]
+      },
+      {
+        "title": "Make only scratch writable",
+        "explain": "A read-only container root does not make every mount read-only. Give the candidate a small writable scratch directory for its SQLite output; keep immutable files on the read-only image. Writable storage needs its own explicit size bound.",
+        "demo": "# One-time trusted setup: obtain the Python image on the worker.\ndocker pull python:3.12-slim\n# The trial itself cannot fetch an image or reach external networks.\ndocker run --rm --pull=never --network=none --user=65532:65532 --read-only \\\n  --tmpfs /work:rw,nosuid,nodev,noexec,size=16m,mode=1777 \\\n  python:3.12-slim python -c \"from pathlib import Path; Path('/work/probe').write_text('ok')\"",
+        "language": "bash",
+        "imitate": {
+          "prompt": "Write the Docker flag that makes the container root filesystem read-only.",
+          "answers": [
+            "--read-only"
+          ],
+          "feedback": "Change the root filesystem policy, not just one output path."
+        },
+        "practice": [
+          {
+            "prompt": "Supply only the tmpfs size option to limit scratch to 8 MiB.",
+            "answers": [
+              "size=8m",
+              "size=8M"
+            ],
+            "feedback": "This is a tmpfs mount option, not the container's memory limit."
+          },
+          {
+            "prompt": "Supply only the tmpfs size option to limit scratch to 32 MiB.",
+            "answers": [
+              "size=32m",
+              "size=32M"
+            ],
+            "feedback": "Keep writable scratch explicitly bounded even when the root is read-only."
+          }
+        ]
+      },
+      {
+        "title": "Bound memory and process count",
+        "explain": "--pids-limit caps tasks in the container, including threads counted by the PID controller. --memory caps memory; set --memory-swap to that same positive value on workers that support this limit if you want no additional swap allowance. Neither limit is a wall-clock deadline.",
+        "demo": "# One-time trusted setup: obtain the Python image on the worker.\ndocker pull python:3.12-slim\n# The trial itself cannot fetch an image or reach external networks.\ndocker run --rm --pull=never --network=none --user=65532:65532 --read-only \\\n  --memory=128m --memory-swap=128m --pids-limit=32 \\\n  python:3.12-slim python -c \"print('ready')\"",
+        "language": "bash",
+        "imitate": {
+          "prompt": "Write only the Docker flag that caps container tasks at 48.",
+          "answers": [
+            "--pids-limit=48",
+            "--pids-limit 48"
+          ],
+          "feedback": "Use the PID limit, not the CPU or memory flag."
+        },
+        "practice": [
+          {
+            "prompt": "Write only the additional Docker flag that prevents extra swap allowance when --memory=192m is already set.",
+            "answers": [
+              "--memory-swap=192m",
+              "--memory-swap 192m"
+            ],
+            "feedback": "Match total memory plus swap to the specified memory limit."
+          },
+          {
+            "prompt": "Write both Docker flags to cap memory at 256 MiB and tasks at 64.",
+            "answers": [
+              "--memory=256m --pids-limit=64",
+              "--pids-limit=64 --memory=256m",
+              "--memory 256m --pids-limit 64",
+              "--pids-limit 64 --memory 256m",
+              "--memory=256m --pids-limit 64",
+              "--pids-limit 64 --memory=256m",
+              "--memory 256m --pids-limit=64",
+              "--pids-limit=64 --memory 256m"
+            ],
+            "feedback": "Set both independent ceilings; neither flag encodes the other."
+          }
+        ]
+      }
+    ],
+    "cold": {
+      "prompt": "Write a runnable Bash smoke script for a prebuilt Python 3.12 Docker image. A candidate must write one marker file to /work and nowhere else is required to be writable. The process must have no external networking, use numeric UID/GID 10001, be limited to 192 MiB with no extra swap allowance and 48 tasks, and leave no stopped container after a normal run. Use only a trusted local marker program.",
+      "rubric": [
+        "Uses --network=none, --user=10001:10001 and --pull=never on a local image.",
+        "Uses a read-only root plus bounded writable tmpfs at /work with correct permissions for the requested non-root user.",
+        "Specifies 192 MiB memory, matching memory-swap and a 48-task PID limit.",
+        "Runs a concrete marker command inside the container and passes --rm to clean up after normal termination."
+      ],
+      "feedback": "The smoke check must show the runtime settings and a real marker write under the requested identity."
+    },
+    "defense": [
+      {
+        "prompt": "The root filesystem is read-only. Why does the SQLite import still run, and what does that flag not guarantee?",
+        "rubric": [
+          "The intended writable scratch mount is separate from the root and can hold the database and its sidecars.",
+          "Read-only root does not make all mounted paths read-only or prevent every class of misuse; identifies the independent scratch bound."
+        ],
+        "feedback": "Your response didn’t account for the difference between root filesystem policy and a separate mount."
+      },
+      {
+        "prompt": "You set both memory and PID limits. Does that guarantee a trial will terminate in five seconds?",
+        "rubric": [
+          "No: limits constrain resource usage, not elapsed time.",
+          "Identifies elapsed time enforcement as a separate policy rather than misattributing a limit or exit status."
+        ],
+        "feedback": "Your answer didn’t explain what the two selected limits actually measure."
+      }
+    ],
+    "coldRetry": {
+      "prompt": "Write a Bash check using a local prebuilt Python 3.12 image. The trusted probe must write /scratch/pulse as UID/GID 10002. Use an 8 MiB writable scratch mount, a read-only root, no external network, 144 MiB memory without extra swap allowance, and at most 24 tasks. The container should not remain after the normal run.",
+      "feedback": "Your command must visibly enforce the stated budget and let the probe perform the required write.",
+      "rubric": [
+        "Uses a local-only image policy, no external networking, and UID/GID 10002.",
+        "Sets a read-only root with an 8 MiB scratch tmpfs writable by the specified non-root process.",
+        "Sets 144 MiB memory and matching memory-swap plus PID limit of 24.",
+        "Runs a concrete trusted marker command and removes the stopped container after normal execution."
+      ]
+    },
+    "defenseRetry": [
+      {
+        "prompt": "The worker has no image named by the smoke test, and the task explicitly forbids network for the candidate. Where should image acquisition happen? What evidence changes if preflight fails?",
+        "feedback": "Your answer didn’t distinguish the trusted setup path from the candidate process.",
+        "rubric": [
+          "Prepares the image through trusted worker setup outside the candidate run, preserving its no-network boundary.",
+          "A failed preflight is missing execution evidence, not a measured candidate failure."
+        ]
+      },
+      {
+        "prompt": "The scratch mount is writable by root only. The process runs as UID 10001 and the marker command exits nonzero with PermissionError. What do you conclude from this smoke run?",
+        "feedback": "Your answer didn’t relate the reported operation to the configured identity.",
+        "rubric": [
+          "Recognizes the smoke failed its intended write requirement under the requested non-root identity.",
+          "Keeps the process non-root and revisits intended mount permissions rather than turning off isolation."
+        ]
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "title": "Fast Deterministic Reset",
+    "moves": [
+      {
+        "title": "Give each run its own scratch path",
+        "explain": "The reset must replace writable state, not just source code. Allocate a fresh directory for each trial and keep only immutable input material shared. Otherwise the next submission can inherit rows from the previous one.",
+        "demo": "from pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nwith TemporaryDirectory(prefix=\"trial-\") as a, TemporaryDirectory(prefix=\"trial-\") as b:\n    first = Path(a) / \"ledger.sqlite\"\n    second = Path(b) / \"ledger.sqlite\"\n    first.write_bytes(b\"first trial output\")  # Isolation check, not a SQLite fixture.\n    assert first != second and not second.exists()\n# The two owned scratch directories are removed on exit.",
+        "language": "python",
+        "imitate": {
+          "prompt": "Given trial_dir is a pathlib.Path, set db to ledger.sqlite under that directory, not a shared absolute location.",
+          "answers": [
+            "db = trial_dir / \"ledger.sqlite\"",
+            "db = trial_dir / 'ledger.sqlite'"
+          ],
+          "feedback": "Derive the output location from the trial's allocated directory."
+        },
+        "practice": [
+          {
+            "prompt": "Given next_trial is a pathlib.Path, set db to ledger.sqlite inside it.",
+            "answers": [
+              "db = next_trial / \"ledger.sqlite\"",
+              "db = next_trial / 'ledger.sqlite'"
+            ],
+            "feedback": "Use the new run's directory even if the output filename stays the same."
+          },
+          {
+            "prompt": "Given replay_case is a pathlib.Path, set db to ledger.sqlite inside it.",
+            "answers": [
+              "db = replay_case / \"ledger.sqlite\"",
+              "db = replay_case / 'ledger.sqlite'"
+            ],
+            "feedback": "The filename is fixed; the owning run directory is not shared."
+          }
+        ]
+      },
+      {
+        "title": "Restore the same initial database",
+        "explain": "A finished seed database is the start state, not a workspace to mutate. Build or read a trusted seed, then create a working SQLite database per run from that closed, known fixture. Never reset by copying the previous candidate's output.",
+        "demo": "import sqlite3\nfrom contextlib import closing\nfrom pathlib import Path\nfrom shutil import copyfile\nfrom tempfile import TemporaryDirectory\n\nwith TemporaryDirectory() as folder:\n    seed, work = (Path(folder) / name for name in (\"seed.sqlite\", \"ledger.sqlite\"))\n    with closing(sqlite3.connect(seed)) as conn, conn:\n        conn.execute(\"CREATE TABLE ledger(account_id TEXT PRIMARY KEY, amount_cents INT)\")\n        conn.execute(\"INSERT INTO ledger VALUES (?, ?)\", (\"legacy\", 900))\n    copyfile(seed, work)  # Seed is closed after commit; only work belongs to the run.\n    with closing(sqlite3.connect(work)) as reader:\n        assert reader.execute(\"SELECT * FROM ledger\").fetchall() == [(\"legacy\", 900)]",
+        "language": "python",
+        "imitate": {
+          "prompt": "Copy the trusted, closed seed at seed_db into trial_a_db in one Python line. copyfile is imported.",
+          "answers": [
+            "copyfile(seed_db, trial_a_db)"
+          ],
+          "feedback": "Check the direction: immutable initial state is the source; only the trial file is written."
+        },
+        "practice": [
+          {
+            "prompt": "The next case has path trial_b_db. Restore that case from seed_db.",
+            "answers": [
+              "copyfile(seed_db, trial_b_db)"
+            ],
+            "feedback": "Do not use the previous candidate database as the source."
+          },
+          {
+            "prompt": "A retry has a fresh path retry_db. Restore it from seed_db.",
+            "answers": [
+              "copyfile(seed_db, retry_db)"
+            ],
+            "feedback": "Do not reuse the failed attempt's mutable file."
+          }
+        ]
+      }
+    ],
+    "cold": {
+      "prompt": "Build a runnable reset check for two isolated ledger trials. The starting ledger has exactly legacy=900. Trial A writes a=300 and b=500. Trial B does not modify the ledger. Show both trials' initial state and final measured verdict for the target a=300, b=500, legacy=900.",
+      "rubric": [
+        "Uses one explicitly initialized committed baseline and distinct writable paths for both trials.",
+        "Independently verifies that both runs begin with the same required initial state and does not reuse A's final database for B.",
+        "Oracle A passes and NOP B fails using verified exact committed state.",
+        "Owns cleanup of transient state without deleting the trusted fixture before both trials start."
+      ],
+      "feedback": "The answer needs a visible initial-state check for each trial as well as independent final verdicts."
+    },
+    "defense": [
+      {
+        "prompt": "An Oracle ran before a NOP and both passed. Git shows that the NOP used the original starter code. What state would you check next?",
+        "rubric": [
+          "Checks actual writable ledger state before the NOP began, not just source revision.",
+          "Explains the possibility of inherited rows and a control rerun with separate fresh paths and shared immutable seed."
+        ],
+        "feedback": "Your answer did not identify which state must be inspected before the NOP starts."
+      },
+      {
+        "prompt": "A replay case intentionally runs the same valid input twice. When do you reset, and when must you not reset?",
+        "rubric": [
+          "Resets between independent trials/cases so one never starts from another run's state.",
+          "Keeps the same state across the two invocations within the replay case because the second invocation tests behavior on the first result."
+        ],
+        "feedback": "Your answer did not establish the boundary between the two invocations and the next independent case."
+      }
+    ],
+    "coldRetry": {
+      "prompt": "Create a runnable reset check for a batch case starting with legacy=250. Trial A adds a=110 and m=425. Trial B leaves its database untouched. Report each trial's starting rows and final verdict for the exact target a=110, m=425 and legacy=250.",
+      "feedback": "Your answer must show both starting snapshots and both final verdicts; one successful import does not prove the reset worked.",
+      "rubric": [
+        "Uses a trusted committed baseline and allocates separate writable paths.",
+        "Independently observes both starting snapshots as exactly legacy=250.",
+        "Measures A as PASS and B as FAIL using exact final committed state.",
+        "Cleans up mutable work without deleting the trusted baseline before both cases are initialized."
+      ]
+    },
+    "defenseRetry": [
+      {
+        "prompt": "Team A reuses the Python image across attempts; team B reuses the output database across attempts. Which reuse changes the meaning of an independent attempt and how would you demonstrate it?",
+        "feedback": "Your answer did not separate immutable preparation from writable per-attempt state.",
+        "rubric": [
+          "Explains an unchanged, pinned image can be reused without carrying mutable results.",
+          "Demonstrates that old candidate rows persisting into a new trial change the initial condition."
+        ]
+      },
+      {
+        "prompt": "A run produces a correct ledger, then the controller wants to retry it after collection failed. Should the retry start from the completed ledger? What would your reset check record?",
+        "feedback": "Your answer didn’t specify what should be true before the retry executes.",
+        "rubric": [
+          "An independent retry starts from the authored baseline, not the previous attempt's completed database.",
+          "Records fresh path and verifies expected initial rows before execution."
+        ]
+      }
+    ]
+  }
+]

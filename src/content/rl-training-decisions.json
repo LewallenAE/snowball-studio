@@ -1,0 +1,515 @@
+[
+  {
+    "id": 9,
+    "title": "LLM-as-a-Judge Hygiene",
+    "moves": [
+      {
+        "title": "Put the SQLite check first",
+        "explain": "The deterministic verifier owns the import outcome. Send only verified PASS runs for subjective feedback on the explanation. Keep that feedback separate; a convincing explanation cannot repair incorrect rows or missing evidence.",
+        "demo": "def should_judge(verdict: str) -> bool:\n    return verdict == \"PASS\"  # Only independently verified outcomes reach the judge.\n\nassert should_judge(\"PASS\")\nassert not should_judge(\"FAIL\")\nassert not should_judge(\"UNSCORED\")",
+        "language": "python",
+        "imitate": {
+          "prompt": "The state verifier returned FAIL even though the explanation was excellent. Is a judge call allowed? Type the Python boolean.",
+          "answers": [
+            "False"
+          ],
+          "feedback": "Use the state verdict, not the explanation quality."
+        },
+        "practice": [
+          {
+            "prompt": "The worker lost the SQLite snapshot and the verifier returned UNSCORED. Is a judge call allowed? Type the Python boolean.",
+            "answers": [
+              "False"
+            ],
+            "feedback": "An unavailable measurement is not a verified import."
+          },
+          {
+            "prompt": "Exactly the required rows committed, and the verifier returned PASS. Is a rubric judge call allowed? Type the Python boolean.",
+            "answers": [
+              "True"
+            ],
+            "feedback": "Check which verdict meets the admission rule."
+          }
+        ]
+      },
+      {
+        "title": "Translate position into candidate identity",
+        "explain": "Run a pair in both orders with the same rubric. Map positional choices back to stable candidate IDs before comparing them. Agreement gives a pairwise preference; disagreement stays unresolved, not a vote for whichever candidate appears first.",
+        "demo": "def winner(order: tuple[str, str], choice: int) -> str:\n    if choice not in (1, 2):  # Reject responses outside the declared choice set.\n        raise ValueError(\"expected one-based position 1 or 2\")\n    return order[choice - 1]  # Convert display position to stable identity.\n\nforward = winner((\"A\", \"B\"), 1)\nreverse = winner((\"B\", \"A\"), 2)\nassert forward == reverse == \"A\"",
+        "language": "python",
+        "imitate": {
+          "prompt": "The order is (R, S) and the judge selects position 2. Type just the candidate ID.",
+          "answers": [
+            "S"
+          ],
+          "feedback": "Read the displayed order and count positions starting at 1."
+        },
+        "practice": [
+          {
+            "prompt": "The reversed order is (S, R) and the judge selects position 1. Type just the candidate ID.",
+            "answers": [
+              "S"
+            ],
+            "feedback": "The same position can point to a different candidate after a swap."
+          },
+          {
+            "prompt": "For (P, Q) the judge selects 1. For (Q, P) it also selects 1. Is the preference resolved? Type yes or no.",
+            "answers": [
+              "no",
+              "No"
+            ],
+            "feedback": "Compare identities, not the appearance of the numeric labels."
+          }
+        ]
+      }
+    ],
+    "cold": {
+      "prompt": "Implement a pure Python function review(verdict, orders, choices). It receives one deterministic verdict and two ordered pairs of candidate IDs with the corresponding one-based judge choices. Return a pair (original_verdict, winner_or_None). Cases: PASS with (A,B)/(B,A) and 2/1, PASS with those orders and 1/1, FAIL with those orders and 2/1, UNSCORED with those orders and 2/1. Show an assertion for each. Use no model service.",
+      "rubric": [
+        "The four tests distinguish stable agreement on B, positional disagreement, and both non-PASS states.",
+        "The original state verdict is returned intact and subjective preference is a separate field.",
+        "A positional label is resolved against its own order; unexpected positions do not silently select a candidate."
+      ],
+      "feedback": "Show outputs for the four cases and separate the state verdict from any candidate preference."
+    },
+    "defense": [
+      {
+        "prompt": "Swapping produces different identities for a pair, while the deterministic state check passes. What can you publish and what should remain unresolved?",
+        "rubric": [
+          "Keeps deterministic PASS.",
+          "Does not publish a stable pairwise preference or use a tiebreak based on order."
+        ],
+        "feedback": "Explain what the state check supports and what the swapped comparison supports."
+      },
+      {
+        "prompt": "My secondary judge likes a verbose explanation better, but its SQLite result has one extra ledger row. Can it outrank the passing candidate in the import score?",
+        "rubric": [
+          "The independent state check establishes a failure.",
+          "Separates any explanation metric from importer reward."
+        ],
+        "feedback": "Name the required SQLite evidence and whether the explanation changes it."
+      }
+    ],
+    "coldRetry": {
+      "prompt": "Build a pure Python function pick(verdict, left_order, right_order, picks) returning (verdict, candidate_id_or_None). Orders are (X,Y) and (Y,X). Test PASS with picks 1/2, PASS with 2/2, FAIL with 1/2, and UNSCORED with 1/2. Choices are one-based positions, not IDs.",
+      "feedback": "Provide all four observed output pairs and show how the implementation uses each order.",
+      "rubric": [
+        "First case preserves PASS and selects X; second keeps PASS without a resolved preference.",
+        "FAIL and UNSCORED retain the original verdict without a preference.",
+        "Resolves each choice in its supplied order."
+      ]
+    },
+    "defenseRetry": [
+      {
+        "prompt": "Both rubric calls choose position 2 but saw opposite orderings. The state gate passed. What results should your dashboard reflect?",
+        "feedback": "Distinguish the observable state result from the separate comparison result.",
+        "rubric": [
+          "Preserves PASS.",
+          "Maps choices to different candidate identities and reports the ranking unresolved."
+        ]
+      },
+      {
+        "prompt": "The candidate’s explanation is persuasive, but the verifier could not load the collected snapshot. Should a rubric score substitute for the import result?",
+        "feedback": "Explain what the missing database evidence does to the import verdict and judge admission.",
+        "rubric": [
+          "Keeps UNSCORED without a numeric import reward.",
+          "Does not use subjective scoring as substitute for missing state evidence."
+        ]
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "title": "Human Calibration & Agreement",
+    "moves": [
+      {
+        "title": "Freeze a human-labeled comparison set",
+        "explain": "A calibration row is the same example scored by both humans and the judge under a named rubric revision. Join by stable case ID. Never silently drop a row just because one side disagrees or is missing.",
+        "demo": "human = {\"case-a\": \"CLEAR\", \"case-b\": \"UNCLEAR\"}  # Frozen labels for one rubric.\njudge = {\"case-b\": \"CLEAR\", \"case-a\": \"CLEAR\"}  # Same IDs, different insertion order.\nassert human.keys() == judge.keys()  # Refuse unmatched coverage.\npairs = [(human[case_id], judge[case_id]) for case_id in sorted(human)]\nassert pairs == [(\"CLEAR\", \"CLEAR\"), (\"UNCLEAR\", \"CLEAR\")]",
+        "language": "python",
+        "imitate": {
+          "prompt": "Human IDs are a and b; judge IDs are b and a. Are the ID sets equal? Type the Python boolean.",
+          "answers": [
+            "True"
+          ],
+          "feedback": "Order is not the identity of a calibration case."
+        },
+        "practice": [
+          {
+            "prompt": "Human IDs are a and b; judge IDs are a and c. Can this batch be compared as a complete matched set? Type the Python boolean.",
+            "answers": [
+              "False"
+            ],
+            "feedback": "The two sets need actual matching cases, not just equal counts."
+          },
+          {
+            "prompt": "Human labels case-r UNCLEAR. Judge labels case-r CLEAR. In Python tuple syntax, type this case’s pair in human-then-judge order.",
+            "answers": [
+              "(\"UNCLEAR\", \"CLEAR\")",
+              "('UNCLEAR', 'CLEAR')"
+            ],
+            "feedback": "Read both labels for the same ID in the requested order."
+          }
+        ]
+      },
+      {
+        "title": "Subtract chance agreement",
+        "explain": "Cohen’s kappa is (observed agreement − expected agreement) / (1 − expected agreement). Compute expected agreement from both raters’ label frequencies, not from a hard-coded 50%. If expected agreement is 1, kappa is undefined.",
+        "demo": "def kappa(a: int, b: int, c: int, d: int) -> float | None:\n    # Rows are human CLEAR/UNCLEAR; columns are judge CLEAR/UNCLEAR.\n    n = a + b + c + d\n    if not n:\n        return None\n    observed = (a + d) / n  # Diagonal cells.\n    chance = ((a + b) * (a + c) + (c + d) * (b + d)) / n**2\n    return None if chance == 1 else (observed - chance) / (1 - chance)\n\nassert kappa(3, 1, 1, 3) == 0.5\nassert kappa(4, 0, 0, 0) is None",
+        "language": "python",
+        "imitate": {
+          "prompt": "Rows and columns are CLEAR then UNCLEAR. Counts are 4, 0, 0, 4 in row order. Type kappa as a decimal.",
+          "answers": [
+            "1.0",
+            "1"
+          ],
+          "feedback": "Calculate agreement on the diagonal and compare it to the marginal chance agreement."
+        },
+        "practice": [
+          {
+            "prompt": "Counts are 2, 2, 2, 2. Type kappa as a decimal.",
+            "answers": [
+              "0.0",
+              "0"
+            ],
+            "feedback": "Observed agreement equal to expected chance agreement gives no agreement beyond chance."
+          },
+          {
+            "prompt": "Counts are 9, 0, 0, 0. Type kappa as a decimal or Python None if it is undefined.",
+            "answers": [
+              "None"
+            ],
+            "feedback": "Check the denominator when both raters use only the same label."
+          }
+        ]
+      }
+    ],
+    "cold": {
+      "prompt": "The same eight cases were scored by frozen humans and two judge builds. Rows are human CLEAR/UNCLEAR; columns are judge CLEAR/UNCLEAR. Baseline matrix ((3, 1), (1, 3)); candidate matrix ((4, 0), (3, 1)). Report each kappa, the direction of drift, and which judgments would you review first. Note one remaining limitation.",
+      "rubric": [
+        "Baseline observed agreement 6/8 and kappa 0.50; candidate observed agreement 5/8 and kappa 0.25.",
+        "Identifies the increase in false CLEAR judgments on human UNCLEAR cases, rather than blaming better clearance.",
+        "Notes the small matched set, possible label ambiguity, or need to check slices before a production claim."
+      ],
+      "feedback": "Show both calculations, the label subset you would review and the limitation of this comparison."
+    },
+    "defense": [
+      {
+        "prompt": "Judge B reaches 95% raw agreement on an almost-all-CLEAR set. Does that prove it is better than Judge A?",
+        "rubric": [
+          "Uses marginal chance agreement or minority-class errors to explain why raw agreement is insufficient.",
+          "Asks for the same cases, rubric revision and matched human labels."
+        ],
+        "feedback": "Address shared population and performance beyond raw agreement."
+      },
+      {
+        "prompt": "A rubric revision changed what CLEAR means between two rounds. How do you diagnose whether the judge actually drifted?",
+        "rubric": [
+          "Compares both builds at a fixed rubric with human labels fit to that revision.",
+          "Treats rubric change as a separate variable and does not compare unmatched κ as direct drift."
+        ],
+        "feedback": "Show how the comparison holds the rubric and labels stable or separates the changes."
+      }
+    ],
+    "coldRetry": {
+      "prompt": "On the same ten frozen human cases and rubric, rows are human CLEAR/UNCLEAR and columns judge CLEAR/UNCLEAR. Baseline matrix ((4,1),(1,4)); new matrix ((5,0),(3,2)). Report both kappa values, drift direction, one category to inspect, and a limitation.",
+      "feedback": "Show agreement calculations for both matrices and connect the change to a specific labeled subset.",
+      "rubric": [
+        "Computes baseline κ 0.60 and new κ 0.40.",
+        "Identifies increased human UNCLEAR judged CLEAR; distinguishes drift from an overall case mix change.",
+        "States a limitation such as small n or unresolved class ambiguity."
+      ]
+    },
+    "defenseRetry": [
+      {
+        "prompt": "One human case has no corresponding judge row. Your teammate proposes calculating on the nine remaining rows and ignoring the missing one. What do you record?",
+        "feedback": "Account for the missing ID and the exact comparison population.",
+        "rubric": [
+          "Reports missing coverage and does not portray nine as the complete gold set.",
+          "Joins shared labels by case ID and makes any subset result explicit."
+        ]
+      },
+      {
+        "prompt": "Humans and the judge mark every case UNCLEAR. What does the raw observed agreement tell you, and is kappa usable here?",
+        "feedback": "Explain both observed agreement and whether the chance correction is defined.",
+        "rubric": [
+          "Reports all observed labels agree.",
+          "Explains chance agreement is 1, making κ undefined; requests varied labeled cases."
+        ]
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "title": "Eval Hygiene, Variance & Release Gating",
+    "moves": [
+      {
+        "title": "Split by case family before balancing",
+        "explain": "Near-duplicates from one importer case family stay in the same split. Balance the types of cases represented across splits without splitting variants of one source case. New row IDs alone do not prevent leakage.",
+        "demo": "train = {\"refund-batch\", \"basic-ledger\"}  # Stable source case families.\nheld_out = {\"preserve-legacy\", \"reject-conflict\"}\noverlap = train & held_out  # Shared families are leakage.\nassert not overlap\nassert train & {\"refund-batch\"} == {\"refund-batch\"}",
+        "language": "python",
+        "imitate": {
+          "prompt": "Train has family legacy-replay; held-out has legacy-replay with a different CSV amount. Type shared family ID.",
+          "answers": [
+            "legacy-replay"
+          ],
+          "feedback": "Use the shared source family, not the file name."
+        },
+        "practice": [
+          {
+            "prompt": "Train families are basic and malformed; held-out families are malformed and legacy. Type the single overlapping family ID.",
+            "answers": [
+              "malformed"
+            ],
+            "feedback": "Intersect the two sets of family IDs."
+          },
+          {
+            "prompt": "Train and held-out have different families but both include a “conflict” stratum. Does sharing a stratum name by itself mean leakage? Type yes or no.",
+            "answers": [
+              "no",
+              "No"
+            ],
+            "feedback": "A stratum is a grouping label; leakage concerns reused instances or related families."
+          }
+        ]
+      },
+      {
+        "title": "Count all-k success per task",
+        "explain": "pass^k is the fraction of tasks for which all k repeats passed. It is not pass@k, which asks whether at least one did. An UNSCORED repeat makes a task incomplete for this estimate: report coverage alongside the scored result.",
+        "demo": "def all_k(rows: list[tuple[str, ...]], k: int) -> tuple[int, int]:\n    eligible = [runs for runs in rows if len(runs) == k\n                and set(runs) <= {\"PASS\", \"FAIL\"}]  # Reject missing evidence.\n    successes = sum(all(run == \"PASS\" for run in runs) for runs in eligible)\n    return successes, len(eligible)  # Numerator and denominator, not just a rate.\n\nassert all_k([(\"PASS\", \"PASS\"), (\"PASS\", \"FAIL\"), (\"PASS\", \"UNSCORED\")], 2) == (1, 2)",
+        "language": "python",
+        "imitate": {
+          "prompt": "k=2. Tasks: PASS/PASS, FAIL/PASS, FAIL/FAIL. Type all-k passes over complete tasks as a fraction like 1/4.",
+          "answers": [
+            "1/3"
+          ],
+          "feedback": "At least one successful attempt does not make a repeat group reliable."
+        },
+        "practice": [
+          {
+            "prompt": "k=2. Tasks: PASS/PASS, PASS/UNSCORED, FAIL/PASS. Type complete task coverage as a fraction.",
+            "answers": [
+              "2/3"
+            ],
+            "feedback": "Count complete groups separately from all-pass groups."
+          },
+          {
+            "prompt": "k=3. Tasks: PASS/PASS/PASS, PASS/FAIL/PASS, PASS/PASS/UNSCORED. Type all-k passes over complete tasks as a fraction.",
+            "answers": [
+              "1/2"
+            ],
+            "feedback": "Exclude the incomplete group from this ratio without hiding it from coverage."
+          }
+        ]
+      },
+      {
+        "title": "Block releases on measurement validity",
+        "explain": "A release gate is a predicate on controls, coverage, and a predeclared quality threshold. Compare measured counts before promoting. A higher score does not override bad controls or too few valid paired observations.",
+        "demo": "def may_release(oracle_ok: bool, nop_ok: bool, paired: int, total: int, delta: float) -> bool:\n    coverage_ok = total > 0 and 100 * paired >= 95 * total  # Inclusive 95% floor.\n    return oracle_ok and nop_ok and coverage_ok and delta >= -0.02\n\nassert not may_release(True, True, 92, 100, 0.05)  # Better quality, poor coverage.\nassert may_release(True, True, 95, 100, -0.02)  # Both thresholds inclusive.",
+        "language": "python",
+        "imitate": {
+          "prompt": "Oracle and NOP match expectations, paired coverage is 94/100, and the measured delta is +0.07. Type release or block.",
+          "answers": [
+            "block",
+            "Block"
+          ],
+          "feedback": "Apply every gate, including the coverage floor."
+        },
+        "practice": [
+          {
+            "prompt": "Oracle passes but NOP also passes. Coverage is 100/100 and delta is +0.10. Type release or block.",
+            "answers": [
+              "block",
+              "Block"
+            ],
+            "feedback": "A control must produce its expected verdict, not just run successfully."
+          },
+          {
+            "prompt": "Controls meet expectations, coverage is 95/100, delta is −0.02. Type release or block.",
+            "answers": [
+              "release",
+              "Release"
+            ],
+            "feedback": "Remember whether the displayed boundaries are inclusive."
+          }
+        ]
+      }
+    ],
+    "cold": {
+      "prompt": "Draft a CI release verdict for two runs. Held-out has three families: baseline and candidate produce results on all basic and replay cases but only 18/20 conflict cases are paired and scored. Overall coverage is 98%; all controls behave as expected; overall delta is +0.04. The declared coverage floor is 95% in every critical family and conflict is critical. Explain how you would change the eval to resume promotion decisions without silently altering the denominator.",
+      "rubric": [
+        "Blocks release because conflict coverage is 90%, even though aggregate coverage and delta look good.",
+        "Reports missing cases separately and does not score infrastructure losses as FAIL.",
+        "Changes collection/retry or restores usable evidence before making a paired comparison on the same declared families."
+      ],
+      "feedback": "Include critical-family coverage and how missing cases should enter a paired release comparison."
+    },
+    "defense": [
+      {
+        "prompt": "A new build raises pass@3 but lowers pass^3. Can that happen, and what does each number mean for a workflow that must succeed repeatedly?",
+        "rubric": [
+          "Distinguishes any-pass from all-pass using repeated attempts on the same task.",
+          "Explains that more occasional success can coincide with less reliable success and points to all-pass for the repeated workflow."
+        ],
+        "feedback": "Identify what each metric counts on repeated attempts and which matches the reliability goal."
+      },
+      {
+        "prompt": "Our product team wants to move the coverage floor only after seeing a dirty run. What do you do?",
+        "rubric": [
+          "Keeps the predeclared release gate for the current result.",
+          "Any legitimate policy change is documented, prospectively governed and evaluated without erasing missingness."
+        ],
+        "feedback": "State what happens to the current decision and how you would version any later policy change."
+      }
+    ],
+    "coldRetry": {
+      "prompt": "A proposed release has valid Oracle/NOP, an overall paired quality gain, and 197/200 overall paired coverage. Critical replay slice: 16/18 paired scorable; unmatched cases share the same image revision and neither has a verified output. The declared minimum is 95% paired coverage per critical slice. State the transition decision, where you start investigating, and the denominator you would rerun.",
+      "feedback": "Use the declared per-slice gate and explain what evidence the missing cases still need.",
+      "rubric": [
+        "Blocks because 16/18 is below 95%, despite high overall coverage.",
+        "Chooses an evidence/collection investigation starting from the shared manifest detail; does not assume causation from the image revision alone.",
+        "Preserves unknowns separately and reruns paired cases against the same declared slice without encoding unscored as zero."
+      ]
+    },
+    "defenseRetry": [
+      {
+        "prompt": "A task passes on two of three scored repeats. A second case has one unscored repeat. Which contributes a pass to pass^3 and what belongs in coverage?",
+        "feedback": "State the all-repeat decision and account for the incomplete repeat group separately.",
+        "rubric": [
+          "The fully scored task is not an all-three pass.",
+          "The incomplete group lowers coverage and is not included as a scored all-three result."
+        ]
+      },
+      {
+        "prompt": "A holdout file was renamed and given fresh account IDs, but it was derived from a training fixture. The same labels and amounts are retained. Can it stay?",
+        "feedback": "Base the split decision on the relation between the underlying fixtures, not their filenames.",
+        "rubric": [
+          "Identifies shared source family as leakage despite superficially changed IDs.",
+          "Keeps related cases in one split and replaces the holdout with an independent family that covers the needed stratum."
+        ]
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "title": "Error Analysis & Full-Loop Defense",
+    "moves": [
+      {
+        "title": "Verify the measurement before attribution",
+        "explain": "A score describes the candidate only if the fixture, execution, captured state, and verifier can support it. An invalid measurement can still produce a useful incident trace; it cannot produce a model reward.",
+        "demo": "def attribution(evidence_ok: bool, controls_ok: bool, outcome: str) -> str:\n    if not evidence_ok or not controls_ok:  # Validate before interpreting scores.\n        return \"measurement-invalid\"\n    return \"inspect-candidate\" if outcome == \"FAIL\" else \"no-failure\"\n\nassert attribution(False, True, \"FAIL\") == \"measurement-invalid\"\nassert attribution(True, True, \"FAIL\") == \"inspect-candidate\"",
+        "language": "python",
+        "imitate": {
+          "prompt": "Database artifact missing; controls match expectations; dashboard says FAIL. Type measurement-invalid or inspect-candidate.",
+          "answers": [
+            "measurement-invalid"
+          ],
+          "feedback": "Valid controls cannot replace the evidence for this attempt."
+        },
+        "practice": [
+          {
+            "prompt": "The snapshot is intact and the expected Oracle passes and NOP fails. Exact rows differ on the submitted case. Type measurement-invalid or inspect-candidate.",
+            "answers": [
+              "inspect-candidate"
+            ],
+            "feedback": "Establish valid evidence before looking at the candidate behavior."
+          },
+          {
+            "prompt": "Captured state is intact, but NOP unexpectedly passes under this verifier. Type measurement-invalid or inspect-candidate.",
+            "answers": [
+              "measurement-invalid"
+            ],
+            "feedback": "Control failure calls into question what the verdict measures."
+          }
+        ]
+      },
+      {
+        "title": "Run the smallest comparison that separates causes",
+        "explain": "Write at least two plausible explanations for a symptom. Change one component at a time while holding the relevant evidence fixed. If the comparison cannot separate the explanations, keep the cause unknown instead of assigning blame.",
+        "demo": "old = {\"artifact\": \"ledger-19\", \"task\": \"fixture-2\", \"verifier\": \"v7\"}\nnew = {**old, \"verifier\": \"v8\"}  # Same captured evidence and task.\nchanged = sorted(key for key in old if old[key] != new[key])\nassert changed == [\"verifier\"]",
+        "language": "python",
+        "imitate": {
+          "prompt": "You suspect the grader caused a jump after rollout. Reuse the same candidate artifact and task. Which one version changes? Type candidate, grader, task, or runtime.",
+          "answers": [
+            "grader"
+          ],
+          "feedback": "Pick the changing component that distinguishes your hypothesis."
+        },
+        "practice": [
+          {
+            "prompt": "The same grader gives different verdicts on different candidate artifacts and different fixture versions. Does this isolate the cause? Type yes or no.",
+            "answers": [
+              "no",
+              "No"
+            ],
+            "feedback": "Multiple version changes confound the comparison."
+          },
+          {
+            "prompt": "The runtime may be dropping evidence. Replay the same fixed submission and fixture with the same grader, changing one worker setting. Type candidate, grader, task, or runtime.",
+            "answers": [
+              "runtime"
+            ],
+            "feedback": "The targeted variation is where evidence collection occurs."
+          }
+        ]
+      }
+    ],
+    "cold": {
+      "prompt": "15-minute practical: review the ledger importer release packet. The task requires valid.csv (a=300,b=500), legacy=900 unchanged, replay unchanged, and malformed.csv atomic rollback. Trial A: candidate reports success; independent snapshot contains a=300,c=500,legacy=900. Trial B: worker disconnected before artifact collection. Trial C: published spec says duplicate input must be a no-op, but the verifier requires the CLI to reject duplicates; a database trace shows unchanged rows and an exit of 0. Trial D: the new grader passes both the known-good Oracle and NOP. In the critical malformed slice the candidate has only 18/20 paired scored cases. Deliver a four-row triage table (verdict or validity, likely owner, evidence, next check), one controlled replay, and a release decision. Outline how your task, harness, runtime and verifier stay separate. Use unknown when you do not have enough evidence.",
+      "rubric": [
+        "Trial A uses independent rows as candidate failure evidence, not the success message; Trial B preserves an UNSCORED runtime evidence loss.",
+        "Trial C identifies a task contract versus verifier disagreement and withholds trust in that verdict; Trial D treats NOP PASS as invalid measurement.",
+        "Proposes an observable one-variable replay, stating what remains fixed and what result would distinguish causes.",
+        "Blocks release on failed controls and 90% paired coverage in the critical slice, without imputing zero rewards.",
+        "States separate authority boundaries for task contract, typed harness, isolated runtime, and external verifier."
+      ],
+      "feedback": "Give per-run evidence and disposition, then one controlled check and a release decision with reasons."
+    },
+    "defense": [
+      {
+        "prompt": "The same artifact passes v7 and fails v8, with all other manifest fields held fixed. What have you proved, and what have you not proved?",
+        "rubric": [
+          "Proves a version-sensitive measurement on this artifact.",
+          "Does not prove which verifier is correct or that the model changed; compare against frozen contract and controls."
+        ],
+        "feedback": "Separate what the replay proved from whether either measurement is correct."
+      },
+      {
+        "prompt": "No evidence separates an ambiguous task spec from a grader defect. The release manager wants a single attribution now. What do you say?",
+        "rubric": [
+          "Records unknown or unresolved without guessing and preserves raw score and evidence.",
+          "Names one discriminating check against the declared spec and gives a release consequence while validity is uncertain."
+        ],
+        "feedback": "Preserve the uncertainty and name the smallest check that could resolve it."
+      }
+    ],
+    "coldRetry": {
+      "prompt": "15-minute replay room: the same importer requires exact ledger rows, legacy preserved, idempotent replay, and malformed batches to roll back. X: independent snapshot contains a required row and an extra row after a claimed success. Y: verifier lost its inputs when a worker stopped. Z: public task requires rollback on bad input; current expected-state fixture mistakenly includes the first good row. New judge build passes Oracle but NOP is UNSCORED. Critical replay coverage is 22/25 against the declared 95% gate. Deliver triage rows for X/Y/Z and NOP, a one-variable follow-up with expected outcomes, and a release decision. Label task, harness, runtime and verifier boundaries.",
+      "feedback": "Show the evidence chain per run, what the replay keeps fixed, and which release gates apply.",
+      "rubric": [
+        "X is candidate/state mismatch; Y is operationally UNSCORED rather than a model fail.",
+        "Z is a verifier/fixture conflict with the public contract; NOP UNSCORED invalidates the control run.",
+        "Follow-up changes one meaningful component with fixed evidence and testable outcomes.",
+        "Blocks on control and coverage failures and assigns separate task, harness, runtime and verifier authorities."
+      ]
+    },
+    "defenseRetry": [
+      {
+        "prompt": "The old runner and verifier changed on the same day. A stored candidate snapshot still exists and a score flipped. What is the first comparison you run?",
+        "feedback": "Specify the unchanged artifacts, the one version you vary, and the conclusion that would support.",
+        "rubric": [
+          "Regrades the same captured snapshot and contract under old and new verifier versions only.",
+          "A difference demonstrates verifier sensitivity, not improved model execution."
+        ]
+      },
+      {
+        "prompt": "A worker restart brings back a trial with no output artifact, but the model message claims the database is correct. Can training use a zero reward?",
+        "feedback": "Account for the claim separately from the evidence and say what goes into training.",
+        "rubric": [
+          "Leaves the trial UNSCORED and records the artifact loss with its runtime context.",
+          "Does not treat either the claim or a numeric zero as real task feedback."
+        ]
+      }
+    ]
+  }
+]

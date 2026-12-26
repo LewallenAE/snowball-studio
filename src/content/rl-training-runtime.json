@@ -1,0 +1,609 @@
+[
+  {
+    "id": 5,
+    "title": "Agent Tool Harness",
+    "moves": [
+      {
+        "title": "Dispatch by a trusted tool table",
+        "explain": "The model returns a tool name. Trusted harness code looks it up by exact key and makes the call. Unknown names produce a rejection, not a fallback command.",
+        "demo": "def dispatch(name, tools):\n    # The registry is assembled by the harness, never by the model.\n    operation = tools.get(name)\n    if operation is None:\n        return \"REJECTED\"\n    return operation()\n\ntools = {\"inspect_ledger\": lambda: \"READ_OK\"}\nassert dispatch(\"inspect_ledger\", tools) == \"READ_OK\"\nassert dispatch(\"import_ledger\", tools) == \"REJECTED\"",
+        "language": "python",
+        "imitate": {
+          "prompt": "A registry contains only \"show_columns\". A request asks for \"show_rows\". Type the dispatch result.",
+          "answers": [
+            "REJECTED"
+          ],
+          "feedback": "Dispatch is an exact lookup; a similar name is not registered."
+        },
+        "practice": [
+          {
+            "prompt": "A registry contains \"inspect_csv\" with a handler returning CSV_OK. The request names \"inspect_csv\". Type the result.",
+            "answers": [
+              "CSV_OK"
+            ],
+            "feedback": "Dispatch is an exact lookup; a similar name is not registered."
+          },
+          {
+            "prompt": "A registry contains \"inspect_ledger\". A request asks for \"inspect_ledger_extra\". Type the result.",
+            "answers": [
+              "REJECTED"
+            ],
+            "feedback": "Dispatch is an exact lookup; a similar name is not registered."
+          }
+        ]
+      },
+      {
+        "title": "Check the permission tier before calling",
+        "explain": "The tool table decides which operations are implemented; the session tier narrows which are authorized. Check both before invocation. A known tool is not automatically a permitted tool.",
+        "demo": "tier_permissions = {\"inspect\": {\"inspect_ledger\"}, \"edit\": {\"inspect_ledger\", \"import_ledger\"}}\n\ndef authorize(tier, name):\n    # Unrecognized tiers receive no privileges.\n    return name in tier_permissions.get(tier, set())\n\nassert authorize(\"inspect\", \"inspect_ledger\")\nassert not authorize(\"inspect\", \"import_ledger\")\nassert not authorize(\"unknown\", \"import_ledger\")",
+        "language": "python",
+        "imitate": {
+          "prompt": "The inspect tier permits inspect_ledger only. It requests import_ledger. Type the Python boolean.",
+          "answers": [
+            "False",
+            "false"
+          ],
+          "feedback": "Evaluate the session's permission set, before looking at the effect of the call."
+        },
+        "practice": [
+          {
+            "prompt": "The edit tier permits inspect_ledger and import_ledger. It requests inspect_ledger. Type the Python boolean.",
+            "answers": [
+              "True",
+              "true"
+            ],
+            "feedback": "Evaluate the session's permission set, before looking at the effect of the call."
+          },
+          {
+            "prompt": "A session has an unrecognized tier and requests inspect_ledger. Type the Python boolean.",
+            "answers": [
+              "False",
+              "false"
+            ],
+            "feedback": "Evaluate the session's permission set, before looking at the effect of the call."
+          }
+        ]
+      },
+      {
+        "title": "Cap each request by the episode clock",
+        "explain": "A per-call timeout alone lets repeated calls overrun the episode. Use a monotonic clock for elapsed time, clamp each call to the time left, and bound loop steps separately. Pass this limit to the runtime that owns the process.",
+        "demo": "def call_budget(now, deadline, next_step, step_cap, timeout):\n    # Count all requests, starting at step zero, including rejected ones.\n    if now >= deadline or next_step >= step_cap:\n        return None\n    return min(timeout, deadline - now)\n\nassert call_budget(18, 20, 1, 3, 5) == 2\nassert call_budget(18, 20, 3, 3, 5) is None",
+        "language": "python",
+        "imitate": {
+          "prompt": "Now is 18, the deadline is 21, the next step is 2, the cap is 4, and the tool timeout is 5. Type the allowed seconds.",
+          "answers": [
+            "3"
+          ],
+          "feedback": "Both budgets must have room before a tool call may start."
+        },
+        "practice": [
+          {
+            "prompt": "Now is 15, the deadline is 30, the next step is 4, and the cap is 4. Type the return value.",
+            "answers": [
+              "None",
+              "none"
+            ],
+            "feedback": "Both budgets must have room before a tool call may start."
+          },
+          {
+            "prompt": "Now is 10, the deadline is 30, the next step is 0, the cap is 4, and the tool timeout is 3. Type the allowed seconds.",
+            "answers": [
+              "3"
+            ],
+            "feedback": "Both budgets must have room before a tool call may start."
+          }
+        ]
+      }
+    ],
+    "cold": {
+      "prompt": "Build `dispatch(action, tier, next_step, now, deadline, runtime)` for the CSV→SQLite episode. The admitted operations are `inspect_ledger` (either tier) and `import_ledger` (edit only). The episode admits at most four requests and each operation has a 3-second limit. The runtime takes a tool name and timeout and returns an Observation. Write the function and tests for a valid request plus three distinct rejected or exhausted requests. Assume validated Action inputs; use a monotonic time value supplied by the caller.",
+      "rubric": [
+        "Dispatches only exact admitted operation names; unknown requests never invoke runtime.",
+        "Enforces inspect versus edit permission before runtime invocation and fails closed for unknown tiers.",
+        "Rejects zero remaining time and next_step >= 4 before invoking runtime.",
+        "Passes min(3, remaining episode seconds) to runtime and returns its Observation.",
+        "Tests assert no runtime invocation for each rejected request."
+      ],
+      "feedback": "Show whether any blocked request actually reached the runtime, and show the effective timeout on an admitted request."
+    },
+    "defense": [
+      {
+        "prompt": "The model requests the same unknown tool repeatedly. Why does a wall-clock deadline alone not satisfy the loop contract?",
+        "rubric": [
+          "Rejected requests consume step budget.",
+          "A separate deadline bounds elapsed time; the cap bounds decisions and rejected requests."
+        ],
+        "feedback": "Identify the evidence for denial and for non-execution."
+      },
+      {
+        "prompt": "The user has edit permission and the last request is admitted with one second left. The runtime reports timeout. What can you claim from this?",
+        "rubric": [
+          "Permission is independent of the time budget, which must be clamped to one second.",
+          "Timeout is execution evidence, not proof that the task completed or earned a particular reward."
+        ],
+        "feedback": "Account separately for elapsed time and for requests consumed."
+      }
+    ],
+    "coldRetry": {
+      "prompt": "A runner handles a reconcile session with tier `inspect` and tool cap 3. Write the dispatcher. The trusted functions are `describe_csv` (all admitted tiers) and `apply_csv` (`edit` only). Both have a 2-second limit and the session has a supplied monotonic deadline. Show one permitted call with 1 second remaining and denied calls for a wrong tier, an unknown action, and an exhausted budget.",
+      "rubric": [
+        "Only exact registered tools reach the runtime; validates tier ahead of execution.",
+        "No call is made after cap or deadline, including when remaining time is zero.",
+        "Applied timeout is min(2, remaining); returns actual runtime Observation.",
+        "Tests explicitly check call count or absence for each denied request."
+      ],
+      "feedback": "Show whether any blocked request actually reached the runtime, and show the effective timeout on an admitted request."
+    },
+    "defenseRetry": [
+      {
+        "prompt": "A request names a valid write tool. The access tier was not recognized by the application. Which evidence would let an incident reviewer verify no write ran?",
+        "rubric": [
+          "Shows a denied observation or audit record for the unknown tier.",
+          "Shows runtime was not invoked; does not infer authorization from a valid tool name."
+        ],
+        "feedback": "Identify the evidence for denial and for non-execution."
+      },
+      {
+        "prompt": "Three failed requests have consumed the entire step cap but 30 seconds remain. Can the next well-formed read run? Defend your answer.",
+        "rubric": [
+          "It cannot run because all requests, including failures, count.",
+          "Wall clock and step cap constrain independent dimensions."
+        ],
+        "feedback": "Account separately for elapsed time and for requests consumed."
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "title": "Verifier Anti-Cheat",
+    "moves": [
+      {
+        "title": "Transfer a sealed artifact",
+        "explain": "The candidate finishes before you capture evidence. The trusted collector approves the bytes received and passes a fixed artifact reference to the verifier. If the received bytes differ, no trustworthy comparison was made.",
+        "demo": "from hashlib import sha256\n\ndef matches_snapshot(collector_digest, payload):\n    # Compare the bytes received with the trusted collector's record.\n    return sha256(payload).hexdigest() == collector_digest\n\nsnapshot = b\"a,120\"\ndigest = sha256(snapshot).hexdigest()\nassert matches_snapshot(digest, snapshot)\nassert not matches_snapshot(digest, snapshot + b\"\\n\")",
+        "language": "python",
+        "imitate": {
+          "prompt": "The trusted digest was recorded for bytes A. The verifier receives byte-identical A. Type the result.",
+          "answers": [
+            "True",
+            "true"
+          ],
+          "feedback": "A digest ties evidence to exact bytes; missing evidence is not a scored mismatch."
+        },
+        "practice": [
+          {
+            "prompt": "The trusted digest is for A. The received bytes differ only by one newline. Type the result.",
+            "answers": [
+              "False",
+              "false"
+            ],
+            "feedback": "A digest ties evidence to exact bytes; missing evidence is not a scored mismatch."
+          },
+          {
+            "prompt": "Collection never returns an artifact, so the verifier cannot compare bytes. Type the verdict.",
+            "answers": [
+              "UNSCORED"
+            ],
+            "feedback": "A digest ties evidence to exact bytes; missing evidence is not a scored mismatch."
+          }
+        ]
+      },
+      {
+        "title": "Compare rows, not candidate claims",
+        "explain": "Keep the expected row set in the verifier’s context, not in the candidate workspace. Sort and compare exact account/amount tuples; equal counts are not enough. Preserve duplicates in this comparison instead of reducing results to a set.",
+        "demo": "def compare_rows(expected, observed):\n    # None means there is no independently readable snapshot.\n    if observed is None:\n        return \"UNSCORED\"\n    return \"PASS\" if sorted(observed) == sorted(expected) else \"FAIL\"\n\nexpected = [(\"a\", 120), (\"b\", 300)]\nassert compare_rows(expected, [(\"b\", 300), (\"a\", 120)]) == \"PASS\"\nassert compare_rows(expected, [(\"a\", 120), (\"c\", 300)]) == \"FAIL\"",
+        "language": "python",
+        "imitate": {
+          "prompt": "Expected a=120, b=300. Independently observed b=300, a=120. Type the verdict.",
+          "answers": [
+            "PASS"
+          ],
+          "feedback": "The verifier needs independently observed rows, not the candidate's exit text or a row count."
+        },
+        "practice": [
+          {
+            "prompt": "Expected a=120. Independently observed a=120 twice. Type the verdict.",
+            "answers": [
+              "FAIL"
+            ],
+            "feedback": "The verifier needs independently observed rows, not the candidate's exit text or a row count."
+          },
+          {
+            "prompt": "Expected a=120. The candidate prints \"done\", but no snapshot can be opened. Type the verdict.",
+            "answers": [
+              "UNSCORED"
+            ],
+            "feedback": "The verifier needs independently observed rows, not the candidate's exit text or a row count."
+          }
+        ]
+      },
+      {
+        "title": "Read the database on the verifier side",
+        "explain": "The SQLite snapshot is already sealed and includes all committed state required for the read. The verifier opens that copy read-only, selects the required evidence and closes its own connection. Do not run candidate code inside the verifier.",
+        "demo": "from pathlib import Path\nimport sqlite3\nfrom tempfile import TemporaryDirectory\n\nwith TemporaryDirectory() as root:\n    path = Path(root) / \"fixture.db\"\n    writer = sqlite3.connect(path)\n    writer.execute(\"CREATE TABLE ledger(account_id TEXT, amount_cents INTEGER)\")\n    writer.execute(\"INSERT INTO ledger VALUES (?, ?)\", (\"a\", 120))\n    writer.commit()\n    writer.close()\n    reader = sqlite3.connect(path.as_uri() + \"?mode=ro\", uri=True)\n    rows = reader.execute(\"SELECT account_id, amount_cents FROM ledger\").fetchall()\n    reader.close()\n    assert rows == [(\"a\", 120)]",
+        "language": "python",
+        "imitate": {
+          "prompt": "The verifier must read only the amount, not the account ID. Write the SQL query against ledger.",
+          "answers": [
+            "SELECT amount_cents FROM ledger",
+            "SELECT amount_cents FROM ledger;"
+          ],
+          "feedback": "Select the exact columns requested, in the stated order, from ledger."
+        },
+        "practice": [
+          {
+            "prompt": "The verifier must read only account_id from ledger. Write the SQL query.",
+            "answers": [
+              "SELECT account_id FROM ledger",
+              "SELECT account_id FROM ledger;"
+            ],
+            "feedback": "Select the exact columns requested, in the stated order, from ledger."
+          },
+          {
+            "prompt": "The verifier must read both fields, account first, from ledger. Write the SQL query.",
+            "answers": [
+              "SELECT account_id, amount_cents FROM ledger",
+              "SELECT account_id, amount_cents FROM ledger;"
+            ],
+            "feedback": "Select the exact columns requested, in the stated order, from ledger."
+          }
+        ]
+      }
+    ],
+    "cold": {
+      "prompt": "Implement `verify(snapshot, collector_digest, expected_rows)` for the importer. `snapshot` is either a bounded, sealed standalone SQLite file or missing. The only table is `ledger(account_id, amount_cents)`. The file belongs to a completed candidate case and neither expected rows nor verifier code were in the candidate workspace. Return verdict, reward, and a concrete reason. Write tests using a committed database, a readable same-count wrong database, and missing evidence. Do not execute the importer in this verifier.",
+      "rubric": [
+        "Treats missing evidence, digest mismatch, and SQLite read failure as UNSCORED with null reward and a reason.",
+        "Validates the sealed artifact against the trusted digest and opens it independently read-only.",
+        "Compares exact rows, including account, amount, and multiplicity, without trusting candidate output or execution.",
+        "Returns PASS/1 or FAIL/0 only on independently readable verified evidence and tests all three verdicts."
+      ],
+      "feedback": "Show three verdict/reward pairs tied to trusted artifact integrity and independently read exact rows."
+    },
+    "defense": [
+      {
+        "prompt": "A candidate exits zero and prints the right total, but independent rows have the wrong account. Defend the verdict.",
+        "rubric": [
+          "FAIL/0 because the trusted snapshot proves a contract mismatch.",
+          "Neither exit status nor textual totals override the row-level evidence."
+        ],
+        "feedback": "Say whether committed evidence is established before deciding a mismatch."
+      },
+      {
+        "prompt": "A developer wants to pass the private expected rows to the candidate process to save a second launch. Where do you draw the boundary?",
+        "rubric": [
+          "Candidate gets public contract and case inputs but not verifier logic, private expected results, or verdict authority.",
+          "Verifier reads fixed bounded artifacts with its own trusted inputs; this preserves independence."
+        ],
+        "feedback": "State which account-to-amount evidence is wrong despite the aggregate."
+      }
+    ],
+    "coldRetry": {
+      "prompt": "Reconcile a sealed output database against `legacy=900, a=120`. Build an independent `verify()` for this case. Create three proof fixtures: committed exact rows; a readable database that keeps the total but splits the amount using an extra account; and a snapshot whose bytes do not match the trusted collector record. Show verdict and reward for all three.",
+      "rubric": [
+        "Checks artifact digest before opening and does not treat candidate stdout as evidence.",
+        "Independently reads SQLite read-only and compares exact rows, preserving multiplicity.",
+        "Exact result PASS/1; readable wrong state FAIL/0; artifact integrity failure UNSCORED/null.",
+        "Does not include candidate code or let it determine expected rows."
+      ],
+      "feedback": "Show three verdict/reward pairs tied to trusted artifact integrity and independently read exact rows."
+    },
+    "defenseRetry": [
+      {
+        "prompt": "Your verifier’s expected row set is complete but the artifact was copied while the writer was still running. What must you establish before classifying a missing row?",
+        "rubric": [
+          "Establish a completed and independently captured committed snapshot.",
+          "Absent reliable snapshot evidence requires UNSCORED, not a scored mismatch."
+        ],
+        "feedback": "Say whether committed evidence is established before deciding a mismatch."
+      },
+      {
+        "prompt": "A count check and total check both pass; the independent evidence swaps amounts between two accounts. What evidence decides this verdict?",
+        "rubric": [
+          "Matching counts and totals do not imply contract compliance.",
+          "Exact account-to-amount mapping is wrong, so grade FAIL/0 on the valid artifact."
+        ],
+        "feedback": "State which account-to-amount evidence is wrong despite the aggregate."
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "title": "Trajectory Logging & Trace Reconstruction",
+    "moves": [
+      {
+        "title": "Record one typed event per action",
+        "explain": "The harness records case and trial identifiers, the step index, the requested operation and the observed outcome. Put the exact measured duration in its own numeric field. A reward summary cannot tell you which request actually occurred.",
+        "demo": "import json\n\ndef event(trial_id, step, action, outcome, duration_ms):\n    # A log line contains one JSON object, owned by the harness.\n    return json.dumps(dict(trial_id=trial_id, step=step, action=action,\n                           outcome=outcome, duration_ms=duration_ms)) + \"\\n\"\n\nline = event(\"trial-a\", 0, \"inspect_ledger\", \"OK\", 14)\nassert json.loads(line)[\"duration_ms\"] == 14",
+        "language": "python",
+        "imitate": {
+          "prompt": "A record contains duration_ms=12 and outcome=\"OK\". Type the field holding the duration.",
+          "answers": [
+            "duration_ms"
+          ],
+          "feedback": "Keep operation, observed result, timing, and ordinal in separate fields."
+        },
+        "practice": [
+          {
+            "prompt": "A record contains action=\"import_ledger\" and outcome=\"TIMEOUT\". Type the operation the model requested.",
+            "answers": [
+              "import_ledger"
+            ],
+            "feedback": "Keep operation, observed result, timing, and ordinal in separate fields."
+          },
+          {
+            "prompt": "A record contains trial_id=\"b\", step=7 and outcome=\"REJECTED\". Type the field that orders this request inside its trial.",
+            "answers": [
+              "step"
+            ],
+            "feedback": "Keep operation, observed result, timing, and ordinal in separate fields."
+          }
+        ]
+      },
+      {
+        "title": "Rebuild the steps without assuming arrival order",
+        "explain": "Parallel workers may deliver events out of order. Filter to the requested trial, sort by step, then verify a contiguous zero-based sequence. Duplicates and gaps make this trace incomplete even if it has a final verdict.",
+        "demo": "def reconstruct(records, trial_id):\n    events = sorted((r for r in records if r[\"trial_id\"] == trial_id),\n                    key=lambda r: r[\"step\"])\n    if [r[\"step\"] for r in events] != list(range(len(events))):\n        raise ValueError(\"trace gap or duplicate\")\n    return events\n\nrecords = [{\"trial_id\": \"a\", \"step\": 1}, {\"trial_id\": \"a\", \"step\": 0}]\nassert [r[\"step\"] for r in reconstruct(records, \"a\")] == [0, 1]",
+        "language": "python",
+        "imitate": {
+          "prompt": "Trial b arrives at steps 2, 0 and 1. Type its reconstructed list of steps.",
+          "answers": [
+            "[0, 1, 2]",
+            "[0,1,2]"
+          ],
+          "feedback": "Check only the requested trial and require contiguous steps from zero."
+        },
+        "practice": [
+          {
+            "prompt": "Trial a has steps 0 and 2. Does reconstruct return or reject? Type RETURN or REJECT.",
+            "answers": [
+              "REJECT"
+            ],
+            "feedback": "Check only the requested trial and require contiguous steps from zero."
+          },
+          {
+            "prompt": "The combined stream is a:0, b:0, a:1. Reconstruct b and type its list of steps.",
+            "answers": [
+              "[0]"
+            ],
+            "feedback": "Check only the requested trial and require contiguous steps from zero."
+          }
+        ]
+      },
+      {
+        "title": "Tie the verdict to actual evidence",
+        "explain": "Emit an evidence identifier only after collection. Attach the verifier revision and snapshot identifier to the outcome record. Two measurements of the same saved snapshot can differ if the verifier revision changed; keep both rows.",
+        "demo": "def measurement_key(trial_id, evidence_id, verifier_revision):\n    # New verifier revisions do not overwrite the old measurement.\n    return trial_id, evidence_id, verifier_revision\n\noriginal = measurement_key(\"t1\", \"artifact-a\", \"v1\")\nreplay = measurement_key(\"t1\", \"artifact-a\", \"v2\")\nassert original != replay\nassert original[:2] == replay[:2]",
+        "language": "python",
+        "imitate": {
+          "prompt": "The trial and artifact stayed fixed; the measurement uses new verifier rules. Which key field changed? Type the parameter name.",
+          "answers": [
+            "verifier_revision"
+          ],
+          "feedback": "The trial links the episode, evidence identifies bytes, and the verifier revision identifies the scoring rules."
+        },
+        "practice": [
+          {
+            "prompt": "Replay uses the same trial and verifier but a different captured database. Which key field changed? Type the parameter name.",
+            "answers": [
+              "evidence_id"
+            ],
+            "feedback": "The trial links the episode, evidence identifies bytes, and the verifier revision identifies the scoring rules."
+          },
+          {
+            "prompt": "Two rows share trial_id, evidence_id, and verifier_revision. Do they have the same measurement key? Type YES or NO.",
+            "answers": [
+              "YES"
+            ],
+            "feedback": "The trial links the episode, evidence identifies bytes, and the verifier revision identifies the scoring rules."
+          }
+        ]
+      }
+    ],
+    "cold": {
+      "prompt": "Build a JSON Lines recorder and `reconstruct(lines, trial_id)` for the importer. Each event has trial ID, step, validated action, outcome and duration in milliseconds. Include one rejected request and one completed request in your test data. Another trial’s lines arrive interleaved. A separate saved measurement identifies the verified artifact and verifier revision. Demonstrate the returned trace and how a missing step is reported.",
+      "rubric": [
+        "Writes one parseable JSON object per line with the exact requested metadata.",
+        "Retains rejected requests and does not infer outcomes from action or verdict alone.",
+        "Filters by trial, sorts by numeric step, and explicitly detects duplicates and gaps.",
+        "Keeps evidence and verifier revision separate and avoids overwriting original measurements on rescoring."
+      ],
+      "feedback": "Show a reconstruction for each trial, include all observed outcomes, and keep both scoring revisions."
+    },
+    "defense": [
+      {
+        "prompt": "Step 0 is present and step 2 reports success. How do you know what step 1 did?",
+        "rubric": [
+          "Cannot infer it; mark the trajectory incomplete.",
+          "The final outcome may be stored separately but is not proof of the missing event."
+        ],
+        "feedback": "Explain how a duplicate affects completeness without deleting the original logs."
+      },
+      {
+        "prompt": "You regrade a stored artifact under a new verifier. Which fields stay fixed, which changes, and why retain both measurements?",
+        "rubric": [
+          "Trial and artifact reference stay fixed; verifier revision changes.",
+          "Keeping both isolates the measurement change and preserves original evidence."
+        ],
+        "feedback": "Name what is held fixed in the comparison and what changed."
+      }
+    ],
+    "coldRetry": {
+      "prompt": "Write JSON Lines and reconstruction for two importer trials named `morning` and `night`. Include a timeout observation and a denied tool call. Take a five-line mixed stream that contains a duplicate step for `night`, preserve both original observations, and report which trial is reconstructable. Record two scoring revisions for a byte-identical artifact without losing the first measurement.",
+      "rubric": [
+        "Writes parseable structured event lines with trial, step, action, outcome, and duration.",
+        "Keeps timeout and denial distinct from task reward.",
+        "Sorts within each trial and rejects the duplicated sequence while retaining raw events.",
+        "Stores separate measurements for the same trial and artifact when grader revision differs."
+      ],
+      "feedback": "Show a reconstruction for each trial, include all observed outcomes, and keep both scoring revisions."
+    },
+    "defenseRetry": [
+      {
+        "prompt": "Two workers produce step 2 twice for the same trial, once as ERROR and once as OK. What can you conclude from arrival order?",
+        "rubric": [
+          "Cannot establish which result belongs in the canonical trace from arrival order alone.",
+          "Preserves both events, reports duplicate ordinal, and does not infer the missing provenance."
+        ],
+        "feedback": "Explain how a duplicate affects completeness without deleting the original logs."
+      },
+      {
+        "prompt": "The final reward changed after a judge deploy. How can the event and artifact records show whether the agent itself behaved differently?",
+        "rubric": [
+          "Compare original recorded actions/observations and hold the artifact fixed while rescoring.",
+          "Keep revision-specific results; a score change on unchanged evidence does not prove agent behavior changed."
+        ],
+        "feedback": "Name what is held fixed in the comparison and what changed."
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "title": "Async Rollout & Verifier Queue",
+    "moves": [
+      {
+        "title": "Separate producer and verifier capacity",
+        "explain": "CPU sandboxes produce completed evidence; verifier workers consume it independently of the rollout or GPU learner. A bounded queue puts pressure back on the producer: await put waits when the verifier is behind instead of retaining unlimited evidence.",
+        "demo": "import asyncio\n\nasync def main():\n    queue = asyncio.Queue(maxsize=1)\n    await queue.put(\"sealed-artifact-a\")\n    # The only slot is occupied until a verifier receives the item.\n    assert queue.full()\n    assert await queue.get() == \"sealed-artifact-a\"\n    queue.task_done()\n\nasyncio.run(main())",
+        "language": "python",
+        "imitate": {
+          "prompt": "The queue capacity is 2 and holds 2 artifacts. A producer awaits a third put. Before a verifier takes an item, type WAIT or ACCEPT.",
+          "answers": [
+            "WAIT"
+          ],
+          "feedback": "Queue capacity tracks queued items, not all in-flight verifier work; bound verifier concurrency separately."
+        },
+        "practice": [
+          {
+            "prompt": "Capacity is 2 and one artifact remains queued. A producer awaits another put. Type WAIT or ACCEPT.",
+            "answers": [
+              "ACCEPT"
+            ],
+            "feedback": "Queue capacity tracks queued items, not all in-flight verifier work; bound verifier concurrency separately."
+          },
+          {
+            "prompt": "Capacity is 1 and a verifier has taken the only queued item. No other producers are waiting. The next put arrives. Type WAIT or ACCEPT.",
+            "answers": [
+              "ACCEPT"
+            ],
+            "feedback": "Queue capacity tracks queued items, not all in-flight verifier work; bound verifier concurrency separately."
+          }
+        ]
+      },
+      {
+        "title": "Hold capacity until actual work stops",
+        "explain": "A cancelled waiter does not necessarily stop the underlying external process. The sandbox supervisor must finish cleanup before that worker slot becomes available again. This example uses a cooperative child, and the finally block waits for its cancellation to finish.",
+        "demo": "import asyncio\n\nasync def run_with_slot(slot, work):\n    async with slot:\n        child = asyncio.create_task(work())\n        try:\n            return await asyncio.wait_for(asyncio.shield(child), 1)\n        finally:\n            child.cancel()\n            await asyncio.gather(child, return_exceptions=True)\n\nasync def work():\n    return \"finished\"\n\nassert asyncio.run(run_with_slot(asyncio.Semaphore(1), work)) == \"finished\"",
+        "language": "python",
+        "imitate": {
+          "prompt": "The deadline expired, but the sandbox is still awaiting confirmed teardown. Is its slot HELD or FREE?",
+          "answers": [
+            "HELD"
+          ],
+          "feedback": "A slot accounts for real work; release it once cleanup is confirmed."
+        },
+        "practice": [
+          {
+            "prompt": "The wrapper exited with timeout, and the supervisor confirmed the actual external process is gone. Is the slot HELD or FREE?",
+            "answers": [
+              "FREE"
+            ],
+            "feedback": "A slot accounts for real work; release it once cleanup is confirmed."
+          },
+          {
+            "prompt": "The provider call is done but the sandbox still has work running. For the sandbox capacity cap, is the slot HELD or FREE?",
+            "answers": [
+              "HELD"
+            ],
+            "feedback": "A slot accounts for real work; release it once cleanup is confirmed."
+          }
+        ]
+      },
+      {
+        "title": "Publish a terminal result once",
+        "explain": "Attempts can retry or arrive twice. Key a terminal result by logical trial ID, not by attempt ID. A uniqueness constraint plus conflict handling makes publication idempotent; a scheduler still has to decide which completed attempt is eligible to publish.",
+        "demo": "import sqlite3\n\nwith sqlite3.connect(\":memory:\") as db:\n    db.execute(\"CREATE TABLE result(trial_id TEXT PRIMARY KEY, verdict TEXT NOT NULL)\")\n    insert = (\"INSERT INTO result VALUES (?, ?) \"\n              \"ON CONFLICT(trial_id) DO NOTHING\")\n    db.execute(insert, (\"t1\", \"PASS\"))\n    db.execute(insert, (\"t1\", \"PASS\"))\n    assert db.execute(\"SELECT COUNT(*) FROM result\").fetchone()[0] == 1",
+        "language": "python",
+        "imitate": {
+          "prompt": "Trial t1 has two delivery attempts for the same accepted result. How many terminal result rows?",
+          "answers": [
+            "1"
+          ],
+          "feedback": "Use the logical trial key for publication; keep attempt IDs in separate history."
+        },
+        "practice": [
+          {
+            "prompt": "Two distinct trials t1 and t2 each have an accepted result and each redelivers it. How many terminal rows?",
+            "answers": [
+              "2"
+            ],
+            "feedback": "Use the logical trial key for publication; keep attempt IDs in separate history."
+          },
+          {
+            "prompt": "Fill only the conflict target in ON CONFLICT(___) DO NOTHING when exact duplicate deliveries are keyed by logical trial.",
+            "answers": [
+              "trial_id"
+            ],
+            "feedback": "Use the logical trial key for publication; keep attempt IDs in separate history."
+          }
+        ]
+      }
+    ],
+    "cold": {
+      "prompt": "Sketch one runnable local simulation with a bounded CPU rollouts queue, a separately bounded verifier, and a SQLite terminal result table for the CSV importer. Supply fixtures for two successful deliveries of the same result and one straggler for which teardown completes after the controller timeout. Record the straggler's unscored attempt separately from the terminal result. Show that the duplicate cannot create a second terminal row.",
+      "rubric": [
+        "Separates artifact production from verification with bounded waiting and bounded verifier concurrency.",
+        "Holds actual sandbox capacity until async cleanup completes and does not confuse a cancelled waiter with stopped work.",
+        "Represents an invalid straggler attempt as UNSCORED/null with evidence rather than reward zero; records attempts separately.",
+        "Uses an atomic trial-keyed idempotent publication rule for an eligible terminal result and demonstrates deduplication."
+      ],
+      "feedback": "Show how admission, actual cleanup, and trial-keyed publication behave in the fixtures."
+    },
+    "defense": [
+      {
+        "prompt": "The bounded queue is full and model workers could generate twice as many rollouts. What happens if you increase only producer concurrency?",
+        "rubric": [
+          "Backpressure should block admission; raising producer concurrency does not increase verifier throughput.",
+          "Queue wait and verifier capacity distinguish the bottleneck, without silently dropping scored or unscored attempts."
+        ],
+        "feedback": "Distinguish the pending count from the verifier’s in-flight work."
+      },
+      {
+        "prompt": "A straggler later returns after an eligible retry already published a result. What may the old attempt still do?",
+        "rubric": [
+          "May append attempt diagnostics or trace evidence under its own ID.",
+          "Must not overwrite the committed terminal result; publication is keyed by logical trial and eligibility is enforced separately."
+        ],
+        "feedback": "Separate attempt history from the single accepted trial result."
+      }
+    ],
+    "coldRetry": {
+      "prompt": "Create a local simulation in which a rollout returns one sealed database while the verifier is busy. Bound the pending-artifact queue at one, run two consumers under a shared verifier capacity of one, and simulate a timed-out rollout that still needs cleanup. Deliver the first trial’s result twice; show that no second result is published and that the timeout attempt has no numeric reward.",
+      "rubric": [
+        "Demonstrates producer backpressure with maxsize=1 and a separate verifier capacity of one.",
+        "Retains timed-out sandbox slot until actual cleanup, then releases it.",
+        "Stores timeout attempt as UNSCORED/null with provenance separately from any scored terminal result.",
+        "Uses atomic unique trial-key publication and tests duplicate delivery."
+      ],
+      "feedback": "Show how admission, actual cleanup, and trial-keyed publication behave in the fixtures."
+    },
+    "defenseRetry": [
+      {
+        "prompt": "The in-memory queue is empty, but every verifier is busy. May the controller infer nobody is using verifier CPU?",
+        "rubric": [
+          "Queue depth measures items waiting, not in-progress worker occupancy.",
+          "Uses a separate in-flight metric and concurrency cap."
+        ],
+        "feedback": "Distinguish the pending count from the verifier’s in-flight work."
+      },
+      {
+        "prompt": "An earlier attempt is timed out and still shutting down when a replacement commits a valid result. Why are attempts and terminal result keyed differently?",
+        "rubric": [
+          "Each attempt retains independent timeout/cleanup/evidence telemetry.",
+          "A logical trial has one accepted terminal result; late or duplicate attempts cannot publish a replacement."
+        ],
+        "feedback": "Separate attempt history from the single accepted trial result."
+      }
+    ]
+  }
+]
