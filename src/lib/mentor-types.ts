@@ -1,6 +1,11 @@
 export type MentorTarget =
   | { kind: "lesson" | "boss"; track: number; chunk: string }
-  | { kind: "problem"; family: number; level: number };
+  | { kind: "problem"; family: number; level: number }
+  | {
+      kind: "rl-interview";
+      module: 0 | 1;
+      practice: "guide" | "coach" | "drill" | "artifact";
+    };
 
 export type MentorMessage = {
   role: "learner" | "mentor";

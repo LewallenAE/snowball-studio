@@ -1,0 +1,73 @@
+.guide {
+  max-width: 64rem;
+  min-width: 0;
+}
+.guide h1 {
+  margin-block: 1.25rem;
+}
+.guide h2 {
+  margin-block: 1.8rem 0.7rem;
+}
+.guide h3 {
+  margin-block: 1.4rem 0.55rem;
+}
+.guide p,
+.guide li {
+  line-height: 1.6;
+}
+.guide p {
+  margin-block: 0.65rem;
+}
+.guide pre {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.guide blockquote {
+  border-inline-start: 3px solid currentColor;
+  margin-block: 1rem;
+  padding-inline-start: 1rem;
+  line-height: 1.6;
+}
+.table {
+  overflow-x: auto;
+  margin-block: 1rem;
+}
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th,
+.table td {
+  text-align: left;
+  padding: 0.65rem;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  vertical-align: top;
+  min-width: 8rem;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.65rem;
+}
+.footer {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+.footer form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.footer input {
+  padding: 0.45rem;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+.guide textarea {
+  width: 100%;
+  min-height: 10rem;
+  margin-block: 0.5rem;
+}

@@ -1,3 +1,4 @@
+import { artifact, drillRubric, drillStages, guide } from "../content/rl-interview";
 import { modules } from "../content/tracks";
 import { otherFamilies, ranks, twoSum } from "../content/python-ladder";
 import { ask } from "./instructor";
@@ -16,6 +17,27 @@ const ladder = [twoSum, ...otherFamilies.map((family) => family.rungs)];
 function readContext(value: unknown) {
   if (!value || typeof value !== "object") return null;
   const t = value as Record<string, unknown>;
+  if (t.kind === "rl-interview") {
+    const { module, practice } = t;
+    if (
+      (module !== 0 && module !== 1) ||
+      (practice !== "guide" && practice !== "coach" && practice !== "drill" && practice !== "artifact") ||
+      (module === 0 && practice !== "guide")
+    ) return null;
+    const context = practice === "guide" ? guide[module] :
+      practice === "drill" ? { questions: drillStages, rubric: drillRubric } :
+      practice === "artifact" ? { exercise: artifact } :
+      { ticket: "Ticket 1 only", contract: "score_rows(expected, observed) returns PASS/1 for identical exact rows, FAIL/0 for a mismatch, and UNSCORED/null for unavailable evidence. Use an independent SQLite reader. Require valid evidence for both replay snapshots and unchanged state when a malformed or conflicting batch is rejected." };
+    return {
+      kind: t.kind,
+      module,
+      practice,
+      context,
+      guidance: practice === "guide"
+        ? "Teach one concept at a time. Work an example before asking for a variation. Stay within this module. Do not introduce future modules."
+        : "Review evidence in the learner’s submitted answer or diff. Quote the exact evidence for each finding, distinguish missing evidence from observed bugs, suggest one correction at a time, and do not give away the solution before an attempt. You may assess the answer against the rubric, but cannot run code or unlock progress.",
+    };
+  }
   if (t.kind === "problem") {
     if (
       typeof t.family !== "number" ||

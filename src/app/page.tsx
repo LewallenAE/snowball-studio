@@ -4,6 +4,8 @@ import { AiProject } from "./ai-project";
 import { AiEvalLane } from "./ai-eval-lane";
 import { caissonHash } from "../lib/caisson-types";
 import { CaissonQualifications } from "./caisson-qualifications";
+import { RlInterviewGuide } from "./rl-interview-guide";
+import { guideHash } from "../content/rl-interview";
 import { lessonPlacement } from "../content/engineering-workflow";
 import { LocalDatabaseSetup } from "./local-database-setup";
 import { FileTarget, WorkflowDetails } from "./engineering-workflow";
@@ -202,10 +204,11 @@ export default function Review() {
     [pythonLevel, setPythonLevel] = useState(0);
   useEffect(() => {
     function chooseCaissonFromHash() {
-      if (!caissonHash.test(window.location.hash)) return;
+      const hash = window.location.hash;
+      if (!caissonHash.test(hash) && !guideHash.test(hash)) return;
       const index = modules.findIndex((module) => module.id === 5);
       if (index >= 0) {
-        setLane("Curriculum");
+        setLane(guideHash.test(hash) ? "Interview Prep" : "Curriculum");
         setModule(index);
         setUnit(0);
         setStep(0);
@@ -215,7 +218,7 @@ export default function Review() {
     window.addEventListener("hashchange", chooseCaissonFromHash);
     return () => window.removeEventListener("hashchange", chooseCaissonFromHash);
   }, []);
-  const [lane, setLane] = useState<"Curriculum" | "Local Workbook" | "Legacy Units">("Curriculum");
+  const [lane, setLane] = useState<"Interview Prep" | "Curriculum" | "Local Workbook" | "Legacy Units">("Interview Prep");
   const [sidebar, setSidebar] = useState<HTMLDivElement | null>(null);
   const locked = saved?.locked ?? [];
   const completeBosses = new Set(saved?.qualifiedBosses ?? []);
@@ -233,7 +236,7 @@ export default function Review() {
   function go(i: number, j = 0, k = 0) {
     if (
       modules[i].id !== 5 &&
-      caissonHash.test(window.location.hash)
+      (caissonHash.test(window.location.hash) || guideHash.test(window.location.hash))
     ) {
       window.history.replaceState(
         window.history.state,
@@ -356,9 +359,14 @@ export default function Review() {
             />
           )}
           {caisson && <nav className="dsa-lanes" aria-label="Applied AI workspace">
-            {(["Curriculum","Local Workbook","Legacy Units"] as const).map(name =>
-              <button key={name} aria-pressed={lane === name} onClick={() => setLane(name)}>{name}</button>)}
+            {(["Interview Prep","Curriculum","Local Workbook","Legacy Units"] as const).map(name =>
+              <button key={name} aria-pressed={lane === name} onClick={() => {
+                  setLane(name);
+                  if (name === "Interview Prep") window.history.replaceState(window.history.state, "", "#rl-interview-0");
+                  else if (guideHash.test(window.location.hash)) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+                }}>{name}</button>)}
           </nav>}
+          {caisson && lane === "Interview Prep" && <RlInterviewGuide />}
           {qualification && <CaissonQualifications sidebar={sidebar} key={draftScope ?? "loading"} />}
           {caisson && lane === "Local Workbook" && <>
             <h1>Local Workbook</h1>
