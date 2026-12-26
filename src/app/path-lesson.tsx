@@ -15,7 +15,6 @@ export function PathMenu({group,current,choose}:{group:string;current:string;cho
 }
 
 const sequence = paths.filter(p=>p.group==="RL Environments & Eval Engineering");
-const rollout = paths.find(p=>p.group==="Rollout Infrastructure");
 
 export function PathLesson({id,choose}:{id:string;choose:(id:string)=>void}) {
   const path=paths.find(p=>p.ids.includes(id))!;
@@ -23,10 +22,9 @@ export function PathLesson({id,choose}:{id:string;choose:(id:string)=>void}) {
   const moduleIndex=sequence.indexOf(path);
   const inSequence=moduleIndex>=0;
   const previous=path.ids[at-1] ?? (inSequence ? sequence[moduleIndex-1]?.ids.at(-1) : undefined);
-  const following=inSequence ? sequence[moduleIndex+1] ?? rollout : undefined;
+  const following=inSequence ? sequence[moduleIndex+1] : undefined;
   const next=path.ids[at+1] ?? following?.ids[0];
-  const nextTitle=path.ids[at+1] ? topics[path.ids[at+1]].title :
-    following===rollout ? rollout?.group : following?.title;
+  const nextTitle=path.ids[at+1] ? topics[path.ids[at+1]].title : following?.title;
   const scope=useContext(DraftScope);
   const key=JSON.stringify(["snowball.path.v1",scope,id]);
   const [entry,set]=useState<{key:string;done:string[];notes:string}>();

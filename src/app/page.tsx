@@ -433,7 +433,6 @@ export default function Review() {
                   {pathMenu("RL Environments & Eval Engineering")}
 
                 </>)}
-                {group("Rollout Infrastructure",path?.group==="Rollout Infrastructure",pathMenu("Rollout Infrastructure"))}
               </>)}
             </details>
           </div>

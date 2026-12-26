@@ -132,33 +132,19 @@ export const paths = [
     "ids": [
       "14"
     ],
-    "scope": "Turn reviewed trajectories into versioned post-training data. Keep held-out task families separate and hand the dataset manifest to Rollout Infrastructure."
+    "scope": "Filter verified trajectories and export RLVR, SFT and DPO datasets for post-training. Keep held-out task families separate."
   },
   {
-    "group": "Rollout Infrastructure",
-    "title": "Workers & reliability",
+    "group": "RL Environments & Eval Engineering",
+    "title": "Rollout Infrastructure",
     "ids": [
       "29",
-      "30"
-    ],
-    "scope": "Lease jobs, bound concurrency and recover from failures without duplicate effects."
-  },
-  {
-    "group": "Rollout Infrastructure",
-    "title": "Inference & distributed execution",
-    "ids": [
+      "30",
       "31",
-      "32"
-    ],
-    "scope": "Serve models and distribute rollout workloads."
-  },
-  {
-    "group": "Rollout Infrastructure",
-    "title": "Observability",
-    "ids": [
+      "32",
       "42"
     ],
-    "scope": "Trace worker, model and tool calls across a run."
+    "scope": "Scale the verified task loop across parallel containers and asynchronous workers. Keep runs isolated, limit concurrency and trace retries through verification."
   },
   {
     "group": "Project Sprints",
@@ -377,7 +363,7 @@ export const topics: Record<string,Topic> = {
       {
         "id": "14.09",
         "title": "Publish the dataset manifest",
-        "action": "Write versioned JSONL shards for each format and split. Record schema versions, row counts, checksums and source run IDs. Load one shard per format and verify that no task family crosses splits before passing the manifest to rollout workers.",
+        "action": "Write versioned JSONL shards for each format and split. Record schema versions, row counts, checksums and source run IDs. Load one shard per format and verify that no task family crosses splits before handing the manifest to post-training.",
         "url": "",
         "target": ""
       },
@@ -1240,6 +1226,13 @@ export const topics: Record<string,Topic> = {
         "title": "Manual instrumentation",
         "action": "Add spans for rollout, tool calls, verifier and worker failures; attach IDs.",
         "url": "https://opentelemetry.io/docs/languages/python/instrumentation/",
+        "target": ""
+      },
+      {
+        "id": "42.03",
+        "title": "Verify the parallel rollout loop",
+        "action": "Run a fixed batch of seeded tasks with a scripted agent, first serially and then with bounded async workers in separate containers. Compare final states and verifier scores by task ID. Interrupt one worker and confirm its retry produces one result, leaves no containers behind and appears in the trace. Record throughput and peak concurrency.",
+        "url": "",
         "target": ""
       },
       {
