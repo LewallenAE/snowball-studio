@@ -14,9 +14,19 @@ export function PathMenu({group,current,choose}:{group:string;current:string;cho
     </details>)}</>;
 }
 
+const sequence = paths.filter(p=>p.group==="RL Environments & Eval Engineering");
+const rollout = paths.find(p=>p.group==="Rollout Infrastructure");
+
 export function PathLesson({id,choose}:{id:string;choose:(id:string)=>void}) {
   const path=paths.find(p=>p.ids.includes(id))!;
   const topic=topics[id], at=path.ids.indexOf(id);
+  const moduleIndex=sequence.indexOf(path);
+  const inSequence=moduleIndex>=0;
+  const previous=path.ids[at-1] ?? (inSequence ? sequence[moduleIndex-1]?.ids.at(-1) : undefined);
+  const following=inSequence ? sequence[moduleIndex+1] ?? rollout : undefined;
+  const next=path.ids[at+1] ?? following?.ids[0];
+  const nextTitle=path.ids[at+1] ? topics[path.ids[at+1]].title :
+    following===rollout ? rollout?.group : following?.title;
   const scope=useContext(DraftScope);
   const key=JSON.stringify(["snowball.path.v1",scope,id]);
   const [entry,set]=useState<{key:string;done:string[];notes:string}>();
@@ -41,14 +51,14 @@ export function PathLesson({id,choose}:{id:string;choose:(id:string)=>void}) {
     <strong>{path.group} / {path.title}</strong>
     <h1>{topic.title}</h1>
     <p>{path.scope}</p>
-    <div className="dsbar"><b>{id} · {done.length} / {topic.tasks.length} complete</b>
-      {topic.rank>0 && <span>Research priority {topic.rank}</span>}
+    <div className="dsbar"><b>{inSequence ? "Module "+(moduleIndex+1)+" of "+sequence.length : id} · {done.length} / {topic.tasks.length} complete</b>
+      {!inSequence && topic.rank>0 && <span>Research priority {topic.rank}</span>}
       {id.startsWith("M") && <span>{["Days 1–5","Days 6–10","Days 11–15","Days 16–21","Days 22–25","Days 26–30"][at]}</span>}</div>
     <progress aria-label="Topic progress" max={topic.tasks.length} value={done.length}/>
     <p>{topic.goal}</p>
     {topic.tasks.map(t=><section key={t.id} className="pathstep">
       <label><input type="checkbox" checked={done.includes(t.id)} onChange={e=>save(e.target.checked?[...done,t.id]:done.filter(k=>k!==t.id),notes)}/>
-        <strong>{t.id} · {t.title}</strong></label>
+        <strong>{!inSequence && t.id+" · "}{t.title}</strong></label>
       {t.target && <code>{t.target}</code>}
       <p>{t.action}</p>
       {t.url && <a href={t.url} target="_blank" rel="noreferrer">Open resource ↗</a>}
@@ -56,8 +66,8 @@ export function PathLesson({id,choose}:{id:string;choose:(id:string)=>void}) {
     <label>Build evidence<textarea value={notes} placeholder="Record a commit, test result or observation…" onChange={e=>save(done,e.target.value)}/></label>
     <small role="status">{warn?"Storage unavailable. Changes will be lost when you leave.":"Self-checks and notes are saved in this browser."}</small>
     <div className="dsbar">
-      {at>0 && <button onClick={()=>choose(path.ids[at-1])}>← Previous</button>}
-      {at+1<path.ids.length ? <button className="solid" onClick={()=>choose(path.ids[at+1])}>Next · {topics[path.ids[at+1]].title} →</button> : <b>End of {path.title}</b>}
+      {previous && <button onClick={()=>choose(previous)}>← Previous</button>}
+      {next ? <button className="solid" onClick={()=>choose(next)}>Next · {nextTitle} →</button> : <b>End of {path.title}</b>}
     </div>
   </article>;
 }

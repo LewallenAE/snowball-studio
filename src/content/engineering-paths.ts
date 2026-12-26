@@ -63,12 +63,28 @@ export const paths = [
   },
   {
     "group": "RL Environments & Eval Engineering",
-    "title": "Agent harnesses",
+    "title": "Task construction",
     "ids": [
-      "05",
-      "06"
+      "09"
     ],
-    "scope": "Control the agent loop, tool dispatch and trajectory recording."
+    "scope": "Define the prompt, starting repository, constraints and expected outcome. Check a known-good solution (Oracle) and an unchanged attempt (NOP) on trusted fixtures."
+  },
+  {
+    "group": "RL Environments & Eval Engineering",
+    "title": "Sandboxing",
+    "ids": [
+      "11"
+    ],
+    "scope": "Run each task in a fresh container or VM. Enforce time, filesystem and network limits before allowing agent actions."
+  },
+  {
+    "group": "RL Environments & Eval Engineering",
+    "title": "Verifiers & rewards",
+    "ids": [
+      "10",
+      "12"
+    ],
+    "scope": "Grade the final state against the task contract. Use deterministic tests where possible and a rubric for outcomes that require judgment."
   },
   {
     "group": "RL Environments & Eval Engineering",
@@ -80,32 +96,16 @@ export const paths = [
       "37",
       "38"
     ],
-    "scope": "Define state, observations, valid actions, transitions and termination."
+    "scope": "Wrap the task, isolated runtime and verifier in a reset/step interface. Define observations, actions and termination rules."
   },
   {
     "group": "RL Environments & Eval Engineering",
-    "title": "Task construction",
+    "title": "Agent harnesses",
     "ids": [
-      "09"
+      "05",
+      "06"
     ],
-    "scope": "Package instructions, fixtures and reference behavior into a reproducible task."
-  },
-  {
-    "group": "RL Environments & Eval Engineering",
-    "title": "Sandboxing",
-    "ids": [
-      "11"
-    ],
-    "scope": "Isolate each run, limit resources and keep verification outside the agent’s control."
-  },
-  {
-    "group": "RL Environments & Eval Engineering",
-    "title": "Verifiers & rewards",
-    "ids": [
-      "10",
-      "12"
-    ],
-    "scope": "Check outcomes against the task contract and test for false passes and false failures."
+    "scope": "Connect the model to the environment. Manage tool calls, context history, recoverable errors and turn and cost limits."
   },
   {
     "group": "RL Environments & Eval Engineering",
@@ -115,15 +115,7 @@ export const paths = [
       "13",
       "15"
     ],
-    "scope": "Run evaluations, quantify uncertainty and diagnose failure sources."
-  },
-  {
-    "group": "RL Environments & Eval Engineering",
-    "title": "Datasets",
-    "ids": [
-      "14"
-    ],
-    "scope": "Version, deduplicate and split examples by task family."
+    "scope": "Compare the harness against a baseline across repeated trials. Measure pass@k and variance, then trace failures to the agent, grader or runtime."
   },
   {
     "group": "RL Environments & Eval Engineering",
@@ -132,7 +124,15 @@ export const paths = [
       "39",
       "40"
     ],
-    "scope": "Measure confidence quality and decide when to abstain."
+    "scope": "Compare judge confidence with reviewed outcomes. Estimate uncertainty and choose when the agent or grader should defer."
+  },
+  {
+    "group": "RL Environments & Eval Engineering",
+    "title": "Datasets",
+    "ids": [
+      "14"
+    ],
+    "scope": "Turn reviewed trajectories into versioned post-training data. Keep held-out task families separate and hand the dataset manifest to Rollout Infrastructure."
   },
   {
     "group": "Rollout Infrastructure",
@@ -261,6 +261,13 @@ export const topics: Record<string,Topic> = {
         "target": ""
       },
       {
+        "id": "12.02",
+        "title": "Check state changes and judge behavior",
+        "action": "Compare the final state with the allowed changes. Test a different valid solution and a shortcut that changes an unrelated record. For subjective criteria, score both with a rubric and retain the judge’s evidence.",
+        "url": "",
+        "target": ""
+      },
+      {
         "id": "12.✓",
         "title": "BUILD / VERIFY — completion evidence",
         "action": "Regression suite that detects false passes and false failures.",
@@ -347,9 +354,37 @@ export const topics: Record<string,Topic> = {
         "target": ""
       },
       {
+        "id": "14.06",
+        "title": "Filter RLVR rollouts",
+        "action": "Join each rollout to its task, verifier version, reward and termination reason. Quarantine missing or disputed scores and runtime failures. Preserve verified zero rewards as valid negative outcomes.",
+        "url": "",
+        "target": ""
+      },
+      {
+        "id": "14.07",
+        "title": "Prepare SFT traces",
+        "action": "Select successful, reviewed training trajectories. Preserve message order and tool results, mark assistant turns for loss and remove private grader context. Validate one trace by replaying its actions.",
+        "url": "",
+        "target": ""
+      },
+      {
+        "id": "14.08",
+        "title": "Build DPO preference pairs",
+        "action": "Pair two responses to the same prompt and initial state. Store the shared prompt, chosen response, rejected response and preference rationale. Exclude ties, invalid runs and held-out families.",
+        "url": "",
+        "target": ""
+      },
+      {
+        "id": "14.09",
+        "title": "Publish the dataset manifest",
+        "action": "Write versioned JSONL shards for each format and split. Record schema versions, row counts, checksums and source run IDs. Load one shard per format and verify that no task family crosses splits before passing the manifest to rollout workers.",
+        "url": "",
+        "target": ""
+      },
+      {
         "id": "14.✓",
         "title": "BUILD / VERIFY — completion evidence",
-        "action": "Versioned train, validation and held-out task datasets.",
+        "action": "Demonstrate separate RLVR, SFT and DPO exports, disjoint task families and a manifest that reproduces each split.",
         "url": "",
         "target": ""
       }
@@ -366,6 +401,13 @@ export const topics: Record<string,Topic> = {
         "title": "Scoring Workflow",
         "action": "Score existing logs; compare deterministic scores and judge labels.",
         "url": "https://inspect.aisi.org.uk/scoring-workflow.html",
+        "target": ""
+      },
+      {
+        "id": "15.02",
+        "title": "Attribute a failed trial",
+        "action": "Replay one failure with the same initial state. Check the sandbox exit status and verifier output before labeling an agent error. Report infrastructure and grader errors as unscored and keep an unknown category.",
+        "url": "",
         "target": ""
       },
       {
@@ -1554,6 +1596,13 @@ export const topics: Record<string,Topic> = {
         "title": "Function calling",
         "action": "Implement tool schemas, tool-call dispatch and tool-result messages.",
         "url": "https://platform.openai.com/docs/guides/function-calling",
+        "target": ""
+      },
+      {
+        "id": "06.03",
+        "title": "Bound the tool loop",
+        "action": "Replay a tool timeout and a long conversation. Keep the task instructions and recent observations, retry only safe operations and log the stop reason when a turn or cost limit is reached.",
+        "url": "",
         "target": ""
       },
       {
