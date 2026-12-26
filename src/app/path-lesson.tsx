@@ -9,7 +9,7 @@ export function PathMenu({group,current,choose}:{group:string;current:string;cho
       <summary>{p.title}<i className="course-chevron" aria-hidden="true"/></summary>
       <div className="track-children">{p.ids.map(id=>
         <button key={id} className="course-select" aria-pressed={id===current} onClick={()=>choose(id)}>
-          <span>{id} · {topics[id].title}</span>
+          <span>{topics[id].title}</span>
         </button>)}</div>
     </details>)}</>;
 }

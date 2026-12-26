@@ -174,19 +174,19 @@ export function CaissonQualifications({
         view &&
         createPortal(
           <nav aria-label="Caisson roadmap">
-            {view.board.map((stage, index) => (
+            {view.board.map((stage) => (
               <details key={stage.id} open={current?.id === stage.id}>
                 <summary>
-                  Stage {index + 1} · {stage.title}
+                  {stage.title}
                 </summary>
-                {stage.subprocesses.map((item, i) => (
+                {stage.subprocesses.map((item) => (
                   <button
                     key={item.id}
                     disabled={busy || item.status === "locked"}
                     aria-pressed={session?.id === item.id}
                     onClick={() => void load(item.id, true)}
                   >
-                    {index + 1}.{i + 1} {item.title ?? "Locked"}
+                    {item.title ?? "Locked"}
                     {item.status === "qualified" && " ✓"}
                   </button>
                 ))}

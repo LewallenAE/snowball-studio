@@ -357,7 +357,6 @@ export default function Review() {
             return (
               <details key={v.title} open={u === j}>
                 <summary>
-                  <span className="course-number">{String(j + 1).padStart(2, "0")}</span>
                   <span>{v.title.replace(/^\d+\s*[·.:–-]\s*/, "")}</span>
                   <span className="course-count" aria-label={done + " of " + total + " complete"}>{done}/{total}</span>
                   <i className="course-chevron" aria-hidden="true" />
@@ -392,27 +391,8 @@ export default function Review() {
           <div id="course-list" data-expanded={menu}>
             <details open className="course-group">
               <summary>Skill Tracks<i className="course-chevron" aria-hidden="true" /></summary>
-              {group("Project Sprints", (legacy && track.id === 0)||path?.group==="Project Sprints", <>{courseRow(0)}{pathMenu("Project Sprints")}</>)}
-              {group("Front End", false, <>
-                {planned("HTML")}
-                {planned("CSS")}
-                {planned("JavaScript / TypeScript")}
-              </>)}
-              {group("Back End", legacy && [1, 3, 6].includes(track.id), <>
-                {group("Go", legacy && [1, 3, 6].includes(track.id), <>
-                  {courseRow(1)}
-                  {courseRow(3)}
-                  {courseRow(6)}
-                </>)}
-                {planned("Python")}
-                {planned("Node.js")}
-              </>)}
-              {group("Databases", legacy && track.id === 2, courseRow(2))}
-              {courseRow(4)}
-              {group("AI / ML", caisson || (!!topic && path?.group!=="Project Sprints"), <>
-                {group("Post-Training",path?.group==="Post-Training",pathMenu("Post-Training"))}
-                {group("RL Environments & Eval Engineering", caisson || path?.group==="RL Environments & Eval Engineering", <>
-                  {pathMenu("RL Environments & Eval Engineering")}
+              {group("Project Sprints", caisson || (legacy && track.id === 0) || path?.group==="Project Sprints", <>
+                {courseRow(0)}
                   {group("Caisson",caisson,<>
                   <button className="course-select" aria-pressed={caisson && lane === "Training"}
                     onClick={() => selectLane("Training")}>Caisson Training</button>
@@ -429,6 +409,29 @@ export default function Review() {
                     if ((e.target as Element).closest("button")) setMenu(false);
                   }} />}
                   </>)}
+                {pathMenu("Project Sprints")}
+              </>)}
+              {group("Front End", false, <>
+                {planned("HTML")}
+                {planned("CSS")}
+                {planned("JavaScript / TypeScript")}
+              </>)}
+              {group("Back End", legacy && [1, 3, 6].includes(track.id), <>
+                {group("Go", legacy && [1, 3, 6].includes(track.id), <>
+                  {courseRow(1)}
+                  {courseRow(3)}
+                  {courseRow(6)}
+                </>)}
+                {planned("Python")}
+                {planned("Node.js")}
+              </>)}
+              {group("Databases", legacy && track.id === 2, courseRow(2))}
+              {courseRow(4)}
+              {group("AI / ML", !!topic && path?.group!=="Project Sprints", <>
+                {group("Post-Training",path?.group==="Post-Training",pathMenu("Post-Training"))}
+                {group("RL Environments & Eval Engineering", path?.group==="RL Environments & Eval Engineering", <>
+                  {pathMenu("RL Environments & Eval Engineering")}
+
                 </>)}
                 {group("Rollout Infrastructure",path?.group==="Rollout Infrastructure",pathMenu("Rollout Infrastructure"))}
               </>)}
