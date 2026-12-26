@@ -197,6 +197,7 @@ export default function Review() {
     : session.isPending
       ? null
       : "guest";
+  const [outlineOpen, setOutlineOpen] = useState(true);
   const [m, setModule] = useState(0),
     [u, setUnit] = useState(0),
     [step, setStep] = useState(0),
@@ -214,6 +215,7 @@ export default function Review() {
       if (index >= 0) {
         if (hash === microLoopHash) window.history.replaceState(window.history.state, "", trainingHash);
         setLane(hash === trainingHash || hash === microLoopHash ? "Training" : guideHash.test(hash) ? "Interview Prep" : "Curriculum");
+        setOutlineOpen(true);
         setModule(index);
         setUnit(0);
         setStep(0);
@@ -252,6 +254,7 @@ export default function Review() {
       );
     }
     setMenu(false);
+    setOutlineOpen(true);
     setModule(i);
     setUnit(j);
     setStep(k);
@@ -272,20 +275,56 @@ export default function Review() {
       modules[i].units[j].chunks.findIndex((c) => c.id === id),
     );
   }
-  function courseRow(i: number) {
+  function group(title: string, current: boolean, children: React.ReactNode) {
+    return (
+      <details className="track-group" open={current}>
+        <summary>
+          {title}
+          <i className="course-chevron" aria-hidden="true" />
+        </summary>
+        <div className="track-children">{children}</div>
+      </details>
+    );
+  }
+  function planned(title: string) {
+    return <div className="track-planned">{title}<span>Planned</span></div>;
+  }
+  function selectLane(name: typeof lane) {
+    if (caisson && lane === name) {
+      if (name === "Curriculum") setOutlineOpen(open => !open);
+      else setMenu(false);
+      return;
+    }
+    setLane(name);
+    window.history.replaceState(window.history.state, "",
+      name === "Training" ? trainingHash : name === "Interview Prep" ? "#rl-interview-0" : "#caisson");
+    go(caissonIndex);
+  }
+  function courseRow(id: number) {
+    const i = modules.findIndex(item => item.id === id);
+    if (i < 0) return null;
     const selected = i === m;
     const course = modules[i];
     const bar = bars[i];
     return (
       <div key={course.id} className="course-row">
         <button className="course-select" aria-pressed={selected}
-          onClick={() => { if (!selected) go(i); else setMenu(false); }}>
+          aria-expanded={selected && outlineOpen}
+          aria-controls={selected ? "outline-" + course.id : undefined}
+          onClick={() => {
+            if (selected) setOutlineOpen(open => !open);
+            else go(i);
+          }}>
           <span>{course.title}</span>
           {saved && <span className="course-count">{bar.done}/{bar.total}</span>}
-          {!selected && <i className="course-chevron" aria-hidden="true" />}
+          <i className="course-chevron" aria-hidden="true" />
           {selected && <progress aria-label="Course completion" value={bar.done} max={bar.total || 1} />}
         </button>
-        {selected && !showLadder && <nav key={m} aria-label="Unit steps">
+        {selected && <nav id={"outline-" + course.id} hidden={!outlineOpen} key={m} aria-label="Unit steps">
+          {python && <button className="python-outline" aria-pressed={showLadder}
+            onClick={() => { setPythonLane("interview"); setMenu(false); }}>
+            Interview Problem Ladder
+          </button>}
           {track.units.map((v, j) => {
             const done = v.chunks.filter(c => locked.includes(c.id)).length + Number(completeBosses.has(v.title));
             const total = v.chunks.length + 1;
@@ -299,12 +338,12 @@ export default function Review() {
                 </summary>
                 <div className="course-lessons">
                   {v.chunks.map((c, k) =>
-                    <button key={c.id} aria-pressed={u === j && step === k} onClick={() => go(m,j,k)}>
+                    <button key={c.id} aria-pressed={!showLadder && u === j && step === k} onClick={() => { if (python) setPythonLane("manipulation"); go(m,j,k); }}>
                       <span className="course-mark" data-done={locked.includes(c.id)} aria-hidden="true">{locked.includes(c.id) ? "✓" : ""}</span>
                       {c.name}
                     </button>
                   )}
-                  <button aria-pressed={u === j && boss} onClick={() => go(m,j,v.chunks.length)}
+                  <button aria-pressed={!showLadder && u === j && boss} onClick={() => { if (python) setPythonLane("manipulation"); go(m,j,v.chunks.length); }}
                     aria-label={completeBosses.has(v.title) ? "Unit Boss, complete" : undefined}>
                     <span className="course-mark" data-done={completeBosses.has(v.title)} aria-hidden="true">{completeBosses.has(v.title) ? "✓" : ""}</span>
                     Unit Boss
@@ -325,18 +364,44 @@ export default function Review() {
             {caisson ? "Caisson" : track.title}<i className="course-chevron" aria-hidden="true" />
           </button>
           <div id="course-list" data-expanded={menu}>
-            <details key={m === 0 ? "active" : "other"} open={m === 0} className="course-group">
-              <summary>Project sprint<i className="course-chevron" aria-hidden="true" /></summary>
-              {courseRow(0)}
-            </details>
-            <details key={m === 0 ? "skills" : "current-skills"} open className="course-group">
-              <summary>Skill tracks<i className="course-chevron" aria-hidden="true" /></summary>
-              {modules.slice(1).map((_,i) => courseRow(i+1))}
-              <button className="course-select" aria-pressed={caisson} onClick={() => go(caissonIndex)}>
-                <span>Caisson · RL environments &amp; evals</span>
-                {!caisson && <i className="course-chevron" aria-hidden="true" />}
-              </button>
-              {qualification && <div ref={setSidebar} onClick={e => {if ((e.target as Element).closest("button")) setMenu(false);}} />}
+            <details open className="course-group">
+              <summary>Skill Tracks<i className="course-chevron" aria-hidden="true" /></summary>
+              {group("Project Sprints", legacy && track.id === 0, courseRow(0))}
+              {group("Front End", false, <>
+                {planned("HTML")}
+                {planned("CSS")}
+                {planned("JavaScript / TypeScript")}
+              </>)}
+              {group("Back End", legacy && [1, 3, 4, 6].includes(track.id), <>
+                {group("Go", legacy && [1, 3, 6].includes(track.id), <>
+                  {courseRow(1)}
+                  {courseRow(3)}
+                  {courseRow(6)}
+                </>)}
+                {group("Python", python, courseRow(4))}
+                {planned("Node.js")}
+              </>)}
+              {group("Databases", legacy && track.id === 2, courseRow(2))}
+              {group("AI / ML", caisson, <>
+                {planned("Post-Training")}
+                {group("RL Environment Engineering", caisson && !qualification, <>
+                  <button className="course-select" aria-pressed={caisson && lane === "Training"}
+                    onClick={() => selectLane("Training")}>Caisson Training</button>
+                  <button className="course-select" aria-pressed={caisson && lane === "Interview Prep"}
+                    onClick={() => selectLane("Interview Prep")}>RL Interview Prep</button>
+                </>)}
+                {group("Evaluation Engineering", qualification, <>
+                  <button className="course-select" aria-pressed={qualification}
+                    aria-expanded={qualification && outlineOpen}
+                    onClick={() => selectLane("Curriculum")}>
+                    <span>Caisson Curriculum</span>
+                    <i className="course-chevron" aria-hidden="true" />
+                  </button>
+                  {qualification && <div hidden={!outlineOpen} ref={setSidebar} onClick={e => {
+                    if ((e.target as Element).closest("button")) setMenu(false);
+                  }} />}
+                </>)}
+              </>)}
             </details>
           </div>
         </aside>
@@ -380,12 +445,7 @@ export default function Review() {
           )}
           {caisson && <nav className="dsa-lanes" aria-label="Caisson workspace">
             {(["Training","Interview Prep","Curriculum"] as const).map(name =>
-              <button key={name} aria-pressed={lane === name} onClick={() => {
-                  setLane(name);
-                  if (name === "Training") window.history.replaceState(window.history.state, "", trainingHash);
-                  else if (name === "Interview Prep") window.history.replaceState(window.history.state, "", "#rl-interview-0");
-                  else if (guideHash.test(window.location.hash) || window.location.hash === microLoopHash || window.location.hash === trainingHash) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-                }}>{name}</button>)}
+              <button key={name} aria-pressed={lane === name} onClick={() => { if (name !== lane) selectLane(name); }}>{name}</button>)}
           </nav>}
           {caisson && lane === "Training" && <RlTraining key={draftScope ?? "loading"} sessionKey={draftScope} />}
           {caisson && lane === "Interview Prep" && <RlInterviewGuide />}

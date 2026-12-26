@@ -750,3 +750,45 @@ details[open] > summary > .course-chevron, .course-toggle[aria-expanded=true] .c
   main > section table { table-layout:fixed; }
   .dsa-lesson-view pre { padding:16px; font-size:16px; }
 }
+
+/* Skill Tracks hierarchy */
+.course-sidebar .course-group > summary {
+  padding:8px 10px 12px; font-size:18px; border-bottom:1px solid var(--line);
+  border-radius:0; margin-bottom:6px;
+}
+.course-sidebar .track-group > summary {
+  padding:10px; color:#e9f0fa; font-size:16px; font-weight:600;
+}
+.course-sidebar .track-group .track-group > summary {
+  font-size:15px; color:#d4e0ed; padding-block:9px;
+}
+.track-children {
+  margin:0 0 5px 10px; padding-left:7px; border-left:1px solid #34475b;
+}
+.course-sidebar .track-children .course-select {
+  padding:10px; font-size:15px; gap:8px;
+}
+.course-sidebar .course-select[aria-expanded="true"] > .course-chevron {
+  transform:rotate(45deg);
+}
+.course-sidebar .track-planned {
+  display:flex; justify-content:space-between; align-items:center;
+  gap:8px; padding:9px 10px; color:#c0cfe1; font-size:15px;
+}
+.course-sidebar .track-planned span { color:#a3b7cd; font-size:12px; }
+.course-sidebar .python-outline { padding:9px 10px; font-size:15px; }
+.course-sidebar .course-row nav[hidden] { display:none; }
+.course-sidebar .course-row nav summary { gap:7px; padding-inline:7px; }
+.course-sidebar .course-lessons { margin-left:10px; padding-left:5px; }
+.course-sidebar .course-lessons button { padding-inline:7px; }
+.course-sidebar nav[aria-label="Caisson roadmap"] summary::after {
+  content:""; width:7px; height:7px; border:solid #afc3d9; border-width:0 1.5px 1.5px 0;
+  flex:none; margin-left:auto; transform:rotate(-45deg);
+}
+.course-sidebar nav[aria-label="Caisson roadmap"] details[open] > summary::after { transform:rotate(45deg); }
+@media (min-width:901px) {
+  .course-sidebar { width:clamp(324px,25vw,398px); }
+}
+@media (max-width:420px) {
+  .track-children { margin-left:5px; padding-left:4px; }
+}
