@@ -1,6 +1,6 @@
 # Snowball Studio
 
-Snowball Studio is a practice lab for building software from a blank editor. Study a working example, close it, rebuild it from memory, then prove what works with a test or a short explanation.  This simulates fluency and not just wrote memorization.
+Snowball Studio is a practice lab for building software from a blank editor. Study a working example, close it, rebuild it from memory, then prove what works with a test or a short explanation.  This builds fluency and not just wrote memorization.
 
 **[Open Snowball Studio](https://snowball-studio-two.vercel.app/)**
 
