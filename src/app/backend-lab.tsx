@@ -1,4 +1,5 @@
 "use client";
+import { BackendDocs } from "./backend-docs";
 import { useEffect, useRef, useState } from "react";
 import {
   scenario,
@@ -229,6 +230,7 @@ export function BackendLab({ scope }: { scope: string }) {
                 <li key={r}>{r}</li>
               ))}
             </ul>
+            <BackendDocs skill={skill} domain={rep.domain} />
             <div className={styles.tests}>
               <strong>Checks</strong>
               <span aria-live="polite">

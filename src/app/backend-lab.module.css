@@ -200,3 +200,28 @@
     font-size: 25px;
   }
 }
+
+.docs {
+  margin: 0 0 22px;
+  padding: 14px 0 0;
+  border-top: 1px solid #304052;
+  overflow-wrap: anywhere;
+}
+.docs > div {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #becddd;
+}
+.docs a {
+  display: inline-block;
+  margin-right: 12px;
+  color: var(--mint);
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: #397c74;
+}
+.docs a:hover, .docs a:focus-visible {
+  text-decoration-color: currentColor;
+}
