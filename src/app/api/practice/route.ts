@@ -1,3 +1,4 @@
+import { validScenario } from "../../../lib/backend-reps";
 import { groupGraders } from "../../../lib/grading-models";
 import { gradeEvidence } from "../../../lib/grade-evidence";
 import { generateDsa, reviewDsa } from "../../../lib/dsa-boss";
@@ -17,6 +18,7 @@ import {
 } from "../../../content/tracks";
 import { withStudent } from "../../../lib/db";
 import {
+  ask,
   generate,
   generateSnowballBatch,
   gradeSnowball,
@@ -64,6 +66,24 @@ export async function POST(req: Request) {
       models: canUseAI ? profiles().map((p) => p.id) : [],
       canUseAI,
     });
+  if (body?.action === "backend_spec") {
+    if (!canUseAI) return reply({error:"AI generation requires owner access."},403);
+    if (!profiles().some(p=>p.id===body.model)) return reply({error:"Select an available model."},400);
+    const fields = ["entity","metric","action","initial","final"];
+    const properties = Object.fromEntries(fields.map(key=>[key,{type:"string"}]));
+    try {
+      const {data} = await ask("Create a fresh workflow for " + ["logistics","finance","computing","publishing","manufacturing","travel","healthcare","procurement"][Math.floor(Math.random()*8)], body.model,false,[],{
+        system:"Return JSON only. Design a realistic business record. entity is one singular capitalized word. metric is a plural count field. action is a verb method. initial and final are distinct states before and after the action. Use distinct short lowercase Python identifiers for all except entity and limit. limit is a realistic integer maximum for the metric between 2 and 1000000. Avoid Python keywords.",
+        schema:{type:"object",properties:{...properties,limit:{type:"integer"}},required:[...fields,"limit"],additionalProperties:false},
+        maxTokens:700
+      });
+      if (validScenario(data)) {
+        const {entity,metric,action,initial,final,limit}=data;
+        return reply({scenario:{entity,metric,action,initial,final,limit}});
+      }
+    } catch { return reply({error:"Generation failed. Try another model or use Next spec."},503); }
+    return reply({error:"The generated workflow was invalid. Try again or use Next spec."},422);
+  }
   if (body?.action === "grade_evidence") {
     if (!canUseAI) return reply({error:"AI grading requires the studio owner account."},403);
     try {

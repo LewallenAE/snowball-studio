@@ -35,13 +35,19 @@ def _run(data):
         item = {"test": text, "passed": False}
         results.append(item)
         try:
+            if data.get("backend"):
+                scope = {"__name__": "__main__"}
+                exec(submission, scope)
+                exec(compile(text, "<check>", "exec"), scope)
+                item["passed"] = True
+                continue
             node = ast.parse(text).body[0]
             compare = node.test
             call = compare.left
             expected = ast.literal_eval(compare.comparators[0])
             item["expected"] = reprlib.repr(expected)
             # Each test gets fresh globals and fresh input objects.
-            scope = {"__name__": "__solution__"}
+            scope = {"__name__": "__main__"}
             exec(submission, scope)
             if not callable(scope.get("solve")):
                 raise ValueError("Define a function named solve with the signature shown above.")
@@ -144,7 +150,7 @@ const jsPage = sandboxPage
   .replace('worker.onerror = () => { port.postMessage({kind: "error"})', 'worker.onerror = e => { port.postMessage({kind:"result", cases:[], output:"", error:e.message || "Check JavaScript syntax."})');
 
 export function startPythonRun(
-  input: { source: string; checks: readonly string[]; anyPair: boolean; examples?: [unknown,unknown][] },
+  input: { source: string; checks: readonly string[]; anyPair: boolean; backend?: boolean; examples?: [unknown,unknown][] },
   onRunning: () => void,
   onDone: (result: PythonResult) => void,
 ) {

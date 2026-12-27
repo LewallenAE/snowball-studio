@@ -1,4 +1,5 @@
 "use client";
+import { BackendLab } from "./backend-lab";
 import {DsaBoss} from "./dsa-boss";
 import {PathLesson,PathMenu} from "./path-lesson";
 import {topics,paths} from "../content/engineering-paths";
@@ -203,6 +204,7 @@ export default function Review() {
       ? null
       : "guest";
   const [topic,setTopic]=useState("");
+  const backend = topic === "python-backend";
   const path=paths.find(p=>p.ids.includes(topic));
   const [outlineOpen, setOutlineOpen] = useState(true);
   const [m, setModule] = useState(0),
@@ -218,7 +220,7 @@ export default function Review() {
     function chooseCaissonFromHash() {
       const hash = window.location.hash;
       const id=hash.slice(7);
-      if(hash.startsWith("#skill-") && Object.hasOwn(topics,id)) {
+      if(hash.startsWith("#skill-") && (id === "python-backend" || Object.hasOwn(topics,id))) {
         setTopic(id);setModule(0);setUnit(0);setStep(0);return;
       }
       setTopic("");
@@ -386,7 +388,7 @@ export default function Review() {
       <main className={qualification ? "qualification-layout" : undefined}>
         <aside className="course-sidebar">
           <button className="course-toggle" aria-expanded={menu} aria-controls="course-list" onClick={() => setMenu(!menu)}>
-            {path?.title ?? (caisson ? "Caisson" : track.title)}<i className="course-chevron" aria-hidden="true" />
+            {backend ? "Python backend" : path?.title ?? (caisson ? "Caisson" : track.title)}<i className="course-chevron" aria-hidden="true" />
           </button>
           <div id="course-list" data-expanded={menu}>
             <details open className="course-group">
@@ -416,18 +418,18 @@ export default function Review() {
                 {planned("CSS")}
                 {planned("JavaScript / TypeScript")}
               </>)}
-              {group("Back End", legacy && [1, 3, 6].includes(track.id), <>
+              {group("Back End", backend || (legacy && [1, 3, 6].includes(track.id)), <>
                 {group("Go", legacy && [1, 3, 6].includes(track.id), <>
                   {courseRow(1)}
                   {courseRow(3)}
                   {courseRow(6)}
                 </>)}
-                {planned("Python")}
+                <button className="course-select" aria-pressed={backend} onClick={() => chooseTopic("python-backend")}>Python</button>
                 {planned("Node.js")}
               </>)}
               {group("Databases", legacy && track.id === 2, courseRow(2))}
               {courseRow(4)}
-              {group("AI / ML", !!topic && path?.group!=="Project Sprints", <>
+              {group("AI / ML", !backend && !!topic && path?.group!=="Project Sprints", <>
                 {group("Post-Training",path?.group==="Post-Training",pathMenu("Post-Training"))}
                 {group("RL Environments & Eval Engineering", path?.group==="RL Environments & Eval Engineering", <>
                   {pathMenu("RL Environments & Eval Engineering")}
@@ -438,7 +440,8 @@ export default function Review() {
           </div>
         </aside>
         <section>
-          {topic && <PathLesson key={topic} id={topic} choose={chooseTopic}/>}
+          {backend && draftScope && <BackendLab key={draftScope} scope={draftScope} />}
+          {topic && !backend && <PathLesson key={topic} id={topic} choose={chooseTopic}/>}
           {legacy && <LearningProgress
             tracks={courses}
             selected={track.id}
