@@ -217,7 +217,8 @@ export default function Review() {
   useEffect(() => {
     function chooseCaissonFromHash() {
       const hash = window.location.hash;
-      const id=hash.slice(7);
+      const raw=hash.slice(7);
+      const id=({"16":"08","25":"08","31":"29","32":"29"} as Record<string,string>)[raw] ?? raw;
       if(hash.startsWith("#skill-") && Object.hasOwn(topics,id)) {
         setTopic(id);setModule(0);setUnit(0);setStep(0);return;
       }

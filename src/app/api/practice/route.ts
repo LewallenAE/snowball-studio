@@ -67,7 +67,7 @@ export async function POST(req: Request) {
   if (body?.action === "grade_evidence") {
     if (!canUseAI) return reply({error:"AI grading requires the studio owner account."},403);
     try {
-      return reply(await gradeEvidence(body.topic,body.evidence,body.model));
+      return reply(await gradeEvidence(body.topic,body.evidence,body.model,body.subject));
     } catch(error) {
       return error instanceof PracticeError
         ? reply({error:error.message},422)

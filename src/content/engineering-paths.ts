@@ -90,9 +90,7 @@ export const paths = [
     "group": "RL Environments & Eval Engineering",
     "title": "Environments",
     "ids": [
-      "16",
       "08",
-      "25",
       "37",
       "38"
     ],
@@ -140,8 +138,6 @@ export const paths = [
     "ids": [
       "29",
       "30",
-      "31",
-      "32",
       "42"
     ],
     "scope": "Scale the verified task loop across parallel containers and asynchronous workers. Keep runs isolated, limit concurrency and trace retries through verification."
@@ -400,28 +396,6 @@ export const topics: Record<string,Topic> = {
         "id": "15.✓",
         "title": "BUILD / VERIFY — completion evidence",
         "action": "Judge validation and agent/verifier/infra failure taxonomy.",
-        "url": "",
-        "target": ""
-      }
-    ]
-  },
-  "16": {
-    "id": "16",
-    "title": "Gymnasium custom environments",
-    "goal": "Follow environment creation tutorial; implement transitions, seeding, reset, termination vs truncation.",
-    "rank": 0,
-    "tasks": [
-      {
-        "id": "16.01",
-        "title": "Create a Custom Environment",
-        "action": "Implement reset and step; use seeded randomness and distinguish termination/truncation.",
-        "url": "https://gymnasium.farama.org/tutorials/gymnasium_basics/environment_creation/",
-        "target": ""
-      },
-      {
-        "id": "16.✓",
-        "title": "BUILD / VERIFY — completion evidence",
-        "action": "Run a deterministic custom environment through episodes.",
         "url": "",
         "target": ""
       }
@@ -722,28 +696,6 @@ export const topics: Record<string,Topic> = {
       }
     ]
   },
-  "25": {
-    "id": "25",
-    "title": "RL environment workshop",
-    "goal": "Work through Class 4 code: transition from standalone reward functions to stateful environments.",
-    "rank": 0,
-    "tasks": [
-      {
-        "id": "25.01",
-        "title": "4. RL environments",
-        "action": "Use the workshop recording and code to connect reward functions to stateful environments.",
-        "url": "https://huggingface.co/blog/huggingface/train-agents#4-rl-environments",
-        "target": ""
-      },
-      {
-        "id": "25.✓",
-        "title": "BUILD / VERIFY — completion evidence",
-        "action": "Run a workshop environment with multiple actions.",
-        "url": "",
-        "target": ""
-      }
-    ]
-  },
   "26": {
     "id": "26",
     "title": "TRL + OpenEnv",
@@ -905,85 +857,6 @@ export const topics: Record<string,Topic> = {
         "id": "30.✓",
         "title": "BUILD / VERIFY — completion evidence",
         "action": "Fault-injection test: recover work without duplicate side effects.",
-        "url": "",
-        "target": ""
-      }
-    ]
-  },
-  "31": {
-    "id": "31",
-    "title": "vLLM inference",
-    "goal": "Serve an open-weight model; study continuous batching, KV cache, PagedAttention and GPU memory; benchmark concurrency.",
-    "rank": 0,
-    "tasks": [
-      {
-        "id": "31.01",
-        "title": "Quickstart",
-        "action": "Start a vLLM server and send requests to it.",
-        "url": "https://docs.vllm.ai/en/latest/getting_started/quickstart/",
-        "target": ""
-      },
-      {
-        "id": "31.02",
-        "title": "Optimized Inference Deployment",
-        "action": "Read and run the deployment example; compare throughput vs latency.",
-        "url": "https://huggingface.co/learn/llm-course/chapter2/8",
-        "target": ""
-      },
-      {
-        "id": "31.03",
-        "title": "vLLM documentation",
-        "action": "Use serving and benchmarking examples; inspect batching and KV-cache usage.",
-        "url": "https://docs.vllm.ai/en/latest/",
-        "target": ""
-      },
-      {
-        "id": "31.✓",
-        "title": "BUILD / VERIFY — completion evidence",
-        "action": "Report throughput, latency and memory under load.",
-        "url": "",
-        "target": ""
-      }
-    ]
-  },
-  "32": {
-    "id": "32",
-    "title": "Ray distributed execution",
-    "goal": "Practice tasks, actors, placement groups, CPU/GPU scheduling and fault recovery.",
-    "rank": 0,
-    "tasks": [
-      {
-        "id": "32.01",
-        "title": "Key Concepts",
-        "action": "Run remote tasks and inspect object references.",
-        "url": "https://docs.ray.io/en/latest/core/key-concepts.html",
-        "target": ""
-      },
-      {
-        "id": "32.02",
-        "title": "Ray Actors",
-        "action": "Create stateful rollout workers.",
-        "url": "https://docs.ray.io/en/latest/ray-core/actors.html",
-        "target": ""
-      },
-      {
-        "id": "32.03",
-        "title": "Placement Groups",
-        "action": "Reserve resources for workers and trainers.",
-        "url": "https://docs.ray.io/en/latest/ray-core/scheduling/placement-group.html",
-        "target": ""
-      },
-      {
-        "id": "32.04",
-        "title": "Actor Fault Tolerance",
-        "action": "Kill a worker and verify safe recovery.",
-        "url": "https://docs.ray.io/en/latest/ray-core/fault-tolerance/actors.html",
-        "target": ""
-      },
-      {
-        "id": "32.✓",
-        "title": "BUILD / VERIFY — completion evidence",
-        "action": "Run distributed rollout workers and recover a failed actor.",
         "url": "",
         "target": ""
       }

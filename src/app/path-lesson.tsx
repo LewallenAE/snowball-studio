@@ -2,15 +2,17 @@
 import {useState,useEffect,useContext} from "react";
 import {EvidenceGrader} from "./evidence-grader";
 import {DraftScope} from "./tab-drafts";
+import {SubjectLesson} from "./subject-lesson";
+import {labs} from "../content/subject-labs";
 import {paths,topics} from "../content/engineering-paths";
 
 export function PathMenu({group,current,choose}:{group:string;current:string;choose:(id:string)=>void}) {
-  return <>{paths.filter(p=>p.group===group).map(p=>
+  return <>{group==="RL Environments & Eval Engineering" && <button className="course-select" onClick={()=>choose("05")}><span>Start in workbook order →</span></button>}{paths.filter(p=>p.group===group).map(p=>
     <details key={p.title} className="track-group" open={p.ids.includes(current)}>
       <summary>{p.title}<i className="course-chevron" aria-hidden="true"/></summary>
       <div className="track-children">{p.ids.map(id=>
         <button key={id} className="course-select" aria-pressed={id===current} onClick={()=>choose(id)}>
-          <span>{topics[id].title}</span>
+          <span>{labs[id]?.title ?? topics[id].title}</span>
         </button>)}</div>
     </details>)}</>;
 }
@@ -40,6 +42,7 @@ export function PathLesson({id,choose}:{id:string;choose:(id:string)=>void}) {
     set({key,done,notes});
   },[key,topic]);
   if(!scope||entry?.key!==key) return <p>Loading progress…</p>;
+  if(inSequence) return <SubjectLesson key={scope} id={id} scope={scope} choose={choose} previousNotes={entry.notes}/>;
   function save(done:string[],notes:string) {
     const next={key,done,notes};
     set(next);

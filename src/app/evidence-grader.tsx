@@ -13,7 +13,7 @@ async function request(body:object, signal?:AbortSignal) {
   return data;
 }
 
-export function EvidenceGrader({topic,scope,evidence}:{topic:string;scope:string;evidence:string}) {
+export function EvidenceGrader({topic,scope,evidence,subject}:{topic:string;scope:string;evidence:string;subject?:"healthcare"|"coding"}) {
   const preference="snowball.evidence.model:"+scope;
   const [groups,setGroups]=useState<GradingGroup[]>([]);
   const [model,select]=useState("");
@@ -45,7 +45,7 @@ export function EvidenceGrader({topic,scope,evidence}:{topic:string;scope:string
     say("");
     setReview(undefined);
     try {
-      const result=await request({action:"grade_evidence",topic,model,evidence});
+      const result=await request({action:"grade_evidence",topic,model,evidence,subject});
       setReview({source:evidence,result});
     }catch(e){say(e instanceof Error?e.message:"Could not grade evidence.")}
     finally{setBusy(false)}
