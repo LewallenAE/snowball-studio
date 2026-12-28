@@ -3,12 +3,12 @@ import {useEffect, useRef, useState} from "react";
 import {agentOrder as ordered, agentModules, topics} from "../content/engineering-paths";
 import {labs, type Subject} from "../content/subject-labs";
 import {pythonCodeLimit, startPythonRun, type PythonResult} from "../lib/python-runner";
-import {EvidenceGrader} from "./evidence-grader";
+import {EvidenceWorkshop} from "./evidence-workshop";
 
 const steps = ["Walkthrough", "Repair", "Rebuild"];
 
 type Props = {id:string; scope:string; choose:(id:string)=>void; previousNotes:string};
-type Draft = {step:number; code:string[]; passed:boolean[]; notes:string};
+type Draft = {step:number; code:string[]; passed:boolean[]; notes:string; fields?:string[]};
 
 export function SubjectLesson(props:Props) {
   const preference = "snowball.subject.v1:" + props.scope;
@@ -63,7 +63,7 @@ function Drill({id,scope,subject,previousNotes}:Props & {subject:Subject}) {
       if(d && [0,1,2].includes(d.step) && typeof d.notes==="string" &&
         Array.isArray(d.code) && Array.isArray(d.passed) &&
         steps.every((_,i)=>typeof d.code[i]==="string" && typeof d.passed[i]==="boolean"))
-        setDraft(d);
+        setDraft({...d,fields:Array.isArray(d.fields) && d.fields.every((f:unknown)=>typeof f==='string') ? d.fields : undefined});
     } catch {setWarn(true)}
     return ()=>cancel.current();
   },[key]);
@@ -135,16 +135,16 @@ function Drill({id,scope,subject,previousNotes}:Props & {subject:Subject}) {
     <h2>Apply it to {subject==="healthcare"?"the review workflow":"a repository repair"}</h2>
     <p>{v.bridge}</p>
     {v.example && <pre>{v.example}</pre>}
-    <p><strong>Evidence to submit</strong> · {v.apply}</p>
+    <p><strong>Practice goal</strong> · {v.apply}</p>
     <details>
       <summary>Sources · {topic.title}</summary>
       {topic.tasks.filter(t=>t.url).map(t=><p key={t.id}><a href={t.url} target="_blank" rel="noreferrer">{t.title} ↗</a><br/>{t.action}</p>)}
     </details>
     {previousNotes && <details><summary>Earlier notes for this topic</summary><pre>{previousNotes}</pre></details>}
-    <label>Build evidence<textarea value={notes} maxLength={24000} disabled={!!busy}
-      placeholder="Use synthetic examples only. Include your results and reasoning. Remove secrets."
-      onChange={e=>save({notes:e.target.value})}/></label>
-    <small role="status">{warn?"Local storage unavailable. Copy your work before leaving.":"Drafts and test progress are saved separately for each subject in this browser. Only evidence is sent for AI grading."}</small>
-    <EvidenceGrader topic={id} subject={subject} scope={scope} evidence={notes}/>
+    {notes && <details open={!draft.fields}><summary>Original evidence draft · saved</summary><pre>{notes}</pre>
+      <small>Reuse any relevant parts in the fields below. Your original text stays here.</small></details>}
+    <EvidenceWorkshop id={id} subject={subject} scope={scope} fields={draft.fields??[notes]} busy={!!busy}
+      save={fields=>save({fields})}/>
+    <small role="status">{warn?"Local storage unavailable. Copy your work before leaving.":"Your drafts and test progress are saved for this subject in this browser."}</small>
   </>;
 }

@@ -838,3 +838,13 @@ details[open] > summary > .course-chevron, .course-toggle[aria-expanded=true] .c
 .subjectlab details {margin:16px 0}
 .subjectlab summary {cursor:pointer;color:var(--mint);font-weight:600}
 .subjectlab textarea:focus-visible {outline:2px solid var(--mint)}
+
+.subjectlab .workshop,.subjectlab .handoff {margin:24px 0}
+.subjectlab .workshop details,.subjectlab .handoff {border:1px solid #40566d;padding:16px;border-radius:10px;background:#0e1b29}
+.subjectlab .workshop summary {margin-bottom:12px}
+.subjectlab .workshop .evidenceField {margin:18px 0}
+.subjectlab .evidenceField label,.subjectlab .evidenceField label span {display:block}
+.subjectlab .evidenceField textarea {min-height:94px;box-sizing:border-box;resize:vertical}
+.subjectlab .evidenceField textarea[aria-invalid=true] {border-color:#ffb69f}
+.subjectlab .handoff li {margin:6px 0}
+.dsresults .reviewItem {margin:12px 0;white-space:pre-wrap}
