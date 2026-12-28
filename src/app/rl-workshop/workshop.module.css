@@ -1,0 +1,178 @@
+.shell {
+  max-width: 1260px;
+  width: min(94%, 1260px);
+  margin: auto;
+  padding: 32px 0;
+  display: grid;
+  gap: 16px;
+}
+.heading {
+  display: grid;
+  gap: 6px;
+}
+.shell h1 {
+  font-size: clamp(1.8rem, 4vw, 2.65rem);
+  line-height: 1.15;
+}
+.shell h2 {
+  font-size: 1.28rem;
+  line-height: 1.3;
+  font-weight: 650;
+}
+.shell a {
+  color: var(--mint);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.shell button {
+  background: #1b2838;
+  color: #e6ecf4;
+  border: 1px solid #415168;
+  padding: 8px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 0.89rem;
+}
+.shell button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.shell button[aria-current] {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.shell button:focus-visible,
+.shell textarea:focus-visible,
+.shell a:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.lessonNav,
+.steps,
+.topRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.topRow {
+  justify-content: space-between;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.workspace[data-docs="true"] {
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 28%);
+}
+.lesson {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
+  align-items: start;
+}
+.card,
+.drawer {
+  background: #121a26;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.drawer {
+  position: sticky;
+  top: 12px;
+}
+.shell pre {
+  overflow: auto;
+  background: #0c121a;
+  padding: 12px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  margin: 0;
+}
+.path,
+.muted {
+  font-size: 0.84rem;
+  color: #a9b8ca;
+}
+.shell dl {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+.shell dt {
+  font-size: 0.87rem;
+}
+.shell dd {
+  margin: 3px 0 0;
+  font-size: 0.93rem;
+}
+.shell summary {
+  cursor: pointer;
+}
+.shell label {
+  font-weight: 650;
+}
+.shell textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 11px;
+  background: #0b111a;
+  border: 1px solid #3a4a61;
+  border-radius: 6px;
+  color: inherit;
+  font: 0.94rem/1.55 monospace;
+  resize: vertical;
+}
+.shell textarea[id="rep-editor"] {
+  min-height: 185px;
+}
+.shell .primary {
+  color: #0b221f;
+  background: var(--mint);
+  border-color: var(--mint);
+  font-weight: 700;
+  justify-self: start;
+}
+.feedback {
+  padding: 10px 12px;
+  border-left: 2px solid var(--mint);
+  background: #0c141d;
+  overflow-wrap: anywhere;
+}
+.feedback ul {
+  list-style: disc;
+  padding-left: 20px;
+}
+.defense {
+  display: grid;
+  gap: 8px;
+}
+.check {
+  font-size: 0.9rem;
+}
+@media (max-width: 850px) {
+  .workspace[data-docs="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .drawer {
+    position: fixed;
+    bottom: 0;
+    top: auto;
+    left: 0;
+    right: 0;
+    max-height: 55vh;
+    overflow: auto;
+    z-index: 10;
+    box-shadow: 0 -8px 30px #0008;
+  }
+  .workspace[data-docs="true"] {
+    padding-bottom: 55vh;
+  }
+}

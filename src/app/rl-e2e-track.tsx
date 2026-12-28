@@ -327,6 +327,7 @@ export function RlE2ETrack({
           <div>
             <small>MASTERY-GATED 10-LESSON TRACK · PERFECT PRACTICE</small>
             <h1 className={styles.headerTitle}>{RL_E2E_TRACK_TITLE}</h1>
+            <a href="/rl-workshop">Try the alternate task-first workshop →</a>
           </div>
           <button
             type="button"
