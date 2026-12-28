@@ -1,6 +1,9 @@
 "use client";
 import {DsaBoss} from "./dsa-boss";
 import {PathLesson,PathMenu} from "./path-lesson";
+import { RlE2ETrack } from "./rl-e2e-track";
+import { RL_E2E_TRACK_HASH, RL_E2E_TRACK_TITLE } from "../content/rl-e2e";
+import { RL_E2E_HASH_RE } from "../lib/rl-e2e-types";
 import {topics,paths} from "../content/engineering-paths";
 import Practice from "./practice";
 import { caissonHash } from "../lib/caisson-types";
@@ -203,6 +206,8 @@ export default function Review() {
       ? null
       : "guest";
   const [topic,setTopic]=useState("");
+  const [rlE2E, setRlE2E] = useState(false);
+  const [rlE2EInitialLesson, setRlE2EInitialLesson] = useState<number | undefined>(undefined);
   const path=paths.find(p=>p.ids.includes(topic));
   const [outlineOpen, setOutlineOpen] = useState(true);
   const [m, setModule] = useState(0),
@@ -219,6 +224,15 @@ export default function Review() {
       const hash = window.location.hash;
       const raw=hash.slice(7);
       const id=({"16":"08","25":"08","31":"29","32":"29"} as Record<string,string>)[raw] ?? raw;
+      const rlE2EMatch = RL_E2E_HASH_RE.exec(hash);
+      if (rlE2EMatch) {
+        setTopic("");
+        setRlE2E(true);
+        setRlE2EInitialLesson(rlE2EMatch[1] ? Number(rlE2EMatch[1]) : undefined);
+        setModule(0);setUnit(0);setStep(0);
+        return;
+      }
+      setRlE2E(false);
       if(hash.startsWith("#skill-") && Object.hasOwn(topics,id)) {
         setTopic(id);setModule(0);setUnit(0);setStep(0);return;
       }
@@ -249,7 +263,7 @@ export default function Review() {
     active = unit.chunks[step],
     boss = !active;
   const qualification = caisson && lane === "Curriculum";
-  const legacy = !caisson && !topic;
+  const legacy = !caisson && !topic && !rlE2E;
   const bars = learningLevels(courses, saved ?? { locked: [], qualifiedBosses: [] }).bars;
   const lastLessonId = unit.chunks.at(-1)?.id ?? "";
   const python = track.id === 4;
@@ -257,8 +271,16 @@ export default function Review() {
   const nextChunk = unit.chunks[step+1];
   const showLadder = python && pythonLane === "interview";
   const defense = active && unit.interviewDefense?.[active.id];
+  function chooseRlE2E() {
+    window.history.replaceState(window.history.state, "", RL_E2E_TRACK_HASH);
+    setTopic("");
+    setRlE2E(true);
+    setRlE2EInitialLesson(undefined);
+    setModule(0);setUnit(0);setStep(0);setMenu(false);window.scrollTo(0,0);
+  }
   function chooseTopic(id:string) {
     window.history.replaceState(window.history.state,"","#skill-"+id);
+    setRlE2E(false);
     setTopic(id);setModule(0);setUnit(0);setStep(0);setMenu(false);window.scrollTo(0,0);
   }
   function pathMenu(group:string) {
@@ -266,9 +288,10 @@ export default function Review() {
   }
   function go(i: number, j = 0, k = 0) {
     setTopic("");
+    setRlE2E(false);
     if (
       i !== caissonIndex &&
-      (window.location.hash.startsWith("#skill-") || caissonHash.test(window.location.hash) || guideHash.test(window.location.hash) || window.location.hash === microLoopHash || window.location.hash === trainingHash)
+      (window.location.hash.startsWith("#skill-") || RL_E2E_HASH_RE.test(window.location.hash) || caissonHash.test(window.location.hash) || guideHash.test(window.location.hash) || window.location.hash === microLoopHash || window.location.hash === trainingHash)
     ) {
       window.history.replaceState(
         window.history.state,
@@ -387,7 +410,7 @@ export default function Review() {
       <main className={qualification ? "qualification-layout" : undefined}>
         <aside className="course-sidebar">
           <button className="course-toggle" aria-expanded={menu} aria-controls="course-list" onClick={() => setMenu(!menu)}>
-            {path?.title ?? (caisson ? "Caisson" : track.title)}<i className="course-chevron" aria-hidden="true" />
+            {rlE2E ? RL_E2E_TRACK_TITLE : (path?.title ?? (caisson ? "Caisson" : track.title))}<i className="course-chevron" aria-hidden="true" />
           </button>
           <div id="course-list" data-expanded={menu}>
             <details open className="course-group">
@@ -428,7 +451,10 @@ export default function Review() {
               </>)}
               {group("Databases", legacy && track.id === 2, courseRow(2))}
               {courseRow(4)}
-              {group("AI / ML", !!topic && path?.group!=="Project Sprints", <>
+              {group("AI / ML", rlE2E || (!!topic && path?.group!=="Project Sprints"), <>
+                <button className="course-select" aria-pressed={rlE2E} onClick={chooseRlE2E}>
+                  <span>{RL_E2E_TRACK_TITLE}</span>
+                </button>
                 {group("Post-Training",path?.group==="Post-Training",pathMenu("Post-Training"))}
                 {group("RL Environments & Eval Engineering", path?.group==="RL Environments & Eval Engineering", <>
                   {pathMenu("RL Environments & Eval Engineering")}
@@ -439,6 +465,7 @@ export default function Review() {
           </div>
         </aside>
         <section>
+          {rlE2E && <RlE2ETrack initialLessonNumber={rlE2EInitialLesson} />}
           {topic && <PathLesson key={topic} id={topic} choose={chooseTopic}/>}
           {legacy && <LearningProgress
             tracks={courses}

@@ -1,4 +1,5 @@
 import { artifact, drillRubric, drillStages, guide } from "../content/rl-interview";
+import { rlE2ELessonByNumber, rlE2ELessons } from "../content/rl-e2e";
 import { modules } from "../content/tracks";
 import { otherFamilies, ranks, twoSum } from "../content/python-ladder";
 import { ask } from "./instructor";
@@ -17,6 +18,30 @@ const ladder = [twoSum, ...otherFamilies.map((family) => family.rungs)];
 function readContext(value: unknown) {
   if (!value || typeof value !== "object") return null;
   const t = value as Record<string, unknown>;
+  if (t.kind === "rl-e2e") {
+    const num = t.lessonNumber;
+    if (typeof num !== "number" || !Number.isInteger(num)) return null;
+    const lesson = rlE2ELessonByNumber(num);
+    if (!lesson) return null;
+    const completedLessons = rlE2ELessons
+      .filter((l) => l.number <= num)
+      .map((l) => ({
+        lesson: l.number,
+        title: l.title,
+        concepts: l.introducedConcepts,
+      }));
+    return {
+      kind: t.kind,
+      lessonNumber: num,
+      title: lesson.title,
+      teachSummary: lesson.teachSummary,
+      failureModePrevented: lesson.failureModePrevented,
+      workedExampleA: lesson.workedExampleA.code,
+      completedScope: completedLessons,
+      guidance:
+        `Coach strictly within Lesson 1 through Lesson ${num}. Only reference concepts listed in completedScope. NEVER preview, name, or discuss concepts from Lesson ${num + 1} or later. Give small hints for Scenarios B, C, or D without handing away the full cold-build solution unless explicitly asked.`,
+    };
+  }
   if (t.kind === "rl-interview") {
     const { module, practice } = t;
     if (

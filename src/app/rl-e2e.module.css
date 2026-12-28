@@ -1,0 +1,377 @@
+/* Scoped styles for End-to-End RL Env, Trajectory & Post-Training Engineering.
+ * Strictly reuses Snowball Studio's existing dark palette and tokens. */
+
+.trackRoot {
+  max-width: 1120px;
+}
+
+.headerCard {
+  background: #111c2a;
+  border: 1px solid #3e5268;
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+}
+
+.headerTop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.headerTitle {
+  margin: 4px 0 6px;
+}
+
+.metricsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #142132;
+  border: 1px solid #40566d;
+  color: #dbe3ee;
+  font: 600 13px/1.3 ui-monospace, monospace;
+}
+
+.badgePass {
+  background: #153735;
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.badgeWarn {
+  background: #2b2114;
+  border-color: #e8af73;
+  color: #ffd69e;
+}
+
+.badgeDanger {
+  background: #2e1717;
+  border-color: #ffb69f;
+  color: #ffb69f;
+}
+
+.lessonRail {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+  margin: 14px 0 22px;
+}
+
+.railItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 11px;
+  text-align: left;
+  border-radius: 8px;
+  border: 1px solid #3b4a60;
+  background: #0e1b29;
+  color: #d2deed;
+  font-size: 13px;
+}
+
+.railItem[aria-pressed="true"] {
+  border-color: var(--mint);
+  background: #153735;
+  color: var(--mint);
+}
+
+.railLocked {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.railMeta {
+  font: 600 11px/1.2 ui-monospace, monospace;
+  color: #9cb4cb;
+}
+
+.stepNav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0;
+}
+
+@media (max-width: 720px) {
+  .stepNav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.stepBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 8px;
+  border: 1px solid #40566d;
+  background: #101b29;
+  color: #d2deed;
+}
+
+.stepBtn[aria-pressed="true"] {
+  border-color: var(--mint);
+  background: #153735;
+  color: var(--mint);
+}
+
+.card {
+  background: #0e1b29;
+  border: 1px solid #40566d;
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin: 16px 0;
+}
+
+.diagramBox {
+  background: #07111c;
+  border: 1px solid #394e62;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 14px 0;
+}
+
+.diagramFlow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+@media (max-width: 760px) {
+  .diagramFlow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.diagramNode {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #40566d;
+  background: #111c2a;
+}
+
+.nodeAccent {
+  border-color: var(--mint);
+  background: #122d2d;
+}
+
+.nodeDanger {
+  border-color: #e8af73;
+  background: #231b12;
+}
+
+.nodeLabel {
+  display: block;
+  font-weight: 700;
+  font-size: 14px;
+  color: #f5f8ff;
+}
+
+.nodeSub {
+  display: block;
+  font-size: 12px;
+  color: #b8cbe0;
+  margin-top: 3px;
+}
+
+.guardBanner {
+  font: 600 13px/1.4 ui-monospace, monospace;
+  color: var(--mint);
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #0d2224;
+  border: 1px solid #2b5a55;
+}
+
+.splitGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+
+@media (max-width: 760px) {
+  .splitGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pane {
+  background: #07111c;
+  border: 1px solid #394e62;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.pane h4 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: #f5f8ff;
+}
+
+.itemRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #2d3d50;
+  background: #101b29;
+  margin: 6px 0;
+}
+
+.annotationList {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.annotationRow {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border-left: 3px solid var(--mint);
+  background: #0a1522;
+}
+
+.annotationRow code {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.annotationRow p {
+  margin: 0;
+  font-size: 15px;
+}
+
+.rangeRow {
+  display: grid;
+  grid-template-columns: 200px 1fr 70px;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+@media (max-width: 640px) {
+  .rangeRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tokenStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.tokenChip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font: 600 12px/1.25 ui-monospace, monospace;
+  border: 1px solid #394e62;
+  background: #101b29;
+}
+
+.tokenTrain {
+  border-color: var(--mint);
+  background: #153735;
+  color: var(--mint);
+}
+
+.tokenMasked {
+  border-color: #5b6d82;
+  background: #171f2b;
+  color: #9eb0c4;
+}
+
+.tokenError {
+  border-color: #ffb69f;
+  background: #361919;
+  color: #ffb69f;
+}
+
+.interviewCard {
+  background: #0e1b29;
+  border: 1px solid #40566d;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 14px 0;
+}
+
+.rubricList {
+  margin: 10px 0 14px;
+  padding-left: 20px;
+}
+
+.rubricList li {
+  margin: 6px 0;
+  color: #d7e4f2;
+}
+
+.timerReadout {
+  font: 700 22px/1.2 ui-monospace, monospace;
+  color: var(--mint);
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #395c5a;
+  background: #0d2424;
+}
+
+.triageCard {
+  background: #07111c;
+  border: 1px solid #394e62;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+
+.triageControls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+@media (max-width: 720px) {
+  .triageControls {
+    grid-template-columns: 1fr;
+  }
+}
+
+.scorecardTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 14px;
+}
+
+.scorecardTable th,
+.scorecardTable td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
