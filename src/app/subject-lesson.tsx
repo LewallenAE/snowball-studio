@@ -1,13 +1,11 @@
 "use client";
 import {useEffect, useRef, useState} from "react";
-import {paths, topics} from "../content/engineering-paths";
+import {agentOrder as ordered, agentModules, topics} from "../content/engineering-paths";
 import {labs, type Subject} from "../content/subject-labs";
 import {pythonCodeLimit, startPythonRun, type PythonResult} from "../lib/python-runner";
 import {EvidenceGrader} from "./evidence-grader";
 
 const steps = ["Walkthrough", "Repair", "Rebuild"];
-const ordered = paths.flatMap(path => path.ids).filter(id => labs[id])
-  .sort((a,b) => (topics[a].rank || Infinity) - (topics[b].rank || Infinity));
 
 type Props = {id:string; scope:string; choose:(id:string)=>void; previousNotes:string};
 type Draft = {step:number; code:string[]; passed:boolean[]; notes:string};
@@ -26,7 +24,7 @@ export function SubjectLesson(props:Props) {
   }
   if(!subject) return <p>Loading subject…</p>;
   const index = ordered.indexOf(props.id);
-  const path = paths.find(p=>p.ids.includes(props.id))!;
+  const path = agentModules.find(p=>p.ids.includes(props.id))!;
   return <article className="dslesson pathlesson subjectlab">
     <div className="dsbar">
       <b>{path.title} · Lesson {index+1} of {ordered.length}</b>
@@ -94,7 +92,7 @@ function Drill({id,scope,subject,previousNotes}:Props & {subject:Subject}) {
   return <>
     <p>{lab.concept}</p>
     <div className="lablinks">
-      {primary && <a href={primary.url} target="_blank" rel="noreferrer">{topic.title} · {primary.title} ↗</a>}
+      {primary && <a href={primary.url} target="_blank" rel="noreferrer">{topic.title===primary.title ? topic.title : topic.title+" · "+primary.title} ↗</a>}
       {v.links.map(([label,url])=><a key={url} href={url} target="_blank" rel="noreferrer">{label} ↗</a>)}
     </div>
     <h2>{subject==="healthcare" ? "Healthcare" : "Coding"} case</h2>
@@ -139,7 +137,7 @@ function Drill({id,scope,subject,previousNotes}:Props & {subject:Subject}) {
     {v.example && <pre>{v.example}</pre>}
     <p><strong>Evidence to submit</strong> · {v.apply}</p>
     <details>
-      <summary>Workbook sources · {topic.title}</summary>
+      <summary>Sources · {topic.title}</summary>
       {topic.tasks.filter(t=>t.url).map(t=><p key={t.id}><a href={t.url} target="_blank" rel="noreferrer">{t.title} ↗</a><br/>{t.action}</p>)}
     </details>
     {previousNotes && <details><summary>Earlier notes for this topic</summary><pre>{previousNotes}</pre></details>}

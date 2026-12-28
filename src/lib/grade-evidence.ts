@@ -26,7 +26,7 @@ export async function gradeEvidence(id: unknown, evidence: unknown, model: unkno
     throw new PracticeError("Select a subject for this lesson.");
   const variant = lab && (subject==="coding" || subject==="healthcare") ? lab[subject] : undefined;
   const text = redactBossOutput(evidence)
-    .replace(/Google_AI_Snowball_Studio\s*[:=]\s*[^\r\n]+/gi,"[REDACTED]")
+    .replace(/(?:Google_AI_Snowball_Studio|GOOGLE_API_KEY|GOOGLE_GENERATIVE_AI_API_KEY|GEMINI_API_KEY)\s*[:=]\s*[^\r\n]+/gi,"[REDACTED]")
     .replace(/AIza[\w-]{35}/g,"[REDACTED]");
   const {data} = await ask(JSON.stringify({
     topic:lab?.title ?? topic.title, goal:lab?.concept ?? topic.goal,

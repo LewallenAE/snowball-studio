@@ -9,9 +9,10 @@ export type Profile = {
 };
 export function profiles(grading=false): Profile[] {
   const env = process.env;
-  const selected =
+  const configured =
     env.LLM_PROVIDER?.trim().toLowerCase() ||
     (env.LLM_BASE_URL ? "compatible" : "openai");
+  const selected = configured === "google" ? "gemini" : configured;
   const result: Profile[] = [];
   const providers = ["openai", "anthropic", "gemini", "compatible"];
   for (const provider of providers) {
@@ -20,7 +21,7 @@ export function profiles(grading=false): Profile[] {
     const key =
       env[prefix + "_API_KEY"]?.trim() ||
       (provider === "openai" ? env.Open_AI_API_Key?.trim() : undefined) ||
-      (provider === "gemini" ? env.Google_AI_Snowball_Studio?.trim() : undefined) ||
+      (provider === "gemini" ? env.Google_AI_Snowball_Studio?.trim() || env.GOOGLE_API_KEY?.trim() || env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() : undefined) ||
       (primary && !env.LLM_BASE_URL ? env.LLM_API_KEY?.trim() : undefined);
     let url: string | undefined;
     if (provider === "compatible") {
@@ -47,9 +48,10 @@ export function profiles(grading=false): Profile[] {
       }
     } else if (!key) continue;
     const defaults =
-      env[prefix + "_MODELS"] ||
+      env[prefix + "_MODELS"]?.trim() ||
+      (provider === "gemini" ? env.GOOGLE_MODELS?.trim() : undefined) ||
       (primary ? env.LLM_MODEL : undefined) ||
-      (provider === "openai" ? "gpt-4.1-mini" : provider === "gemini" ? "gemini-3.1-flash-lite" : "");
+      (provider === "openai" ? "gpt-4.1-mini" : provider === "gemini" ? extraGraders("gemini").join(",") : "");
     const tiers = [env.LLM_FAST_MODEL, env.LLM_REVIEW_MODEL]
       .map((v) => v?.trim())
       .map((v) =>

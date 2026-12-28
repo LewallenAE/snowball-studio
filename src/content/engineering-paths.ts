@@ -63,57 +63,51 @@ export const paths = [
   },
   {
     "group": "RL Environments & Eval Engineering",
-    "title": "Task construction",
+    "title": "Agent instructions & skills",
     "ids": [
+      "skills",
       "09"
     ],
-    "scope": "Define the prompt, starting repository, constraints and expected outcome. Check a known-good solution (Oracle) and an unchanged attempt (NOP) on trusted fixtures."
+    "scope": "Define the agent’s authority, handoffs and stopping rules. Test them against a reference solution and a no-op."
   },
   {
     "group": "RL Environments & Eval Engineering",
-    "title": "Sandboxing",
-    "ids": [
-      "11"
-    ],
-    "scope": "Run each task in a fresh container or VM. Enforce time, filesystem and network limits before allowing agent actions."
-  },
-  {
-    "group": "RL Environments & Eval Engineering",
-    "title": "Verifiers & rewards",
-    "ids": [
-      "10",
-      "12"
-    ],
-    "scope": "Grade the final state against the task contract. Use deterministic tests where possible and a rubric for outcomes that require judgment."
-  },
-  {
-    "group": "RL Environments & Eval Engineering",
-    "title": "Environments",
-    "ids": [
-      "08",
-      "37",
-      "38"
-    ],
-    "scope": "Wrap the task, isolated runtime and verifier in a reset/step interface. Define observations, actions and termination rules."
-  },
-  {
-    "group": "RL Environments & Eval Engineering",
-    "title": "Agent harnesses",
+    "title": "Agent harnesses & memory",
     "ids": [
       "05",
-      "06"
+      "08",
+      "06",
+      "context"
     ],
-    "scope": "Connect the model to the environment. Manage tool calls, context history, recoverable errors and turn and cost limits."
+    "scope": "Trace an episode, call tools within a budget and keep the right evidence in context."
   },
   {
     "group": "RL Environments & Eval Engineering",
-    "title": "Evaluation",
+    "title": "Evaluation design",
     "ids": [
-      "07",
-      "13",
+      "11",
+      "10",
+      "12",
+      "07"
+    ],
+    "scope": "Isolate each run, score outcomes and check the grader against alternative solutions."
+  },
+  {
+    "group": "RL Environments & Eval Engineering",
+    "title": "Error analysis",
+    "ids": [
       "15"
     ],
-    "scope": "Compare the harness against a baseline across repeated trials. Measure pass@k and variance, then trace failures to the agent, grader or runtime."
+    "scope": "Trace the first failure and change one variable at a time."
+  },
+  {
+    "group": "RL Environments & Eval Engineering",
+    "title": "Datasets & statistics",
+    "ids": [
+      "14",
+      "13"
+    ],
+    "scope": "Keep evaluation data separate from training exports and quantify uncertainty across repeated trials."
   },
   {
     "group": "RL Environments & Eval Engineering",
@@ -122,25 +116,35 @@ export const paths = [
       "39",
       "40"
     ],
-    "scope": "Compare judge confidence with reviewed outcomes. Estimate uncertainty and choose when the agent or grader should defer."
+    "scope": "Measure disagreement and decide when human review is necessary."
   },
   {
     "group": "RL Environments & Eval Engineering",
-    "title": "Datasets",
-    "ids": [
-      "14"
-    ],
-    "scope": "Filter verified trajectories and export RLVR, SFT and DPO datasets for post-training. Keep held-out task families separate."
-  },
-  {
-    "group": "RL Environments & Eval Engineering",
-    "title": "Rollout Infrastructure",
+    "title": "Cost, speed & correctness",
     "ids": [
       "29",
-      "30",
-      "42"
+      "42",
+      "routing"
     ],
-    "scope": "Scale the verified task loop across parallel containers and asynchronous workers. Keep runs isolated, limit concurrency and trace retries through verification."
+    "scope": "Measure queue behavior, retries, latency and cost before choosing a routing policy."
+  },
+  {
+    "group": "RL Environments & Eval Engineering",
+    "title": "Connectors & workflows",
+    "ids": [
+      "37",
+      "38",
+      "30"
+    ],
+    "scope": "Resolve record identities, verify external actions and make retries safe."
+  },
+  {
+    "group": "RL Environments & Eval Engineering",
+    "title": "Comparative experiments",
+    "ids": [
+      "compare"
+    ],
+    "scope": "Use matched cases to defend a change to an agent’s instructions."
   },
   {
     "group": "Project Sprints",
@@ -157,8 +161,73 @@ export const paths = [
     "scope": "Build eval-sandbox-engine over 30 days. Combine the separate skills here and verify each milestone in your own repository."
   }
 ];
+
+// The sidebar and navigation must always follow the same course sequence.
+export const agentModules = paths.filter(p=>p.group==="RL Environments & Eval Engineering");
+export const agentOrder = agentModules.flatMap(p=>p.ids);
+
 export type Topic = {id:string;title:string;goal:string;rank:number;tasks:{id:string;title:string;action:string;url:string;target:string}[]};
 export const topics: Record<string,Topic> = {
+  "skills": {
+    "id": "skills",
+    "title": "Building effective agents",
+    "goal": "An instruction names the job, the evidence required, the permitted tools and the stopping rule. A skill owns one narrow operation. Give the next skill only the data it needs. Explicitly specify what happens when a tool result is missing or belongs to another record.",
+    "rank": 0,
+    "tasks": [
+      {
+        "id": "skills.01",
+        "title": "Building effective agents",
+        "action": "An instruction names the job, the evidence required, the permitted tools and the stopping rule. A skill owns one narrow operation. Give the next skill only the data it needs. Explicitly specify what happens when a tool result is missing or belongs to another record.",
+        "url": "https://www.anthropic.com/engineering/building-effective-agents",
+        "target": ""
+      }
+    ]
+  },
+  "context": {
+    "id": "context",
+    "title": "Context engineering",
+    "goal": "A long history can bury the instruction or preserve evidence for the wrong case. Pin the policy and active ID, then fill the remaining window with recent observations from that case. Keep the original trace outside the prompt for replay.",
+    "rank": 0,
+    "tasks": [
+      {
+        "id": "context.01",
+        "title": "Context engineering",
+        "action": "A long history can bury the instruction or preserve evidence for the wrong case. Pin the policy and active ID, then fill the remaining window with recent observations from that case. Keep the original trace outside the prompt for replay.",
+        "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+        "target": ""
+      }
+    ]
+  },
+  "routing": {
+    "id": "routing",
+    "title": "Agent routing",
+    "goal": "A method is dominated if another is at least as accurate, costs no more and takes no longer, with a strict improvement somewhere. Remove methods that miss the agreed correctness floor first. Keep ties and genuine tradeoffs visible.",
+    "rank": 0,
+    "tasks": [
+      {
+        "id": "routing.01",
+        "title": "Agent routing",
+        "action": "A method is dominated if another is at least as accurate, costs no more and takes no longer, with a strict improvement somewhere. Remove methods that miss the agreed correctness floor first. Keep ties and genuine tradeoffs visible.",
+        "url": "https://www.anthropic.com/engineering/building-effective-agents",
+        "target": ""
+      }
+    ]
+  },
+  "compare": {
+    "id": "compare",
+    "title": "Agent evaluation design",
+    "goal": "Run two instruction versions on identical cases with the same tools, model and rubric. Pair results by case ID before counting wins and regressions. Unscored pairs stay visible. A net gain alone cannot tell you whether a change is safe or whether it will generalize.",
+    "rank": 0,
+    "tasks": [
+      {
+        "id": "compare.01",
+        "title": "Agent evaluation design",
+        "action": "Run two instruction versions on identical cases with the same tools, model and rubric. Pair results by case ID before counting wins and regressions. Unscored pairs stay visible. A net gain alone cannot tell you whether a change is safe or whether it will generalize.",
+        "url": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+        "target": ""
+      }
+    ]
+  },
   "Capstone":{id:"Capstone",title:"Enterprise RL benchmark",rank:0,goal:"Use the completed engine to compare how different scoring rules rank agents.",tasks:[
     {id:"C1",title:"Enterprise workflow",action:"Build a multi-application environment. Define valid final states and document alternate paths.",target:"",url:""},
     {id:"C2",title:"Scoring comparison",action:"Score the same trials using final outcomes and trajectory evidence. Check reward integrity against alternative valid solutions.",target:"",url:""},

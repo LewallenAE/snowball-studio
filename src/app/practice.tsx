@@ -1,5 +1,6 @@
 "use client";
 import { redactBossOutput } from "../lib/boss-evidence";
+import { groupGraders } from "../lib/grading-models";
 import { useReceipts } from "./usage";
 import {
   draftKey,
@@ -302,12 +303,17 @@ function Private({
             {models.length > 0 && (
               <select
                 aria-label="Practice model"
+                title="Estimated USD for 2,000 input and 500 output tokens"
                 value={model}
                 onChange={(e) => choose(e.target.value)}
               >
                 <option value="">Default fast model</option>
-                {models.map((m) => (
-                  <option key={m}>{m}</option>
+                {groupGraders(models).map(group => (
+                  <optgroup key={group.provider} label={group.provider}>
+                    {group.models.map(m => (
+                      <option key={m.id} value={m.id}>{m.label} · {m.estimate===null ? "Price unavailable" : "~$"+Number(m.estimate.toFixed(6))}</option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             )}

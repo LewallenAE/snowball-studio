@@ -65,6 +65,7 @@ For public sign-in, enable email sign-in and account creation on the Neon Auth b
 | --- | --- |
 | `LLM_PROVIDER` | `anthropic`, `openai`, `gemini`, or `compatible`. |
 | Provider credential | Set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, or `LLM_API_KEY` respectively. Keep it server-side. |
+| Google aliases | Gemini resolves `GEMINI_API_KEY`, `Google_AI_Snowball_Studio`, `GOOGLE_API_KEY`, then `GOOGLE_GENERATIVE_AI_API_KEY`. Set just one. The practice picker defaults to the Google grading catalog. Use `GEMINI_MODELS` or `GOOGLE_MODELS` to override practice defaults. |
 | `LLM_BASE_URL` | For a compatible provider, use the trusted HTTPS API root, without the trailing `/chat/completions`. |
 | `LLM_FAST_MODEL` / `LLM_REVIEW_MODEL` | Default practice model and optional independent Boss reviewer. Use a model name or `provider/model`. Configure credentials for both providers if you mix them. Without a review tier, Boss review uses the selected practice model. |
 | Optional model settings | `LLM_MODEL` is a legacy fallback. Comma-separated `ANTHROPIC_MODELS`, `OPENAI_MODELS`, `GEMINI_MODELS`, or `LLM_MODELS` populate the selector. |

@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {paths, topics} from "../src/content/engineering-paths";
+import {agentOrder, paths, topics} from "../src/content/engineering-paths";
 import {labs} from "../src/content/subject-labs";
 
 test("one RL course serves both subject variants", () => {
   const ids = paths.filter(p=>p.group==="RL Environments & Eval Engineering").flatMap(p=>p.ids);
-  assert.equal(ids.length,18);
+  assert.deepEqual(ids,agentOrder);
+  assert.deepEqual(ids,["skills","09","05","08","06","context","11","10","12","07","15","14","13","39","40","29","42","routing","37","38","30","compare"]);
+  assert.equal(new Set(ids).size,ids.length);
   assert.deepEqual([...ids].sort(), Object.keys(labs).sort());
   for(const id of ids) {
     const lab=labs[id];

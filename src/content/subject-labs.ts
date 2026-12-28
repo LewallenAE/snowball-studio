@@ -5,6 +5,193 @@ type Variant = {
 };
 type Lab = {title:string; concept:string; read:string; bug:[string,string]} & Record<Subject,Variant>;
 export const labs:Record<string,Lab> = {
+  "skills": {
+    "title": "Write instructions and delegate one skill",
+    "concept": "An instruction names the job, the evidence required, the permitted tools and the stopping rule. A skill owns one narrow operation. Give the next skill only the data it needs. Explicitly specify what happens when a tool result is missing or belongs to another record.",
+    "read": "skills.01",
+    "bug": [
+      "target == owner",
+      "target != owner"
+    ],
+    "healthcare": {
+      "task": "Given [target, evidence ID, status], return an object with a single key called skill. If the IDs differ, delegate to review. If the IDs match and status is missing, request fetch_chart. Only final permits draft_referral. Refer every other status to review.",
+      "code": "def solve(x):\n    target, owner, status = x\n    skill = \"review\"\n    if target == owner:\n        if status == \"missing\":\n            skill = \"fetch_chart\"\n        elif status == \"final\":\n            skill = \"draft_referral\"\n    return {\"skill\": skill}",
+      "walk": "Start with the fallback. If the owner is wrong, even a final observation is irrelevant. The returned object names the next operation. It grants no permission to contact a patient.",
+      "apply": "Write your own instruction and the allowed tool contract for a synthetic referral. Show a valid handoff, a wrong-owner result, and how the outer loop prevents repeated fetches.",
+      "checks": [
+        "assert solve(['p7','p7','final']) == {'skill': 'draft_referral'}",
+        "assert solve(['a','b','final']) == {'skill': 'review'}",
+        "assert solve(['a','a','missing']) == {'skill': 'fetch_chart'}",
+        "assert solve(['a','b','missing']) == {'skill': 'review'}",
+        "assert solve(['a','a','pending']) == {'skill': 'review'}"
+      ],
+      "links": [
+        [
+          "FHIR R4 · ServiceRequest",
+          "https://hl7.org/fhir/R4/servicerequest.html"
+        ]
+      ],
+      "bridge": "“Handle this referral” leaves authority and stopping conditions open. The revised instruction below adds a check before each handoff. Keep the agent text separate from the code that checks the requested skill.",
+      "example": "Read the synthetic referral ID and match it to the evidence.\nOn a mismatch, stop and send to review.\nOn a match, request missing evidence once. If still missing, stop for review.\nWhen status is final, prepare a draft only.\nOtherwise request review. Return only {\"skill\": \"<next step>\"}."
+    },
+    "coding": {
+      "task": "Given [target, evidence ID, status], return an object with a single key called skill. If the IDs differ, delegate to maintainer. If the IDs match and status is missing, request run_tests. Only passed permits propose_patch. Refer every other status to maintainer.",
+      "code": "def solve(x):\n    target, owner, status = x\n    skill = \"maintainer\"\n    if target == owner:\n        if status == \"missing\":\n            skill = \"run_tests\"\n        elif status == \"passed\":\n            skill = \"propose_patch\"\n    return {\"skill\": skill}",
+      "walk": "Start with the fallback. If the owner is wrong, even a passing test result is irrelevant. The returned object names the next operation. It grants no permission to merge a change.",
+      "apply": "Write your own instruction and the allowed tool contract for a repository issue. Show a valid handoff, a wrong-owner result, and how the outer loop prevents repeated fetches.",
+      "checks": [
+        "assert solve(['r7','r7','passed']) == {'skill': 'propose_patch'}",
+        "assert solve(['a','b','passed']) == {'skill': 'maintainer'}",
+        "assert solve(['a','a','missing']) == {'skill': 'run_tests'}",
+        "assert solve(['a','b','missing']) == {'skill': 'maintainer'}",
+        "assert solve(['a','a','pending']) == {'skill': 'maintainer'}"
+      ],
+      "links": [],
+      "bridge": "“Handle this issue” leaves authority and stopping conditions open. The revised instruction below adds a check before each handoff. Keep the agent text separate from the code that checks the requested skill.",
+      "example": "Read the issue ID and match it to the evidence.\nOn a mismatch, stop and send to maintainer.\nOn a match, request missing evidence once. If still missing, stop for review.\nWhen status is passed, prepare a draft only.\nOtherwise request review. Return only {\"skill\": \"<next step>\"}."
+    }
+  },
+  "context": {
+    "title": "Keep the right evidence in context",
+    "concept": "A long history can bury the instruction or preserve evidence for the wrong case. Pin the policy and active ID, then fill the remaining window with recent observations from that case. Keep the original trace outside the prompt for replay.",
+    "read": "context.01",
+    "bug": [
+      "texts[-limit:]",
+      "texts[:limit]"
+    ],
+    "healthcare": {
+      "task": "Given [policy, active ID, history, limit], history is a chronological list of [owner, text]. Return [policy, active ID, recent texts]. Include the last limit matching chart entries in order. A nonpositive limit keeps no text.",
+      "code": "def solve(x):\n    policy, active, history, limit = x\n    texts = [text for owner, text in history if owner == active]\n    recent = texts[-limit:] if limit > 0 else []\n    return [policy, active, recent]",
+      "walk": "Filter before slicing. A late message about another patient must never displace the latest relevant result. Python treats -0 as 0, so the explicit guard prevents returning everything for an empty budget.",
+      "apply": "Compare two windows on the same synthetic chart. Record the kept IDs, dropped evidence and a case where removing context changes the decision.",
+      "checks": [
+        "assert solve(['P','a',[['a','old'],['a','final'],['b','other']],1]) == ['P','a',['final']]",
+        "assert solve(['P','a',[['a','old']],0]) == ['P','a',[]]",
+        "assert solve(['P','a',[['b','other']],2]) == ['P','a',[]]",
+        "assert solve(['P','a',[['a','one'],['a','two']],3]) == ['P','a',['one','two']]"
+      ],
+      "links": [],
+      "bridge": "The drill counts entries. A live agent would first reserve tokens for policy and output, then measure the actual cost of each entry. Save the source ID with each selected excerpt. Never promote text from a chart into the instruction.",
+      "example": "Pinned: Draft only, referral q\nRetain: latest matching Observation reference\nFetch on demand: older encounters\nEscalate if the required evidence cannot fit."
+    },
+    "coding": {
+      "task": "Given [policy, active ID, history, limit], history is a chronological list of [owner, text]. Return [policy, active ID, recent texts]. Include the last limit matching test messages in order. A nonpositive limit keeps no text.",
+      "code": "def solve(x):\n    policy, active, history, limit = x\n    texts = [text for owner, text in history if owner == active]\n    recent = texts[-limit:] if limit > 0 else []\n    return [policy, active, recent]",
+      "walk": "Filter before slicing. A late message about another repository must never displace the latest relevant result. Python treats -0 as 0, so the explicit guard prevents returning everything for an empty budget.",
+      "apply": "Compare two windows on the same build log. Record the kept IDs, dropped evidence and a case where removing context changes the decision.",
+      "checks": [
+        "assert solve(['P','a',[['a','old'],['a','green'],['b','other']],1]) == ['P','a',['green']]",
+        "assert solve(['P','a',[['a','old']],0]) == ['P','a',[]]",
+        "assert solve(['P','a',[['b','other']],2]) == ['P','a',[]]",
+        "assert solve(['P','a',[['a','one'],['a','two']],3]) == ['P','a',['one','two']]"
+      ],
+      "links": [],
+      "bridge": "The drill counts entries. A live agent would first reserve tokens for policy and output, then measure the actual cost of each entry. Save the source ID with each selected excerpt. Never promote text from a test log into the instruction.",
+      "example": "Pinned: Propose only, issue q\nRetain: most recent matching test result\nFetch on demand: older test runs\nEscalate if the required evidence cannot fit."
+    }
+  },
+  "routing": {
+    "title": "Compare correctness, cost and speed",
+    "concept": "A method is dominated if another is at least as accurate, costs no more and takes no longer, with a strict improvement somewhere. Remove methods that miss the agreed correctness floor first. Keep ties and genuine tradeoffs visible.",
+    "read": "routing.01",
+    "bug": [
+      "row[1] >= minimum",
+      "row[1] > minimum"
+    ],
+    "healthcare": {
+      "task": "Compare referral routing strategies on the same fixed cases. Input is [minimum correct, rows]. Each row is [name, correct count, cost, p95 latency]. Return the names of eligible, undominated strategies in input order.",
+      "code": "def solve(x):\n    minimum, rows = x\n    eligible = [row for row in rows if row[1] >= minimum]\n\n    def beats(a, b):\n        no_worse = a[1] >= b[1] and a[2] <= b[2] and a[3] <= b[3]\n        return no_worse and a[1:] != b[1:]\n\n    return [b[0] for b in eligible if not any(beats(a, b) for a in eligible)]",
+      "walk": "The first two candidates both meet the target. The cheaper one is faster with the same number correct. A method with higher correctness but greater cost can remain a valid alternative.",
+      "apply": "Explain which methods remain at a floor of 94 correct on this synthetic cohort. State one critical error that would veto deployment, and compare the latency and cost of the survivors.",
+      "checks": [
+        "assert solve([94,[['base',94,8,900],['route',94,5,700],['full',98,12,1400]]]) == ['route','full']",
+        "assert solve([1,[['a',0,1,2]]]) == []",
+        "assert solve([1,[['a',1,1,1],['b',1,1,1]]]) == ['a','b']",
+        "assert solve([0,[]]) == []"
+      ],
+      "links": [],
+      "bridge": "Use equal populations and include every retry and escalation. A higher total score can hide a wrong-patient match. Check critical slices separately before considering savings.",
+      "example": "Method       Correct / 100    Cost units   p95 ms\nBaseline          94              8          900\nCascade           94              5          700\nFull review       98             12         1400"
+    },
+    "coding": {
+      "task": "Compare repair evaluation strategies on the same fixed cases. Input is [minimum correct, rows]. Each row is [name, correct count, cost, p95 latency]. Return the names of eligible, undominated strategies in input order.",
+      "code": "def solve(x):\n    minimum, rows = x\n    eligible = [row for row in rows if row[1] >= minimum]\n\n    def beats(a, b):\n        no_worse = a[1] >= b[1] and a[2] <= b[2] and a[3] <= b[3]\n        return no_worse and a[1:] != b[1:]\n\n    return [b[0] for b in eligible if not any(beats(a, b) for a in eligible)]",
+      "walk": "The first two candidates both meet the target. The cheaper one is faster with the same number correct. A method with higher correctness but greater cost can remain a valid alternative.",
+      "apply": "Explain which methods remain at a floor of 94 correct on this repair suite. State one critical error that would veto deployment, and compare the latency and cost of the survivors.",
+      "checks": [
+        "assert solve([94,[['base',94,8,900],['test',94,5,700],['full',98,12,1400]]]) == ['test','full']",
+        "assert solve([1,[['a',0,1,2]]]) == []",
+        "assert solve([1,[['a',1,1,1],['b',1,1,1]]]) == ['a','b']",
+        "assert solve([0,[]]) == []"
+      ],
+      "links": [],
+      "bridge": "Use equal populations and include every retry and escalation. A higher total score can hide a cross-repository write. Check critical slices separately before considering savings.",
+      "example": "Method       Correct / 100    Cost units   p95 ms\nBaseline          94              8          900\nCascade           94              5          700\nFull review       98             12         1400"
+    }
+  },
+  "compare": {
+    "title": "Defend an instruction change",
+    "concept": "Run two instruction versions on identical cases with the same tools, model and rubric. Pair results by case ID before counting wins and regressions. Unscored pairs stay visible. A net gain alone cannot tell you whether a change is safe or whether it will generalize.",
+    "read": "compare.01",
+    "bug": [
+      "base.keys() | new.keys()",
+      "base.keys() & new.keys()"
+    ],
+    "healthcare": {
+      "task": "Given [baseline, candidate], both dictionaries map synthetic referral IDs to 1 for pass, 0 for fail or -1 for unscored. Return [wins, regressions, ties, unscored] across the union of IDs. Missing results are unscored.",
+      "code": "def solve(x):\n    base, new = x\n    counts = [0, 0, 0, 0]\n    for key in base.keys() | new.keys():\n        a, b = base.get(key, -1), new.get(key, -1)\n        if -1 in (a, b):\n            counts[3] += 1\n        elif b > a:\n            counts[0] += 1\n        elif b < a:\n            counts[1] += 1\n        else:\n            counts[2] += 1\n    return counts",
+      "walk": "The first case improves and the second regresses. The third disappeared, so an inner join would silently overstate coverage. Reopen the regression trace before interpreting the average.",
+      "apply": "Submit the three instructions, paired counts, one investigated regression and a cost and p95 comparison on the same synthetic cases. Explain the uncertainty in the result. Decide whether to proceed, gather more data or roll back, and defend that choice.",
+      "checks": [
+        "assert solve([{'p7':0,'b':1,'c':1},{'p7':1,'b':0}]) == [1,1,0,1]",
+        "assert solve([{}, {'x':1}]) == [0,0,0,1]",
+        "assert solve([{'a':1,'b':0},{'a':1,'b':0}]) == [0,0,2,0]",
+        "assert solve([{'a':-1},{'a':0}]) == [0,0,0,1]",
+        "assert solve([{},{}]) == [0,0,0,0]"
+      ],
+      "links": [
+        [
+          "Polars · User guide",
+          "https://docs.pola.rs/user-guide/"
+        ],
+        [
+          "marimo · Quickstart",
+          "https://docs.marimo.io/getting_started/quickstart/"
+        ],
+        [
+          "Bunkerhill · Experiments with marimo",
+          "https://marimo.io/blog/case-study-bunkerhill"
+        ]
+      ],
+      "bridge": "In a marimo notebook, compare a short instruction, a version with explicit handoffs, and a version that adds an abstention rule. Change one thing per comparison. Use the Polars example below in a separate cell after defining solve. Freeze the selected method before running on a held-out site.",
+      "example": "import polars as pl\n\nrows = pl.DataFrame({\n    \"id\": [\"a\", \"b\", \"c\"],\n    \"base\": [0, 1, 1],\n    \"handoff\": [1, 0, None],\n    \"abstain\": [1, 1, 0],\n})\n\ndef scores(name):\n    return dict(rows.select(\"id\", name).drop_nulls().rows())\n\nprint(solve([scores(\"base\"), scores(\"handoff\")]))     # [1, 1, 0, 1]\nprint(solve([scores(\"handoff\"), scores(\"abstain\")]))  # [1, 0, 0, 1]"
+    },
+    "coding": {
+      "task": "Given [baseline, candidate], both dictionaries map repair task IDs to 1 for pass, 0 for fail or -1 for unscored. Return [wins, regressions, ties, unscored] across the union of IDs. Missing results are unscored.",
+      "code": "def solve(x):\n    base, new = x\n    counts = [0, 0, 0, 0]\n    for key in base.keys() | new.keys():\n        a, b = base.get(key, -1), new.get(key, -1)\n        if -1 in (a, b):\n            counts[3] += 1\n        elif b > a:\n            counts[0] += 1\n        elif b < a:\n            counts[1] += 1\n        else:\n            counts[2] += 1\n    return counts",
+      "walk": "The first case improves and the second regresses. The third disappeared, so an inner join would silently overstate coverage. Reopen the regression trace before interpreting the average.",
+      "apply": "Submit the three instructions, paired counts, one investigated regression and a cost and p95 comparison on the same repair tasks. Explain the uncertainty in the result. Decide whether to proceed, gather more data or roll back, and defend that choice.",
+      "checks": [
+        "assert solve([{'r7':0,'b':1,'c':1},{'r7':1,'b':0}]) == [1,1,0,1]",
+        "assert solve([{}, {'x':1}]) == [0,0,0,1]",
+        "assert solve([{'a':1,'b':0},{'a':1,'b':0}]) == [0,0,2,0]",
+        "assert solve([{'a':-1},{'a':0}]) == [0,0,0,1]",
+        "assert solve([{},{}]) == [0,0,0,0]"
+      ],
+      "links": [
+        [
+          "Polars · User guide",
+          "https://docs.pola.rs/user-guide/"
+        ],
+        [
+          "marimo · Quickstart",
+          "https://docs.marimo.io/getting_started/quickstart/"
+        ]
+      ],
+      "bridge": "In a marimo notebook, compare a short instruction, a version with explicit handoffs, and a version that adds an abstention rule. Change one thing per comparison. Use the Polars example below in a separate cell after defining solve. Freeze the selected method before running on a held-out repository family.",
+      "example": "import polars as pl\n\nrows = pl.DataFrame({\n    \"id\": [\"a\", \"b\", \"c\"],\n    \"base\": [0, 1, 1],\n    \"handoff\": [1, 0, None],\n    \"abstain\": [1, 1, 0],\n})\n\ndef scores(name):\n    return dict(rows.select(\"id\", name).drop_nulls().rows())\n\nprint(solve([scores(\"base\"), scores(\"handoff\")]))     # [1, 1, 0, 1]\nprint(solve([scores(\"handoff\"), scores(\"abstain\")]))  # [1, 0, 0, 1]"
+    }
+  },
   "10": {
     "title": "Score the outcome, then the quality",
     "concept": "An agent can earn a high average while violating a required constraint. Check hard requirements before adding partial credit. Keep missing grader evidence separate from an observed failure. That distinction protects the training signal when the evaluator breaks.",
