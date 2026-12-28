@@ -3,6 +3,7 @@ import {useEffect, useRef, useState} from "react";
 import {agentOrder as ordered, agentModules, topics} from "../content/engineering-paths";
 import {labs, type Subject} from "../content/subject-labs";
 import {pythonCodeLimit, startPythonRun, type PythonResult} from "../lib/python-runner";
+import {LessonInterview} from "./lesson-interview";
 import {EvidenceWorkshop} from "./evidence-workshop";
 
 const steps = ["Walkthrough", "Repair", "Rebuild"];
@@ -36,7 +37,13 @@ export function SubjectLesson(props:Props) {
     {warn && <small role="alert">This browser could not save your subject preference.</small>}
     <small>{subject==="healthcare" ? "Bunkerhill interview practice · Synthetic records only. Never enter real patient data." : "Coding evaluations · Repository repairs and test reports"}</small>
     <h1>{labs[props.id].title}</h1>
+    <button type="button" className="interviewJump" onClick={()=>{
+      const heading=document.getElementById("interview-heading");
+      heading?.focus({preventScroll:true});
+      heading?.scrollIntoView({block:"start"});
+    }}>Interview practice · 15 questions ↓</button>
     <Drill {...props} subject={subject} key={JSON.stringify([props.scope,subject,props.id])}/>
+    <LessonInterview key={JSON.stringify([props.scope,subject,props.id])} id={props.id} subject={subject} scope={props.scope}/>
     <div className="dsbar">
       {index>0 && <button onClick={()=>props.choose(ordered[index-1])}>← Previous</button>}
       {index+1<ordered.length
