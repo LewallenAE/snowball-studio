@@ -1,0 +1,270 @@
+.room {
+  max-width: 1620px;
+  margin: auto;
+  padding: 22px 3% 70px;
+  line-height: 1.55;
+}
+.room * {
+  box-sizing: border-box;
+}
+.room span {
+  margin: 0;
+  font: inherit;
+}
+.top,
+.bar,
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.top {
+  font-size: 14px;
+  color: #acbcd1;
+  margin: 0 0 26px;
+}
+.top span {
+  border-left: 1px solid #3d4a61;
+  padding-left: 14px;
+}
+.room a {
+  color: #81e4cf;
+  text-decoration: none;
+}
+.room a:hover {
+  text-decoration: underline;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(185px, 0.53fr) minmax(0, 1.55fr) minmax(
+      330px,
+      1fr
+    );
+  gap: clamp(20px, 2vw, 34px);
+  align-items: start;
+}
+.menu {
+  display: grid;
+  gap: 5px;
+  padding: 8px 0;
+}
+.menu small {
+  margin: 0 0 12px 10px;
+  color: #afbed2;
+}
+.room button {
+  line-height: 1.45;
+  font-size: 15px;
+}
+.menu button {
+  display: flex;
+  gap: 10px;
+  background: transparent;
+  text-align: left;
+  color: #bccce1;
+  font-weight: 500;
+  padding: 12px;
+}
+.menu button[aria-pressed="true"],
+.tabs button[aria-pressed="true"] {
+  background: #173a3b;
+  color: #95f4de;
+}
+.menu button span {
+  font: 13px/22px monospace;
+  opacity: 0.78;
+}
+.room h1 {
+  font-size: clamp(26px, 2.15vw, 36px);
+  margin: 8px 0 22px;
+}
+.room h2 {
+  margin: 18px 0 8px;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.room p {
+  margin: 8px 0 12px;
+  color: #c4d2e4;
+}
+.room .dim {
+  color: #acbfd6;
+  font-size: 14px;
+}
+.room .card,
+.pane {
+  border: 1px solid #2c3b4e;
+  background: #121c29;
+  border-radius: 12px;
+  padding: clamp(16px, 1.5vw, 25px);
+  margin-bottom: 18px;
+}
+.room .card:last-child {
+  border-color: #36565b;
+}
+.room blockquote {
+  border-left: 3px solid #75e0c9;
+  padding-left: 15px;
+  margin: 12px 0;
+  line-height: 1.65;
+  color: #eef5ff;
+}
+.room pre,
+.room textarea {
+  padding: 15px;
+  margin: 14px 0;
+  font:
+    15px/1.65 ui-monospace,
+    monospace;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 4;
+  max-width: 100%;
+}
+.room textarea {
+  resize: vertical;
+  white-space: pre-wrap;
+  color: #e7effa;
+  border: 1px solid #465b72;
+}
+.room :focus-visible {
+  outline: 2px solid #84e9d0;
+  outline-offset: 3px;
+}
+.pane {
+  min-width: 0;
+  position: sticky;
+  top: 12px;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.bar {
+  justify-content: space-between;
+}
+.room .bar h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.tabs {
+  gap: 4px;
+  margin: 18px 0 12px;
+  padding: 4px;
+  background: #09111a;
+  border-radius: 9px;
+}
+.tabs button {
+  flex: 1;
+  background: transparent;
+  color: #bfcce1;
+  padding: 9px;
+}
+.room .link {
+  background: none;
+  color: #adbed5;
+  font-size: 13px;
+  padding: 7px 2px;
+}
+.pair {
+  padding: 14px 0;
+  border-top: 1px solid #304054;
+  font-size: 15px;
+}
+.pair small,
+.turn small {
+  display: block;
+  margin-bottom: 5px;
+}
+.pair + .pair small {
+  color: #aebeff;
+}
+.room .primary {
+  display: block;
+  width: 100%;
+  margin: 10px 0 5px;
+}
+.warn {
+  background: #211f1c;
+  border: 1px solid #685438;
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #fadd9d;
+}
+.warn label {
+  display: block;
+  margin-top: 8px;
+}
+.warn select {
+  color: #f1f6ff;
+}
+.warn input {
+  accent-color: #72e5cd;
+}
+.room summary {
+  color: #9bcbe7;
+  cursor: pointer;
+  font-size: 14px;
+  margin-top: 12px;
+}
+.feed {
+  max-height: 40vh;
+  overflow: auto;
+}
+.turn {
+  font-size: 15px;
+  white-space: pre-wrap;
+  padding: 14px 0;
+  border-bottom: 1px solid #34445a;
+}
+.room [role="status"] {
+  font-size: 14px;
+  color: #ffdf9c;
+}
+@media (max-width: 1120px) {
+  .grid {
+    grid-template-columns: 1.3fr minmax(324px, 1fr);
+  }
+  .menu {
+    display: flex;
+    overflow: auto;
+    grid-column: 1/-1;
+    padding: 2px;
+  }
+  .menu small {
+    display: none;
+  }
+  .menu button {
+    white-space: nowrap;
+  }
+  .top {
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 780px) {
+  .grid {
+    display: block;
+  }
+  .menu {
+    margin-bottom: 18px;
+  }
+  .pane {
+    position: static;
+    max-height: none;
+  }
+  .room {
+    padding: 16px;
+  }
+  .lesson {
+    min-width: 0;
+  }
+  .room pre {
+    font-size: 13px;
+  }
+  .room textarea {
+    font-size: 16px;
+  }
+  .feed {
+    max-height: 52vh;
+  }
+}

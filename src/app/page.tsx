@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {DsaBoss} from "./dsa-boss";
 import {PathLesson,PathMenu} from "./path-lesson";
 import { RlE2ETrack } from "./rl-e2e-track";
@@ -422,6 +423,7 @@ export default function Review() {
                     onClick={() => selectLane("Training")}>Caisson Training</button>
                   <button className="course-select" aria-pressed={caisson && lane === "Interview Prep"}
                     onClick={() => selectLane("Interview Prep")}>RL Interview Prep</button>
+                  <Link href="/caisson/coaches" className="course-select" style={{display:"block"}}>Two-coach practice</Link>
 
                   <button className="course-select" aria-pressed={qualification}
                     aria-expanded={qualification && outlineOpen}
@@ -508,6 +510,7 @@ export default function Review() {
           {caisson && <nav className="dsa-lanes" aria-label="Caisson workspace">
             {(["Training","Interview Prep","Curriculum"] as const).map(name =>
               <button key={name} aria-pressed={lane === name} onClick={() => { if (name !== lane) selectLane(name); }}>{name}</button>)}
+            <Link href="/caisson/coaches" className="link">Two-coach practice</Link>
           </nav>}
           {caisson && lane === "Training" && <RlTraining key={draftScope ?? "loading"} sessionKey={draftScope} />}
           {caisson && lane === "Interview Prep" && <RlInterviewGuide />}
