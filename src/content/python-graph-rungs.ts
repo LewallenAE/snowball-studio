@@ -73,7 +73,7 @@ export const graphRungs: readonly Rung[] = [
   {
     title: "Graphs · fewest hops to one target",
     prompt:
-      "Using the same directed adjacency dictionary, return the minimum number of edges from start to goal. Return -1 when unreachable; start equal to goal costs zero.",
+      "Given a directed adjacency dictionary of integer nodes and ordered neighbor lists, return the minimum number of edges from start to goal. Return -1 when unreachable; start equal to goal costs zero.",
     example: "solve({0: [1, 2], 1: [3], 2: [1], 3: [4]}, 0, 3) → 2",
     prerequisites: [
       ["bfs", "BFS layer order"],

@@ -1,3 +1,4 @@
+import { openPythonPractice } from "./dsa-navigation.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -184,22 +185,16 @@ try {
     "boss terminal draft",
   );
 
-  const openLadder = async () => {
-    await modules.filter({ hasText: "Python & DSA" }).click();
-    await page
-      .getByRole("button", { name: "Interview Problem Ladder" })
-      .click();
-  };
-  await openLadder();
-  const python = page.getByRole("textbox", { name: /Try it first/ });
-  await python.fill("def solve(a, b):\n    return []");
-  await page.getByRole("button", { name: "Beginning", exact: true }).click();
+  const selection = await openPythonPractice(page);
+  const python = page.getByRole("textbox", { name: "Python editor" });
+  await python.fill("def solve(x):\n    return 0");
+  await selection.selectOption("Remove the outer layer");
   await expectDraft(python, "");
-  await page.getByRole("button", { name: "Tutorial", exact: true }).click();
-  await expectDraft(python, "def solve(a, b):\n    return []");
+  await selection.selectOption("Complete a prefix");
+  await expectDraft(python, "def solve(x):\n    return 0");
   await page.reload({ waitUntil: "networkidle" });
-  await openLadder();
-  await expectDraft(python, "def solve(a, b):\n    return []");
+  await openPythonPractice(page);
+  await expectDraft(python, "def solve(x):\n    return 0");
 
   await page.getByRole("button", { name: "Ask Mentor", exact: true }).click();
   const question = page.getByLabel("Your question");
@@ -215,7 +210,7 @@ try {
   await expectDraft(page.getByLabel("Snowball answer"), "");
   await openBoss();
   await expectDraft(page.getByLabel("Your IDE Code"), "");
-  await openLadder();
+  await openPythonPractice(page);
   await expectDraft(python, "");
   user = null;
   await page.reload({ waitUntil: "networkidle" });

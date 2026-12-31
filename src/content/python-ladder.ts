@@ -75,7 +75,7 @@ export const twoSum: readonly Rung[] = [
     title: "Two Sum · one pass",
     anyPair: true,
     prompt:
-      "Same inputs and outputs. Solve it in one pass, without sorting or scanning the remaining list for every item.",
+      "Given unsorted integers and a target, return any two distinct zero-based indices whose values sum to the target, or [] if none exist. Use a single pass without sorting.",
     example: "solve([2, 7, 11, 15], 9) → [0, 1]",
     prerequisites: [
       ["pyCounts", "Dictionary reads and writes"],

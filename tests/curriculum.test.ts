@@ -92,7 +92,7 @@ ${checks}
     return;
   }
   assert.equal(r.status, 0, r.error?.message || r.stderr);
-  const python = tracks.find((tr) => tr.title === "Python & DSA")!;
+  const python = tracks.find((tr) => tr.id === 4)!;
   const ids = new Set(python.units.flatMap((u) => u.chunks.map((c) => c.id)));
   assert.equal(ids.size, 63);
   assert(

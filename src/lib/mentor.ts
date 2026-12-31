@@ -1,3 +1,4 @@
+import { practiceFor } from "../content/dsa";
 import { artifact, drillRubric, drillStages, guide } from "../content/rl-interview";
 import { rlE2ELessonByNumber, rlE2ELessons } from "../content/rl-e2e";
 import { modules } from "../content/tracks";
@@ -61,6 +62,18 @@ function readContext(value: unknown) {
       guidance: practice === "guide"
         ? "Teach one concept at a time. Work an example before asking for a variation. Stay within this module. Do not introduce future modules."
         : "Review evidence in the learner’s submitted answer or diff. Quote the exact evidence for each finding, distinguish missing evidence from observed bugs, suggest one correction at a time, and do not give away the solution before an attempt. You may assess the answer against the rubric, but cannot run code or unlock progress.",
+    };
+  }
+  if (t.kind === "dsa-practice") {
+    if (typeof t.chunk !== "string" || typeof t.problem !== "string") return null;
+    const item = practiceFor(t.chunk).find(p => p.title === t.problem);
+    if (!item) return null;
+    return {
+      kind: t.kind,
+      title: item.title,
+      problem: item.prompt,
+      example: item.example,
+      guidance: "Give a small Python hint first. Only reveal a solution on request. Do not claim to run tests or award credit.",
     };
   }
   if (t.kind === "problem") {

@@ -86,7 +86,7 @@ export function Editor({id,lang,select,challenge,review,busy}:{challenge?:[unkno
         }}/>
     </div>
     <div className="dsbar">
-      {!challenge && <button disabled={!ready||!!status} onClick={()=>change(lang==="python"?"def solve(x):\n    pass":"function solve(x) {\n  \n}")}>Practice</button>}
+      {!challenge && <button disabled={!ready||!!status} onClick={()=>change(lang==="python"?"def solve(x):\n    pass":"function solve(x) {\n  \n}")}>Start blank</button>}
       <button disabled={!ready||!!status||busy} onClick={()=>change(lesson[lang])}>{challenge?"Reset code":"Restore example"}</button>
       {status ? <button onClick={()=>{cancel.current();set("")}}>Stop</button> :
         <button className="solid" disabled={!ready||busy} onClick={run}>▶ Run tests</button>}
@@ -100,7 +100,7 @@ export function Editor({id,lang,select,challenge,review,busy}:{challenge?:[unkno
   </section>;
 }
 
-export function DsaLesson({id,next,advance}:{id:string;next?:string;advance:()=>void}) {
+export function DsaLesson({id,next,advance,practice}:{practice:()=>void;id:string;next?:string;advance:()=>void}) {
   const [language,select] = useTabDraft("dsa-language");
   const [read,mark] = useTabDraft("dsa-read",id);
   const [index,pick] = useState(0);
@@ -123,6 +123,7 @@ export function DsaLesson({id,next,advance}:{id:string;next?:string;advance:()=>
     <Editor key={language} id={id} lang={language==="javascript"?"javascript":"python"} select={select}/>
     {parens && <p>Practice · <a href="https://leetcode.com/problems/decode-string/">Decode String</a> · <a href="https://leetcode.com/problems/longest-valid-parentheses/">Longest Valid Parentheses</a></p>}
     <div className="dsbar"><button aria-pressed={!!read} onClick={()=>mark(read?"":"1")}>{read?"✓ Read":"Mark as read"}</button>
+      <button className="solid" onClick={practice}>Practice problems →</button>
       <button onClick={advance}>Next · {next ? concepts[next].title : "Unit Boss"} →</button></div>
   </article>;
 }

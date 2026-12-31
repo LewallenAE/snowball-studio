@@ -9,10 +9,14 @@ import {
 } from "../lib/python-runner";
 
 export function PythonChecker({
+  signature,
+  onPass,
   draftId,
   checks,
   anyPair = false,
 }: {
+  signature: string;
+  onPass: () => void;
   draftId: string;
   checks: readonly string[];
   anyPair?: boolean;
@@ -25,7 +29,7 @@ export function PythonChecker({
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
   function run() {
-    if (!code.trim() || stop.current) return;
+    if (!ready || !code.trim() || stop.current) return;
     setResult(null);
     setRunStatus("loading");
     stop.current = startPythonRun(
@@ -35,6 +39,12 @@ export function PythonChecker({
         stop.current = null;
         setRunStatus(null);
         setResult(next);
+        if (
+          !next.error &&
+          next.cases.length === checks.length &&
+          next.cases.every((c) => c.passed)
+        )
+          onPass();
       },
     );
   }
@@ -42,7 +52,7 @@ export function PythonChecker({
   return (
     <div className="python-checker">
       <label className="dsa-label">
-        Try it first <small>(runs locally; draft stays in this tab)</small>
+        <code>{signature}</code> <small>Python · Ctrl/⌘ + Enter to run</small>
         <textarea
           value={code}
           readOnly={!!runStatus || !ready}
@@ -54,15 +64,41 @@ export function PythonChecker({
           autoCapitalize="none"
           autoCorrect="off"
           maxLength={pythonCodeLimit}
-          placeholder="Write your solve function here…"
-          rows={9}
-          aria-label="Try it first: Python editor"
+          placeholder={signature + "\n    # Write your solution here"}
+          onKeyDown={(e) => {
+            if (!ready || runStatus) return;
+            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+              e.preventDefault();
+              run();
+            }
+            if (
+              e.key === "Tab" &&
+              !e.shiftKey &&
+              !e.ctrlKey &&
+              !e.metaKey &&
+              !e.altKey
+            ) {
+              e.preventDefault();
+              const el = e.currentTarget;
+              const { selectionStart: from, selectionEnd: to } = el;
+              if (code.length - (to - from) + 4 > pythonCodeLimit) return;
+              setCode(code.slice(0, from) + "    " + code.slice(to));
+              setResult(null);
+              requestAnimationFrame(() =>
+                el.setSelectionRange(from + 4, from + 4),
+              );
+            }
+          }}
+          rows={8}
+          aria-label="Python editor"
         />
       </label>
       <div className="python-run-actions">
+        <span>Local Python · {checks.length} tests</span>
         <button
           type="button"
-          disabled={!!runStatus || !code.trim()}
+          className="solid"
+          disabled={!ready || !!runStatus || !code.trim()}
           onClick={run}
         >
           Run tests
@@ -82,11 +118,7 @@ export function PythonChecker({
           </button>
         )}
       </div>
-      <p>
-        Define <code>solve</code> with the arguments in the example. It runs
-        real Python in this tab, using the standard library. The first run
-        downloads the runtime.
-      </p>
+
       {(runStatus || result) && (
         <div className="python-run-results" aria-label="Python test results">
           <p role="status">
@@ -128,7 +160,7 @@ export function PythonChecker({
         </div>
       )}
       <details>
-        <summary>Check your solution · view test cases</summary>
+        <summary>View test cases</summary>
         <pre>{checks.join("\n")}</pre>
         {anyPair && (
           <p>

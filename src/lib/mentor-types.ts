@@ -1,5 +1,6 @@
 export type MentorTarget =
   | { kind: "lesson" | "boss"; track: number; chunk: string }
+  | { kind: "dsa-practice"; chunk: string; problem: string }
   | { kind: "problem"; family: number; level: number }
   | { kind: "rl-e2e"; lessonNumber: number }
   | {

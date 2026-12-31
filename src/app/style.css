@@ -412,43 +412,27 @@ aside > button + small {
 nav[hidden] {
   display: none;
 }
-.dsa-lanes,
-.dsa-switch {
+.dsa-lanes {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 16px 0;
 }
-.dsa-lanes button,
-.dsa-switch button {
+.dsa-lanes button {
   background: #161f2c;
   color: #dbe3ee;
   border: 1px solid #354357;
 }
-.dsa-lanes button[aria-pressed="true"],
-.dsa-switch button[aria-pressed="true"] {
+.dsa-lanes button[aria-pressed="true"] {
   color: var(--mint);
   border-color: var(--mint);
   background: #173333;
-}
-.dsa-ladder code {
-  overflow-wrap: anywhere;
-}
-.dsa-ladder pre {
-  max-width: 100%;
-}
-.dsa-ladder h3 {
-  font-weight: 650;
-}
-.dsa-ladder article h2 {
-  margin-top: 10px;
 }
 .dsa-label {
   display: block;
   margin-top: 12px;
   font-weight: 600;
 }
-.dsa-label select,
 .dsa-label textarea {
   display: block;
   margin-top: 6px;
@@ -776,7 +760,6 @@ details[open] > summary > .course-chevron, .course-toggle[aria-expanded=true] .c
   gap:8px; padding:9px 10px; color:#c0cfe1; font-size:15px;
 }
 .course-sidebar .track-planned span { color:#a3b7cd; font-size:12px; }
-.course-sidebar .python-outline { padding:9px 10px; font-size:15px; }
 .course-sidebar .course-row nav[hidden] { display:none; }
 .course-sidebar .course-row nav summary { gap:7px; padding-inline:7px; }
 .course-sidebar .course-lessons { margin-left:10px; padding-left:5px; }
@@ -862,3 +845,31 @@ details[open] > summary > .course-chevron, .course-toggle[aria-expanded=true] .c
 .interviewPrep .interviewAnswer {padding:14px 16px;border-top:1px solid #40566d}
 .interviewPrep .interviewAnswer p {margin:5px 0 14px}
 .interviewPrep small {display:block;margin-top:16px}
+
+
+/* Lesson-scoped Python practice */
+.dspractice { overflow-wrap:anywhere; padding-bottom:22px }
+.dspractice-meta { justify-content:space-between; margin-top:0; color:var(--mint) }
+.dspractice-meta span, .dspractice .python-run-actions span { color:#b6c9df; margin:0; font:14px system-ui }
+.dspractice-choose { border-bottom:1px solid var(--line); padding-bottom:18px; margin-bottom:22px }
+.dspractice-choose select { flex:1 1 260px; min-width:0; width:100%; text-overflow:ellipsis }
+.dspractice h1 { font-size:clamp(25px,3vw,34px) }
+.dspractice pre { max-width:100%; white-space:pre; overflow-x:auto; padding:16px }
+.dspractice .ds-example { border-left:3px solid var(--mint); white-space:pre-wrap; overflow-wrap:anywhere }
+.dspractice .dsa-label { font-weight:500 }
+.dspractice .dsa-label small { color:#abc0d9; letter-spacing:0; margin-left:8px; font-size:13px }
+.dspractice textarea { border-color:#455974; padding:14px; color:#f5f8ff }
+.dspractice textarea::placeholder { color:#8fa4bf }
+.dspractice textarea:focus { outline:1px solid var(--mint) }
+.dspractice .python-run-actions { margin-bottom:14px }
+.dspractice details { border-top:1px solid var(--line); padding:11px 0 }
+.dspractice summary { margin:0; color:#cae3ff }
+.dspractice .dspractice-foot { border-top:1px solid var(--line); margin:0; padding-top:16px }
+@media (max-width:600px) {
+  .dspractice { padding:14px }
+  .dspractice-choose { gap:6px }
+  .dspractice-choose select { flex-basis:100% }
+  .dspractice-choose button { padding:8px; font-size:14px; flex:auto }
+  .dspractice .dsa-label small { display:block; margin-left:0 }
+  .dspractice .python-run-actions { flex-wrap:wrap }
+}

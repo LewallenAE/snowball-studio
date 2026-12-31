@@ -23,7 +23,7 @@ import { SprintTypingPractice } from "./sprint-typing-practice";
 import { FloatingMentor } from "./floating-mentor";
 import { DsaLesson } from "./dsa-lesson";
 import { concepts } from "./dsa-data";
-import { PythonLadder, pythonFamilies } from "./python-ladder";
+import { PythonPractice, usePracticeProblem } from "./python-practice";
 import { learningLevels } from "../lib/levels";
 import { LearningProgress } from "./learning-progress";
 import type { SavedProgress } from "../lib/levels";
@@ -206,6 +206,14 @@ export default function Review() {
     : session.isPending
       ? null
       : "guest";
+  return (
+    <DraftScope.Provider value={draftScope}>
+      <Workspace draftScope={draftScope} />
+    </DraftScope.Provider>
+  );
+}
+
+function Workspace({ draftScope }: { draftScope: string | null }) {
   const [topic,setTopic]=useState("");
   const [rlE2E, setRlE2E] = useState(false);
   const [rlE2EInitialLesson, setRlE2EInitialLesson] = useState<number | undefined>(undefined);
@@ -215,11 +223,7 @@ export default function Review() {
     [u, setUnit] = useState(0),
     [step, setStep] = useState(0),
     [saved, setSaved] = useState<SavedProgress | null>(null),
-    [pythonLane, setPythonLane] = useState<"concept" | "manipulation" | "interview">(
-      "concept",
-    ),
-    [pythonFamily, setPythonFamily] = useState(0),
-    [pythonLevel, setPythonLevel] = useState(0);
+    [pythonLane, setPythonLane] = useState<"concept" | "manipulation" | "practice">("concept");
   useEffect(() => {
     function chooseCaissonFromHash() {
       const hash = window.location.hash;
@@ -268,9 +272,12 @@ export default function Review() {
   const bars = learningLevels(courses, saved ?? { locked: [], qualifiedBosses: [] }).bars;
   const lastLessonId = unit.chunks.at(-1)?.id ?? "";
   const python = track.id === 4;
+  // Unit titles are also stored as progress keys. Simplify only their display.
+  const unitLabel = (title: string) => python ? title.replace(/^Interview · /, "") : title;
   const reading = python && pythonLane === "concept" && !!active;
   const nextChunk = unit.chunks[step+1];
-  const showLadder = python && pythonLane === "interview";
+  const practicing = python && pythonLane === "practice" && !!active;
+  const choice = usePracticeProblem(practicing ? active.id : "");
   const defense = active && unit.interviewDefense?.[active.id];
   function chooseRlE2E() {
     window.history.replaceState(window.history.state, "", RL_E2E_TRACK_HASH);
@@ -372,28 +379,24 @@ export default function Review() {
           {selected && <progress aria-label="Course completion" value={bar.done} max={bar.total || 1} />}
         </button>
         {selected && <nav id={"outline-" + course.id} hidden={!outlineOpen} key={m} aria-label="Unit steps">
-          {python && <button className="python-outline" aria-pressed={showLadder}
-            onClick={() => { setPythonLane("interview"); setMenu(false); }}>
-            Python interview ladder
-          </button>}
           {track.units.map((v, j) => {
             const done = v.chunks.filter(c => locked.includes(c.id)).length + Number(completeBosses.has(v.title));
             const total = v.chunks.length + 1;
             return (
               <details key={v.title} open={u === j}>
                 <summary>
-                  <span>{v.title.replace(/^\d+\s*[·.:–-]\s*/, "")}</span>
+                  <span>{unitLabel(v.title).replace(/^\d+\s*[·.:–-]\s*/, "")}</span>
                   <span className="course-count" aria-label={done + " of " + total + " complete"}>{done}/{total}</span>
                   <i className="course-chevron" aria-hidden="true" />
                 </summary>
                 <div className="course-lessons">
                   {v.chunks.map((c, k) =>
-                    <button key={c.id} aria-pressed={!showLadder && u === j && step === k} onClick={() => { if (python) setPythonLane("concept"); go(m,j,k); }}>
+                    <button key={c.id} aria-pressed={u === j && step === k} onClick={() => { if (python && !practicing) setPythonLane("concept"); go(m,j,k); }}>
                       <span className="course-mark" data-done={locked.includes(c.id)} aria-hidden="true">{locked.includes(c.id) ? "✓" : ""}</span>
                       {python ? concepts[c.id].title : c.name}
                     </button>
                   )}
-                  <button aria-pressed={!showLadder && u === j && boss} onClick={() => { if (python) setPythonLane("manipulation"); go(m,j,v.chunks.length); }}
+                  <button aria-pressed={u === j && boss} onClick={() => { if (python) setPythonLane("manipulation"); go(m,j,v.chunks.length); }}
                     aria-label={completeBosses.has(v.title) ? "Unit Boss, complete" : undefined}>
                     <span className="course-mark" data-done={completeBosses.has(v.title)} aria-hidden="true">{completeBosses.has(v.title) ? "✓" : ""}</span>
                     Unit Boss
@@ -407,7 +410,7 @@ export default function Review() {
     );
   }
   return (
-    <DraftScope.Provider value={draftScope}>
+    <>
       <main className={qualification ? "qualification-layout" : undefined}>
         <aside className="course-sidebar">
           <button className="course-toggle" aria-expanded={menu} aria-controls="course-list" onClick={() => setMenu(!menu)}>
@@ -474,39 +477,16 @@ export default function Review() {
             selected={track.id}
             saved={saved}
           />}
-          {python && (!boss || showLadder) && (
-            <div
-              className="dsa-lanes"
-              role="group"
-              aria-label="DSA modes"
-            >
-              <button aria-pressed={reading} onClick={()=>{setPythonLane("concept"); if(boss) go(m,u,0)}}>Concepts</button>
-              <button
-                aria-pressed={pythonLane==="manipulation"}
-                onClick={() => setPythonLane("manipulation")}
-              >
-                Python drills
-              </button>
-              <button
-                aria-pressed={showLadder}
-                onClick={() => setPythonLane("interview")}
-              >
-                Python interview ladder
-              </button>
+          {python && active && (
+            <div className="dsa-lanes" role="group" aria-label="DSA modes">
+              <button aria-pressed={reading} onClick={() => setPythonLane("concept")}>Concepts</button>
+              <button aria-pressed={pythonLane === "manipulation"} onClick={() => setPythonLane("manipulation")}>Python drills</button>
+              <button aria-pressed={practicing} onClick={() => setPythonLane("practice")}>Practice problems</button>
             </div>
           )}
-          {showLadder && (
-            <PythonLadder
-              family={pythonFamily}
-              level={pythonLevel}
-              setFamily={(i) => {
-                setPythonFamily(i);
-                setPythonLevel(0);
-              }}
-              setLevel={setPythonLevel}
-              onLesson={jump}
-            />
-          )}
+          {practicing && <PythonPractice key={active.id + draftScope}
+            lesson={active.id} choice={choice} next={nextChunk?.id} onLesson={jump}
+            advance={() => { setPythonLane("concept"); go(m,u,step+1); }} />}
           {caisson && <nav className="dsa-lanes" aria-label="Caisson workspace">
             {(["Training","Interview Prep","Curriculum"] as const).map(name =>
               <button key={name} aria-pressed={lane === name} onClick={() => { if (name !== lane) selectLane(name); }}>{name}</button>)}
@@ -515,19 +495,18 @@ export default function Review() {
           {caisson && lane === "Training" && <RlTraining key={draftScope ?? "loading"} sessionKey={draftScope} />}
           {caisson && lane === "Interview Prep" && <RlInterviewGuide />}
           {qualification && <CaissonQualifications sidebar={sidebar} key={draftScope ?? "loading"} />}
-          {reading && <DsaLesson key={active.id} id={active.id} next={nextChunk?.id} advance={() => go(m,u,step+1)}/>}
-          {python && boss && !showLadder && <DsaBoss key={unit.title+draftScope} title={unit.title} chunk={lastLessonId} qualified={completeBosses.has(unit.title)}
+          {reading && <DsaLesson practice={() => setPythonLane("practice")} key={active.id} id={active.id} next={nextChunk?.id} advance={() => go(m,u,step+1)}/>}
+          {python && boss && <DsaBoss key={unit.title+draftScope} title={unitLabel(unit.title)} chunk={lastLessonId} qualified={completeBosses.has(unit.title)}
             pass={()=>setSaved(s=>({locked:s?.locked??[],qualifiedBosses:[...new Set([...(s?.qualifiedBosses??[]),unit.title])]}))}/>}
-          {legacy && !reading && !(python && boss) && <div hidden={showLadder} className="dsa-lesson-view">
+          {legacy && !reading && !practicing && !(python && boss) && <div className="dsa-lesson-view">
             {python && (
               <p className="dsa-intro">
-                <strong>Manipulation Lab:</strong> drill Python operations and
-                pattern mechanics. For worked interview problems and variations,
-                choose Python interview ladder.
+                Rebuild the Python syntax here, then{" "}
+                <button className="link" onClick={() => setPythonLane("practice")}>try a practice problem →</button>
               </p>
             )}
             <small>
-              {unit.title} ·{" "}
+              {unitLabel(unit.title)} ·{" "}
               {boss ? "STAGE 4" : step + 1 + " / " + unit.chunks.length}
             </small>
             {boss ? (
@@ -733,21 +712,15 @@ export default function Review() {
         </section>
       </main>
       {legacy && <FloatingMentor
-        title={
-          showLadder
-            ? pythonFamilies[pythonFamily].rungs[pythonLevel].title
-            : (active?.name ?? unit.title)
-        }
-        target={
-          showLadder
-            ? { kind: "problem", family: pythonFamily, level: pythonLevel }
-            : {
-                kind: boss ? "boss" : "lesson",
-                track: track.id,
-                chunk: (active ?? unit.chunks.at(-1)!).id,
-              }
-        }
+        title={practicing ? choice.problem.title : (active?.name ?? unitLabel(unit.title))}
+        target={practicing ? {
+          kind: "dsa-practice", chunk: active.id, problem: choice.problem.title,
+        } : {
+          kind: boss ? "boss" : "lesson",
+          track: track.id,
+          chunk: (active ?? unit.chunks.at(-1)!).id,
+        }}
       />}
-    </DraftScope.Provider>
+    </>
   );
 }

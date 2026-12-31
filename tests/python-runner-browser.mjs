@@ -1,3 +1,4 @@
+import { openPythonPractice } from "./dsa-navigation.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -29,12 +30,9 @@ try {
         });
       });
   }
+  await page.route("**/api/auth/**", (route) => route.fulfill({ json: null }));
   await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle" });
-  await page
-    .locator("aside > button")
-    .filter({ hasText: "Python & DSA" })
-    .click();
-  await page.getByRole("button", { name: "Interview Problem Ladder" }).click();
+  await openPythonPractice(page, true);
   const editor = page.getByRole("textbox", { name: /Python editor/ });
   const run = page.getByRole("button", { name: "Run tests" });
   assert.equal(await run.isEnabled(), false);
@@ -58,6 +56,7 @@ try {
     "def solve(nums, target):\n    print('real Python output')\n    for i, a in enumerate(nums):\n        for j in range(i + 1, len(nums)):\n            if a + nums[j] == target:\n                return [j, i]\n    return []",
     "3 of 3 tests passed.",
   );
+  await page.getByText(/1 \/ 9 solved in this tab/).waitFor();
   await result.getByText("Printed output").click();
   await result.getByText(/real Python output/).waitFor();
   result = await runAndWait("def solve(", "Run did not complete.");

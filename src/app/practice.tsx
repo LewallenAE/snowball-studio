@@ -221,7 +221,7 @@ function Private({
         <p>
           {boss
             ? "Use the checklist above to review your work. Hosted AI boss grading is only available to the studio owner."
-            : "Your progress is private to your account. Use the syntax checks above or run Python in the DSA ladder. Hosted AI grading is only available to the studio owner."}
+            : "Your progress is private to your account. Use the syntax checks above or run Python in DSA practice problems. Hosted AI grading is only available to the studio owner."}
         </p>
         {p?.locked_in && <p>✓ Locked in · Saved to your account</p>}
         {!boss && (

@@ -10,11 +10,11 @@ Snowball Studio is a practice lab for building software from a blank editor. Stu
 | --- | --- |
 | Build a Go backend from scratch | **Go Backend Sprint: Idle Engine.** Seven tickets in one repo: create a runnable Go module, test reward calculations, persist player state, make claims safe to retry, expose an HTTP endpoint, handle concurrent claims, and recover a crashed PostgreSQL worker. |
 | Go deeper on a specific skill | **Go Core & Concurrency**, **PostgreSQL**, **Go Backend**, **Go Platform**, or **Applied AI & Post-Training**. The Go Backend track takes the sprint's short-transaction worker further with a five-lesson lease-worker capstone. |
-| Prepare for coding interviews in Python | **Interview Preparation → Python DSA.** Use Manipulation Reps to practice one operation at a time, or work through the Interview Problem Ladder: Two Sum, stacks, sliding windows, heaps, and graphs. Each family has eight rungs, from Tutorial to Motherfucking Wizard, with prerequisites, a worked trace, a line-by-line solution, and runnable tests. |
+| Practice DSA in Python | **Skill Tracks → DSA.** Choose a lesson, review its concept, rebuild the syntax in Python drills, then open Practice problems. Each lesson has three new variations with local tests, hints and optional solutions. Related worked problems include traces. Use the Unit Boss for a custom challenge at your chosen difficulty. |
 
 The Applied AI track starts with the [Caisson RL Environment & Eval Engineering curriculum](examples/caisson/QUALIFICATIONS.md). Its five stages begin with a verifiable task contract and end with evidence-backed error analysis. The four [local workbook reps](examples/caisson/EVAL-DRILLS.md) and their downloads are available under Local Workbook. The six-unit [Caisson build path](examples/caisson/README.md) adds a CSV-to-SQLite verifier, crash-recoverable rollout queue, judge calibration fixture, and checkpointed CPU policy training with paired held-out evaluation. It runs locally without credentials or a GPU.
 
-The Go sprint and Python interview practice are independent. You don't have to finish one to start the other.
+DSA practice runs in your browser. The first run downloads Python. Drafts, the last selected problem per lesson and solved marks stay in the current tab and are separate for each account. Shuffle favors unsolved problems. These extra reps are optional and do not change course completion or qualify a Unit Boss.
 
 ## How to practice
 

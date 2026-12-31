@@ -1,3 +1,4 @@
+import { openOutline, openPythonPractice } from "./dsa-navigation.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -28,10 +29,9 @@ try {
       });
     });
     await page.goto("http://127.0.0.1:3000/");
+    await openOutline(page);
     const steps = page.getByRole("navigation", { name: "Unit steps" });
-    await steps
-      .getByText("02 · Calculate offline rewards", { exact: true })
-      .click();
+    await steps.getByText("Calculate offline rewards", { exact: true }).click();
     await steps
       .getByRole("button", { name: /Assert reward boundaries/ })
       .click();
@@ -125,17 +125,9 @@ try {
     await trigger.click();
     assert.equal(await panel.getByText(response, { exact: true }).count(), 2);
     await panel.getByRole("button", { name: "Close mentor" }).click();
-    const python = page
-      .locator("aside > button")
-      .filter({ hasText: "Python & DSA" });
-    await python.click();
-    await page
-      .getByRole("button", { name: "Interview Problem Ladder" })
-      .click();
+    await openPythonPractice(page);
     await trigger.click();
-    await panel
-      .getByRole("heading", { name: "Two Sum · brute force" })
-      .waitFor();
+    await panel.getByRole("heading", { name: "Complete a prefix" }).waitFor();
     await panel
       .getByRole("button", {
         name: "Give me a small hint without revealing the solution.",
@@ -143,9 +135,9 @@ try {
       .click();
     await panel.getByText(response, { exact: true }).waitFor();
     assert.deepEqual(questions[3].target, {
-      kind: "problem",
-      family: 0,
-      level: 0,
+      kind: "dsa-practice",
+      chunk: "pyParens",
+      problem: "Complete a prefix",
     });
     assert.deepEqual(questions[3].history, []);
     assert.equal(questions[3].mode, "deep");
