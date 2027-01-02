@@ -1,0 +1,370 @@
+.loading {
+  padding: 4vw;
+  color: var(--mint);
+}
+.shell {
+  max-width: 1640px;
+  margin: auto;
+  padding: 16px clamp(16px, 3vw, 50px) 28px;
+  --muted: #a6b8cd;
+  --edge: #2c394b;
+  --light: #e9eef5;
+  --accent: #8fead5;
+  color: var(--light);
+  overflow-wrap: anywhere;
+}
+.shell button,
+.shell select {
+  font: 600 14px/1.4 system-ui;
+  color: #cfe0f1;
+  background: #182433;
+  border: 1px solid #324259;
+  padding: 8px 12px;
+  border-radius: 7px;
+}
+.shell button:hover {
+  border-color: var(--mint);
+  box-shadow: none;
+}
+.shell a {
+  color: var(--mint);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.shell small {
+  font:
+    600 12px/1.5 ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.shell .primary {
+  color: #0d292a;
+  background: var(--mint);
+  border-color: var(--mint);
+}
+.toolbar,
+.picker,
+.buttons,
+.meter,
+.editorHead,
+.run {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.toolbar {
+  gap: 24px;
+  justify-content: space-between;
+}
+.brand {
+  flex: 1;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.shell h1 {
+  font-size: 21px;
+  margin: 0;
+}
+.shell h2 {
+  font-size: clamp(21px, 1.8vw, 28px);
+  margin: 8px 0 12px;
+  line-height: 1.25;
+}
+.shell h3 {
+  font-weight: 650;
+  font-size: 19px;
+  margin-top: 22px;
+}
+.picker {
+  padding: 15px 0;
+  margin-bottom: 4px;
+}
+.picker select {
+  width: min(445px, 45vw);
+  padding: 9px 12px;
+  color: var(--light);
+}
+.meter {
+  margin-left: auto;
+  margin-right: 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.meter progress {
+  accent-color: var(--mint);
+  width: 115px;
+  height: 9px;
+}
+.grid,
+.focus {
+  display: grid;
+  grid-template-columns: minmax(0, 0.87fr) minmax(0, 1.13fr);
+  gap: 18px;
+}
+.focus {
+  grid-template-columns: minmax(0, 1fr);
+}
+.teach,
+.work {
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  padding: clamp(18px, 1.8vw, 30px);
+  background: #121b27;
+  min-width: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #475974 transparent;
+}
+.work {
+  background: #101925;
+}
+.shell p {
+  font-size: 16px;
+  line-height: 1.6;
+  margin: 12px 0;
+  color: #c4d1e2;
+}
+.shell pre,
+.shell textarea {
+  font:
+    15px/1.55 ui-monospace,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  margin: 14px 0;
+  border-radius: 9px;
+  background: #090f18;
+  color: #c0e9e1;
+}
+.shell textarea {
+  resize: vertical;
+  tab-size: 4;
+  min-height: 236px;
+  display: block;
+  margin: 0;
+  color: #e2ebf8;
+  caret-color: var(--mint);
+  border: 1px solid #384861;
+}
+.shell :is(textarea, button, select, a, summary):focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.callout {
+  border-left: 3px solid var(--mint);
+  padding: 10px 14px;
+  background: #163130;
+  color: #d3f5ee;
+  border-radius: 0 8px 8px 0;
+}
+.memo {
+  margin-top: 22px;
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+}
+.table {
+  max-width: 100%;
+  overflow: auto;
+}
+.table table {
+  font: 14px/1.5 system-ui;
+}
+.table caption {
+  text-align: left;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 6px;
+}
+.table :is(td, th) {
+  padding: 7px;
+  color: #c4d1e2;
+  white-space: nowrap;
+}
+.table th {
+  font-weight: 600;
+  color: var(--light);
+}
+.shell summary {
+  margin: 0;
+  padding: 7px 0;
+  color: #b7cdf7;
+  font: 550 14px/1.4 system-ui;
+}
+.utilities {
+  display: flex;
+  gap: 0 16px;
+  flex-wrap: wrap;
+}
+.utilities details[open] {
+  flex-basis: 100%;
+  width: 100%;
+  min-width: 0;
+}
+.utilities pre {
+  max-height: 330px;
+  font-size: 14px;
+}
+.editorHead {
+  gap: 8px;
+  margin: 12px 0;
+}
+.editorHead small {
+  margin-right: auto;
+}
+.editorHead button {
+  font-size: 13px;
+  padding: 6px 9px;
+}
+.editorHead button[aria-expanded="true"] {
+  border-color: #ffc88c;
+  color: #ffc88c;
+}
+.split,
+.single {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-width: 0;
+  align-items: start;
+}
+.split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.split textarea {
+  min-height: 330px;
+}
+.reference {
+  background: #1a2029;
+  padding: 10px;
+  border-radius: 9px;
+  min-width: 0;
+  border: 1px solid #685437;
+}
+.reference .editorHead {
+  margin: 0 0 10px;
+}
+.reference pre {
+  margin: 0;
+  font-size: 14px;
+  padding: 12px;
+  color: #f9dfb1;
+}
+.reference small {
+  color: #ffd497;
+}
+.run {
+  margin: 15px 0 8px;
+}
+.run div,
+.status {
+  color: var(--muted);
+  font-size: 13px;
+}
+.status {
+  line-height: 1.6;
+}
+.output {
+  border-top: 1px solid var(--edge);
+  margin-top: 20px;
+  padding-top: 16px;
+  font-size: 15px;
+}
+.output > div {
+  margin-top: 6px;
+}
+.output pre {
+  font-size: 14px;
+  max-height: 295px;
+  color: #e6d8c5;
+}
+.ok {
+  color: #99e8d0;
+}
+.fail {
+  color: #ffb4a2;
+}
+.modal {
+  margin: auto;
+  padding: 26px;
+  background: #121b27;
+  border: 1px solid #45536a;
+  color: var(--light);
+  width: min(650px, 94vw);
+  max-height: 88dvh;
+  border-radius: 14px;
+}
+.modal::backdrop {
+  background: #040911cc;
+}
+.close {
+  float: right;
+  margin-left: 10px;
+}
+@media (min-width: 981px) {
+  .teach,
+  .work {
+    height: max(520px, calc(100dvh - 232px));
+    overflow: auto;
+  }
+  .focus textarea {
+    min-height: 38vh;
+  }
+}
+@media (max-width: 980px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .toolbar,
+  .brand {
+    gap: 12px;
+  }
+  .brand {
+    display: block;
+  }
+  .meter {
+    order: 2;
+    margin: 0;
+  }
+  .picker select {
+    flex: 1;
+    min-width: 100px;
+  }
+  .picker button:last-child {
+    order: 3;
+    margin-left: auto;
+  }
+}
+@media (max-width: 680px) {
+  .picker select {
+    width: auto;
+    flex: 1 0 calc(100% - 110px);
+  }
+  .meter progress {
+    display: none;
+  }
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell textarea {
+    font-size: 16px;
+  }
+  .shell :is(.teach, .work) {
+    padding: 14px;
+  }
+  .shell button {
+    padding: 8px 10px;
+  }
+  .shell pre {
+    font-size: 14px;
+    padding: 12px;
+  }
+  .brand {
+    min-width: 180px;
+  }
+}

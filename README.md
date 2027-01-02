@@ -8,6 +8,7 @@ Snowball Studio is a practice lab for building software from a blank editor. Stu
 
 | If you want to… | Start here |
 | --- | --- |
+| Build and evaluate an RL environment | **[RL Research Lab · Project 01](https://snowball-studio-two.vercel.app/rl-lab)** under Skill Tracks. Work through a five-invoice billing desk in Python. Run isolated browser checks and download your own project for an IDE or Colab. The notebook runs a real SmolLM2 baseline, trains a LoRA adapter on three records and compares two reserved records. Drafts stay in this browser. |
 | Build a Go backend from scratch | **Go Backend Sprint: Idle Engine.** Seven tickets in one repo: create a runnable Go module, test reward calculations, persist player state, make claims safe to retry, expose an HTTP endpoint, handle concurrent claims, and recover a crashed PostgreSQL worker. |
 | Go deeper on a specific skill | **Go Core & Concurrency**, **PostgreSQL**, **Go Backend**, **Go Platform**, or **Applied AI & Post-Training**. The Go Backend track takes the sprint's short-transaction worker further with a five-lesson lease-worker capstone. |
 | Practice DSA in Python | **Skill Tracks → DSA.** Choose a lesson, review its concept, rebuild the syntax in Python drills, then open Practice problems. Each lesson has three new variations with local tests, hints and optional solutions. Related worked problems include traces. Use the Unit Boss for a custom challenge at your chosen difficulty. |
