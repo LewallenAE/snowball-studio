@@ -419,6 +419,7 @@ function Workspace({ draftScope }: { draftScope: string | null }) {
           <div id="course-list" data-expanded={menu}>
             <details open className="course-group">
               <summary>Skill Tracks<i className="course-chevron" aria-hidden="true" /></summary>
+              <Link href="/rl-lab/returns-desk" className="course-select" style={{display:"block"}}>RL Research Lab · Returns desk preview</Link>
               <Link href="/rl-lab" className="course-select" style={{display:"block"}}>RL Research Lab · Project 01</Link>
               {group("Project Sprints", caisson || (legacy && track.id === 0) || path?.group==="Project Sprints", <>
                 {courseRow(0)}

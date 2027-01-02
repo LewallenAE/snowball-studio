@@ -1,0 +1,275 @@
+.shell {
+  max-width: 1540px;
+  margin: auto;
+  padding: 0 4% 64px;
+  --edge: #2a3949;
+  --sub: #a7b8ca;
+  --card: #121c28;
+  color: #edf4fb;
+  overflow-wrap: anywhere;
+}
+.shell span {
+  margin: 0;
+  color: var(--sub);
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}
+.shell p {
+  font-size: 16px;
+  line-height: 1.62;
+  color: #c1cedd;
+  margin: 12px 0 18px;
+}
+.shell a,
+.shell summary {
+  color: var(--mint);
+}
+.shell a:hover {
+  text-decoration: underline;
+}
+.nav,
+.actions,
+.picker,
+.controls,
+.file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.nav,
+.controls,
+.file {
+  justify-content: space-between;
+}
+.nav {
+  font-size: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--edge);
+  color: var(--sub);
+}
+.nav strong,
+.shell strong {
+  color: #edf4fb;
+}
+.actions button,
+.picker button {
+  background: #162331;
+  color: #d6e3ef;
+  border: 1px solid #334558;
+  padding: 8px 13px;
+}
+.picker {
+  margin: 20px 0 24px;
+}
+.picker label,
+.source,
+.note {
+  color: var(--sub);
+  font-size: 13px;
+}
+.picker label {
+  font-family: monospace;
+  color: var(--mint);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.picker select {
+  width: min(330px, 45vw);
+  margin-right: auto;
+  padding: 9px 12px;
+}
+.picker .next {
+  background: #173434;
+  border-color: #305b5b;
+  color: var(--mint);
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(24px, 4vw, 64px);
+  align-items: start;
+}
+.grid > div {
+  min-width: 0;
+}
+.lesson {
+  padding: 12px 0;
+}
+.lesson h1 {
+  font-size: clamp(26px, 2.55vw, 40px);
+  margin: 10px 0 14px;
+  letter-spacing: -0.035em;
+}
+.shell h2 {
+  font-size: 23px;
+  margin: 22px 0 8px;
+}
+.panel {
+  border-radius: 16px;
+  padding: clamp(16px, 1.8vw, 28px);
+  background: var(--card);
+  border: 1px solid var(--edge);
+  position: sticky;
+  top: 12px;
+}
+.panel h2 {
+  margin-top: 8px;
+}
+.shell small {
+  color: var(--mint);
+  text-transform: uppercase;
+  letter-spacing: 1.35px;
+}
+.diagram {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #111b27;
+  padding: 16px 18px;
+  margin: 20px 0;
+}
+.diagram figcaption,
+.file {
+  color: var(--sub);
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}
+.diagram > div {
+  display: grid;
+  grid-template-columns: 18px 1fr 12px 1fr 12px auto;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  color: #768ea5;
+  font-size: 14px;
+}
+.diagram > div > div {
+  text-align: center;
+  padding: 7px 5px;
+  border-radius: 5px;
+  line-height: 1.35;
+}
+.confirm {
+  background: #163737;
+  color: #90e5d4;
+}
+.submit {
+  background: #26304a;
+  color: #bfcbff;
+}
+.diagram em {
+  font-style: normal;
+  color: #c2d1de;
+}
+.editor {
+  background: #080e16;
+  border: 1px solid #324354;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.file,
+.controls {
+  padding: 10px 14px;
+  background: #0e1721;
+}
+.file {
+  border-bottom: 1px solid var(--edge);
+}
+.controls {
+  border-top: 1px solid var(--edge);
+}
+.shell pre,
+.editor textarea {
+  font:
+    14px/1.65 ui-monospace,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+.shell pre {
+  padding: 13px;
+  margin: 12px 0;
+  max-width: 100%;
+}
+.editor textarea {
+  display: block;
+  resize: vertical;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  min-height: 170px;
+  padding: 16px;
+  color: #e0eafd;
+}
+.editor textarea:focus {
+  outline: 1px solid var(--mint);
+  outline-offset: -1px;
+}
+.shell details {
+  margin-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+.shell summary {
+  padding-top: 14px;
+  margin: 0;
+  font-weight: 550;
+}
+.shell .print {
+  color: #bac9db;
+  background: #141e2b;
+}
+.note,
+.source {
+  margin-top: 18px;
+}
+.success,
+.error {
+  margin-top: 16px;
+}
+.success strong {
+  color: var(--mint);
+}
+.error strong,
+.error pre {
+  color: #ffb699;
+}
+@media (max-width: 950px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .panel {
+    position: static;
+  }
+  .picker select {
+    order: 3;
+    width: 100%;
+  }
+  .picker label {
+    margin-right: auto;
+  }
+  .shell p {
+    font-size: 15px;
+  }
+  .picker {
+    margin-bottom: 10px;
+  }
+  .actions button {
+    font-size: 13px;
+  }
+  .diagram {
+    padding: 12px;
+  }
+  .diagram > div {
+    font-size: 12px;
+    gap: 4px;
+    grid-template-columns: 12px 1fr 12px 1fr 12px 52px;
+  }
+  .editor textarea {
+    font-size: 16px;
+  }
+}
