@@ -78,6 +78,10 @@ self.onmessage = async ({data}) => {
   try {
     importScripts(${JSON.stringify(CDN + "pyodide.js")});
     const python = await loadPyodide({indexURL: ${JSON.stringify(CDN)}, jsglobals: Object.create(null)});
+    if (data.scalerLab) {
+      await python.loadPackage("scikit-learn");
+      python.runPython("from sklearn.preprocessing import StandardScaler");
+    }
     postMessage({kind: "running"});
     const maxOutput = 2500;
     const decoder = new TextDecoder();
@@ -152,7 +156,7 @@ const jsPage = sandboxPage
   .replace('worker.onerror = () => { port.postMessage({kind: "error"})', 'worker.onerror = e => { port.postMessage({kind:"result", cases:[], output:"", error:e.message || "Check JavaScript syntax."})');
 
 export function startPythonRun(
-  input: { source: string; checks: readonly string[]; anyPair: boolean; lab?: boolean; examples?: [unknown,unknown][] },
+  input: { source: string; checks: readonly string[]; anyPair: boolean; lab?: boolean; scalerLab?: boolean; examples?: [unknown,unknown][] },
   onRunning: () => void,
   onDone: (result: PythonResult) => void,
 ) {
@@ -165,7 +169,7 @@ export function startPythonRun(
   let closed = false;
   let timer = window.setTimeout(
     () => fail(input.examples ? "JavaScript did not start." : "Python did not load. Check your connection and try again."),
-    35000,
+    input.scalerLab ? 120000 : 35000,
   );
 
   function stop() {

@@ -1,0 +1,47 @@
+.ticket {
+  background: #131f2c;
+  border: 1px solid #2c4054;
+  border-left: 3px solid var(--mint);
+  padding: 18px 22px;
+  border-radius: 8px;
+}
+.ticket a,
+.ticket div {
+  font: 13px/1.5 monospace;
+}
+.ticket div {
+  color: #98abc0;
+}
+.ticket h2 {
+  margin-top: 10px;
+  font-size: 20px;
+}
+.ticket p {
+  margin: 8px 0 14px;
+}
+.review {
+  margin-top: 20px;
+  border-left: 2px solid #7399bf;
+  padding-left: 15px;
+}
+.review p {
+  margin-top: 6px;
+  font-size: 15px;
+}
+.prose.prose {
+  font: 16px/1.65 system-ui;
+}
+.opening {
+  margin: 10px 0 14px;
+  padding: 12px;
+  background: #1b2a39;
+  white-space: pre-wrap;
+  border-radius: 6px;
+}
+.run {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}

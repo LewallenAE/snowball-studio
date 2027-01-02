@@ -277,7 +277,7 @@ function Workspace({ scope }: { scope: string }) {
           <h1>The billing desk</h1>
         </div>
         <div className={s.buttons}>
-          <Link href="/rl-lab/returns-desk">Returns desk preview →</Link>
+          <Link href="/rl-lab/define-task">Define a task →</Link>
           <button onClick={() => setPanel("brief")}>Project brief</button>
           <button onClick={() => setPanel("export")}>Your project ↗</button>
         </div>

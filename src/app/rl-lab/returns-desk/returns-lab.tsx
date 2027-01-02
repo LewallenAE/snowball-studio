@@ -163,6 +163,7 @@ export default function ReturnsLab({
           </button>
         </div>
       </div>
+      <p>First-action demo · The model chooses one tool and a script handles the follow-up. <Link href="/rl-lab/define-task">Start with task definition →</Link></p>
       <div className={s.picker}>
         <label htmlFor="pilot-step">
           Step {String(index + 1).padStart(2, "0")} / 10
